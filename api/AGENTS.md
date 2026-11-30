@@ -7,7 +7,7 @@ Google OAuth, admin + bearer plugins), MinIO/S3 uploads, Nodemailer contact form
 
 ## Commands
 
-- `npm run start:dev` — dev server on :3200
+- `npm run start:dev` — dev server on :2601
 - `npm run build` / `npm run start:prod`
 - `npm run lint` / `npm run type-check` / `npm test` — must all pass before finishing
 - `npm run db:generate` → `npm run db:migrate` after any `src/db/drizzle/schema.ts` change
@@ -20,5 +20,5 @@ Google OAuth, admin + bearer plugins), MinIO/S3 uploads, Nodemailer contact form
 - Every route is authenticated by the global `AuthGuard` unless decorated with `@Public()`,
   `@OptionalAuth()` or `@AdminOnly()` (see `src/auth/auth.decorators.ts`).
 - Response shapes must stay compatible with the old Next.js API (see README table).
-- Local services: `docker compose up -d` (Postgres :5436, MinIO :9002/:9003).
+- Local services: `docker compose up -d` (Postgres :2611, MinIO :2612/:2613).
 - Do not commit `.env`.

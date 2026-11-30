@@ -13,13 +13,13 @@ frontend can be switched over with minimal changes:
 ```bash
 # From the repo root: pull api/.env from Env Manager (or cp .env.example .env)
 ../scripts/env-manager.sh pull local
-docker compose up -d          # postgres :5436, minio :9002 (console :9003)
+docker compose up -d          # postgres :2611, minio :2612 (console :2613)
 npm install
 npm run db:migrate
 npm run db:seed             # baseline roles, teams, admins, settings
 npm run db:seed:demo        # optional: demo team, projects, certificates, surveyors
 npm run user:create -- --email you@example.com --password 'strong-pass' --name "Admin" --role admin
-npm run start:dev             # http://localhost:3200  (docs: /api/docs)
+npm run start:dev             # http://localhost:2601  (docs: /api/docs)
 ```
 
 ## Scripts

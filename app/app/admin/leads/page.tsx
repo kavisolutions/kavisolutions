@@ -4,16 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  Award,
   BarChart3,
   BookOpen,
-  Building2,
   CalendarDays,
   CheckCircle2,
-  ClipboardList,
   Clock,
   Download,
-  FolderOpen,
   GraduationCap,
   Inbox,
   Landmark,
@@ -24,24 +20,25 @@ import {
   RefreshCw,
   Save,
   Search,
-  Settings,
-  Shield,
   ShieldCheck,
   Sprout,
   Sun,
   Target,
   Trash2,
   TrendingUp,
-  UserCog,
   UserRound,
   Users,
-  UsersRound,
   Wallet,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { AdminShell, type AdminNavGroup } from "@/components/admin/shared/AdminShell";
+import {
+  AdminShell,
+  AdminKpiRow,
+  AdminToolbar,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -77,30 +75,6 @@ const withCookies = (extra: RequestInit = {}): RequestInit => ({
   credentials: "include",
   ...extra,
 });
-
-const ADMIN_GROUPS: AdminNavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      { key: "team", label: "Team members", icon: Users, href: "/admin?section=team" },
-      { key: "roles", label: "Roles", icon: Shield, href: "/admin?section=roles" },
-      { key: "teams", label: "Teams", icon: UsersRound, href: "/admin?section=teams" },
-      { key: "projects", label: "Projects", icon: FolderOpen, href: "/admin?section=projects" },
-      { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates" },
-      { key: "administrators", label: "Administrators", icon: UserCog, href: "/admin?section=administrators" },
-      { key: "settings", label: "Settings", icon: Settings, href: "/admin?section=settings" },
-    ],
-  },
-  {
-    label: "Services",
-    items: [
-      { key: "survey", label: "Survey & Research", icon: ClipboardList, href: "/admin/survey" },
-      { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-      { key: "fellowship", label: "Fellowship", icon: GraduationCap, href: "/admin/fellowship" },
-      { key: "programme", label: "Programme", icon: Building2, href: "/admin/programme" },
-    ],
-  },
-];
 
 function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -318,6 +292,40 @@ export default function LeadsAdminPage() {
     }
   };
 
+  const leadKpiItems: AdminKpiItem[] = useMemo(
+    () => [
+      {
+        label: "Total Leads",
+        value: counts.total,
+        note: "Across all services",
+        icon: Inbox,
+        color: "purple",
+      },
+      {
+        label: "New Leads",
+        value: counts.byStatus.new ?? 0,
+        note: "Awaiting response",
+        icon: Clock,
+        color: "emerald",
+      },
+      {
+        label: "Qualified",
+        value: counts.byStatus.qualified ?? 0,
+        note: "Ready for proposal",
+        icon: Target,
+        color: "amber",
+      },
+      {
+        label: "Converted (Won)",
+        value: counts.byStatus.won ?? 0,
+        note: "Successful deals",
+        icon: TrendingUp,
+        color: "cyan",
+      },
+    ],
+    [counts],
+  );
+
   if (authLoading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
@@ -366,36 +374,6 @@ export default function LeadsAdminPage() {
   const exportQuery = buildQuery(service, status, query);
   const activeService = SERVICE_TABS.find((tab) => tab.key === service) ?? SERVICE_TABS[0];
   const newLeadCount = counts.byStatus.new ?? leads.filter((lead) => lead.status === "new").length;
-  const kpis = [
-    {
-      label: "Total leads",
-      value: counts.total,
-      note: "Across all services",
-      icon: UserRound,
-      accent: "from-blue-500/15 to-blue-500/0 text-blue-600 dark:text-blue-300",
-    },
-    {
-      label: "New",
-      value: counts.byStatus.new ?? 0,
-      note: "Awaiting first contact",
-      icon: Clock,
-      accent: "from-amber-500/15 to-amber-500/0 text-amber-600 dark:text-amber-300",
-    },
-    {
-      label: "Qualified",
-      value: counts.byStatus.qualified ?? 0,
-      note: "Ready for follow-up",
-      icon: Target,
-      accent: "from-violet-500/15 to-violet-500/0 text-violet-600 dark:text-violet-300",
-    },
-    {
-      label: "Won",
-      value: counts.byStatus.won ?? 0,
-      note: "Converted enquiries",
-      icon: TrendingUp,
-      accent: "from-emerald-500/15 to-emerald-500/0 text-emerald-600 dark:text-emerald-300",
-    },
-  ];
 
   return (
     <div
@@ -404,14 +382,11 @@ export default function LeadsAdminPage() {
       className={cn("admin-app min-h-screen bg-background text-foreground", theme === "dark" && "dark")}
     >
       <AdminShell
-        title="Lead inbox"
-        subtitle="Private enquiries from every service"
+        title="Lead Inbox"
+        subtitle="Private client enquiries and submissions across all services"
         headerIcon={Inbox}
-        pill="Lead Management"
-        bannerTitle="Manage Leads"
-        bannerDescription="View and manage enquiries received through your website forms."
-        bannerIcon={Inbox}
-        groups={ADMIN_GROUPS}
+        breadcrumb="Services > Lead Inbox"
+        groups={ADMIN_NAV_GROUPS}
         activeKey="leads"
         liveHref="/"
         notificationCount={newLeadCount}
@@ -421,49 +396,29 @@ export default function LeadsAdminPage() {
           setNotice("");
         }}
         actions={
-          <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className="hidden rounded-full border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-emerald-600 sm:inline-flex dark:text-emerald-300"
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/api/leads/export.csv"
+              download
+              className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
             >
-              <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Private
-            </Badge>
+              <Download className="h-4 w-4" />
+              <span>Export CSV</span>
+            </Link>
             <Button
               variant="outline"
               size="icon"
-              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+              title="Refresh leads"
+              onClick={() => void load()}
             >
-              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             </Button>
           </div>
         }
+        kpiStrip={<AdminKpiRow items={leadKpiItems} />}
       >
         <div className="space-y-5">
-          {/* KPI strip */}
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Lead summary">
-            {kpis.map((kpi) => (
-              <Card
-                key={kpi.label}
-                className={cn(
-                  "relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 shadow-sm",
-                  kpi.accent,
-                )}
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <SectionLabel className="text-inherit opacity-80">{kpi.label}</SectionLabel>
-                    <p className="mt-2 text-3xl font-bold tabular-nums leading-none">{kpi.value}</p>
-                    <p className="mt-2 text-[11px] text-muted-foreground">{kpi.note}</p>
-                  </div>
-                  <span className="rounded-xl border border-violet-500/20 bg-violet-500/10 p-2">
-                    <kpi.icon className="h-4 w-4" />
-                  </span>
-                </div>
-              </Card>
-            ))}
-          </section>
 
           {notice && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
@@ -486,77 +441,59 @@ export default function LeadsAdminPage() {
           )}
 
           {/* Service sub-tabs */}
-          <Card className="rounded-2xl shadow-sm">
-            <CardHeader className="gap-1 border-b border-border px-4 py-3">
-              <SectionLabel>Services</SectionLabel>
-              <CardTitle className="text-sm font-semibold">Filter by enquiry source</CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 py-4">
-              <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-border bg-muted/20 p-1.5 [scrollbar-width:thin]">
-                {SERVICE_TABS.map((tab) => {
-                  const active = service === tab.key;
-                  const count =
-                    tab.key === "all" ? counts.total : (counts.byService[tab.key] ?? 0);
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => changeService(tab.key)}
-                      aria-current={active ? "page" : undefined}
-                      title={tab.key === "all" ? "Every service" : LEAD_SERVICE_BLURBS[tab.key]}
+          <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-4 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Filter by service source</span>
+              <span className="text-xs text-slate-500">{counts.total} total enquiries</span>
+            </div>
+            <div className="flex gap-2 overflow-x-auto p-1 [scrollbar-width:thin]">
+              {SERVICE_TABS.map((tab) => {
+                const active = service === tab.key;
+                const count =
+                  tab.key === "all" ? counts.total : (counts.byService[tab.key] ?? 0);
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => changeService(tab.key)}
+                    aria-current={active ? "page" : undefined}
+                    title={tab.key === "all" ? "Every service" : LEAD_SERVICE_BLURBS[tab.key]}
+                    className={cn(
+                      "flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all",
+                      active
+                        ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
+                        : "text-slate-400 hover:bg-slate-800/60 hover:text-white border border-transparent",
+                    )}
+                  >
+                    <tab.icon className="h-4 w-4" />
+                    <span>{tab.label}</span>
+                    <span
                       className={cn(
-                        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold transition-all",
+                        "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
                         active
-                          ? "bg-violet-500/10 text-violet-700 shadow-xs ring-1 ring-violet-500/25 dark:text-violet-200"
-                          : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-800 text-slate-400",
                       )}
                     >
-                      <tab.icon className="h-4 w-4" />
-                      <span>{tab.label}</span>
-                      <span
-                        className={cn(
-                          "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
-                          active
-                            ? "bg-violet-600 text-white"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {service === "all"
-                  ? "All public enquiry forms feed this private inbox."
-                  : LEAD_SERVICE_BLURBS[service]}
-              </p>
-            </CardContent>
-          </Card>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          {/* Toolbar */}
-          <Card className="rounded-2xl shadow-sm">
-            <CardHeader className="gap-1 border-b border-border px-4 py-3">
-              <SectionLabel>Search</SectionLabel>
-              <CardTitle className="text-sm font-semibold">Find an enquiry</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search name, email, company or message"
-                  aria-label="Search leads"
-                  className="h-9 pl-9"
-                />
-              </div>
+          {/* Search & Filter Toolbar */}
+          <AdminToolbar
+            searchQuery={query}
+            onSearchChange={setQuery}
+            searchPlaceholder="Search name, email, company or message..."
+            filters={
               <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
-                <SelectTrigger aria-label="Filter by status" className="h-9 w-[180px]">
+                <SelectTrigger aria-label="Filter by status" className="h-10 w-[180px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="border-slate-800 bg-[#111726] text-white">
                   {STATUS_OPTIONS.map((option) => (
                     <SelectItem key={option.key} value={option.key}>
                       {option.label}
@@ -565,50 +502,40 @@ export default function LeadsAdminPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-                Refresh
-              </Button>
-              <a
-                href={`/api/leads/export.csv${exportQuery}`}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-semibold shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                <Download className="h-4 w-4" />
-                Export CSV
-              </a>
-            </CardContent>
-          </Card>
+            }
+          />
 
           {/* Leads table */}
-          <Card className="overflow-hidden rounded-2xl shadow-sm">
-            <CardHeader className="gap-1 border-b border-border px-4 py-3">
-              <SectionLabel>Enquiries</SectionLabel>
-              <CardTitle className="text-sm font-semibold">{activeService.label}</CardTitle>
-              <p className="text-[11px] text-muted-foreground">
-                {loading ? "Loading leads…" : `${leads.length} matching ${leads.length === 1 ? "lead" : "leads"}`}
-              </p>
-            </CardHeader>
-            <CardContent className="p-0">
+          <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
+              <div>
+                <h3 className="text-sm font-semibold text-white">{activeService.label}</h3>
+                <p className="text-[11px] text-slate-400">
+                  {loading ? "Loading leads…" : `${leads.length} matching ${leads.length === 1 ? "lead" : "leads"}`}
+                </p>
+              </div>
+            </div>
+            <div className="p-0">
               {loading ? (
-                <div className="space-y-2 p-4">
+                <div className="space-y-2 p-6">
                   {[0, 1, 2, 3, 4].map((row) => (
-                    <div key={row} className="h-12 animate-pulse rounded-lg bg-muted/50" />
+                    <div key={row} className="h-12 animate-pulse rounded-xl bg-slate-800/50" />
                   ))}
                 </div>
               ) : leads.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-                  <div className="rounded-2xl bg-violet-500/10 p-4">
-                    <Inbox className="h-7 w-7 text-violet-500" />
+                  <div className="rounded-2xl bg-indigo-500/10 p-4 border border-indigo-500/20">
+                    <Inbox className="h-7 w-7 text-indigo-400" />
                   </div>
-                  <h3 className="mt-4 text-sm font-semibold">No leads here yet</h3>
-                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                  <h3 className="mt-4 text-sm font-semibold text-white">No leads here yet</h3>
+                  <p className="mt-1 max-w-sm text-xs text-slate-400">
                     Enquiries submitted from the public pages will appear in this inbox.
                   </p>
                   {(query || status !== "all") && (
                     <Button
                       variant="outline"
                       size="sm"
-                      className="mt-4"
+                      className="mt-4 rounded-xl border-slate-700 bg-slate-800 text-slate-200 hover:text-white"
                       onClick={() => {
                         setQuery("");
                         setStatus("all");
@@ -622,16 +549,16 @@ export default function LeadsAdminPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[860px] text-left text-sm">
                     <thead>
-                      <tr className="border-b border-border bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        <th className="px-4 py-3">Contact</th>
-                        {service === "all" && <th className="px-4 py-3">Service</th>}
-                        <th className="px-4 py-3">Interest</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3">Received</th>
-                        <th className="px-4 py-3 text-right">Action</th>
+                      <tr className="border-b border-slate-800/80 bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        <th className="px-6 py-3.5">Contact</th>
+                        {service === "all" && <th className="px-6 py-3.5">Service</th>}
+                        <th className="px-6 py-3.5">Interest</th>
+                        <th className="px-6 py-3.5">Status</th>
+                        <th className="px-6 py-3.5">Received</th>
+                        <th className="px-6 py-3.5 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
+                    <tbody className="divide-y divide-slate-800/70">
                       {leads.map((lead) => {
                         const ServiceIcon = SERVICE_ICONS[lead.service] ?? Mail;
                         return (
@@ -708,8 +635,8 @@ export default function LeadsAdminPage() {
                   </table>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </AdminShell>
 
@@ -718,10 +645,10 @@ export default function LeadsAdminPage() {
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
           <button
             aria-label="Close lead details"
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setSelectedId(null)}
           />
-          <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-border bg-card shadow-2xl">
+          <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-slate-800 bg-[#111726] shadow-2xl text-slate-200">
             <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-500/25 bg-blue-500/15 text-blue-400">
                 <Users className="h-5 w-5" />

@@ -1,14 +1,19 @@
 # Kavi Solutions — local full stack
 #
+# Local host ports live in one reserved block: 2600–2699.
+# Do not reuse these numbers for another project on the same machine.
+#
 #   docker compose up --build
 #
-# Web:        http://localhost:3100
-# Survey:     http://localhost:3100/survey (proxied) or http://localhost:3004/survey
-# API:        http://localhost:3200/api/health
-# Survey API: http://localhost:3201/api/health (separate deployment, same code/DB)
-# Postgres:   localhost:5437 (container kavi-solutions-postgres)
-# MinIO:      http://localhost:9004 (console :9005)
+# Web:        http://localhost:2600
+# Survey:     http://localhost:2600/survey (proxied) or http://localhost:2603/survey
+# API:        http://localhost:2601/api/health
+# Survey API: http://localhost:2602/api/health (separate deployment, same code/DB)
+# Postgres:   localhost:2604 (container kavi-solutions-postgres)
+# MinIO:      http://localhost:2605 (console :2606)
 #
+# Production ports are different and are set by PM2/nginx, not this file:
+# web :3111, API :3200, survey API :3201, survey :3004, social agent :3300.
 # The API reads runtime secrets from api/.env. Copy api/.env.example first if
 # that file does not exist. Postgres, MinIO and auth URLs are overridden here
 # for the Docker network; do not point them at host-localhost services.
@@ -24,7 +29,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kavi}
       POSTGRES_DB: ${POSTGRES_DB:-kavi_solutions}
     ports:
-      - "${POSTGRES_PORT:-5437}:5432"
+      - "${POSTGRES_PORT:-2604}:5432"
     volumes:
       - kavi-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -48,8 +53,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-kavilocal}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-kavilocal123}
     ports:
-      - "${MINIO_PORT:-9004}:9000"
-      - "${MINIO_CONSOLE_PORT:-9005}:9001"
+      - "${MINIO_PORT:-2605}:9000"
+      - "${MINIO_CONSOLE_PORT:-2606}:9001"
     volumes:
       - kavi-minio-data:/data
     healthcheck:
@@ -108,11 +113,11 @@ services:
       NODE_ENV: production
       PORT: "3200"
       DATABASE_URL: postgres://${POSTGRES_USER:-kavi}:${POSTGRES_PASSWORD:-kavi}@postgres:5432/${POSTGRES_DB:-kavi_solutions}
-      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-3100}
-      FRONTEND_URL: http://localhost:${WEB_PORT:-3100}
-      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-3100},http://127.0.0.1:${WEB_PORT:-3100}
+      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-2600}
+      FRONTEND_URL: http://localhost:${WEB_PORT:-2600}
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-2600},http://127.0.0.1:${WEB_PORT:-2600}
       S3_ENDPOINT: http://minio:9000
-      S3_PUBLIC_URL: http://localhost:${MINIO_PORT:-9004}/avatars
+      S3_PUBLIC_URL: http://localhost:${MINIO_PORT:-2605}/avatars
       S3_FORCE_PATH_STYLE: "true"
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:-kavilocal}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-kavilocal123}
@@ -121,7 +126,7 @@ services:
     ports:
       # Loopback only: the API must not be reachable directly from the network,
       # otherwise a client can forge X-Real-IP and bypass rate limits.
-      - "127.0.0.1:${API_PORT:-3200}:3200"
+      - "127.0.0.1:${API_PORT:-2601}:3200"
     depends_on:
       postgres:
         condition: service_healthy
@@ -148,11 +153,11 @@ services:
       NODE_ENV: production
       PORT: "3200"
       DATABASE_URL: postgres://${POSTGRES_USER:-kavi}:${POSTGRES_PASSWORD:-kavi}@postgres:5432/${POSTGRES_DB:-kavi_solutions}
-      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-3100}
-      FRONTEND_URL: http://localhost:${WEB_PORT:-3100}
-      CORS_ALLOWED_ORIGINS: http://localhost:${SURVEY_PORT:-3004},http://127.0.0.1:${SURVEY_PORT:-3004},http://localhost:${WEB_PORT:-3100},http://127.0.0.1:${WEB_PORT:-3100}
+      BETTER_AUTH_URL: http://localhost:${WEB_PORT:-2600}
+      FRONTEND_URL: http://localhost:${WEB_PORT:-2600}
+      CORS_ALLOWED_ORIGINS: http://localhost:${SURVEY_PORT:-2603},http://127.0.0.1:${SURVEY_PORT:-2603},http://localhost:${WEB_PORT:-2600},http://127.0.0.1:${WEB_PORT:-2600}
       S3_ENDPOINT: http://minio:9000
-      S3_PUBLIC_URL: http://localhost:${MINIO_PORT:-9004}/avatars
+      S3_PUBLIC_URL: http://localhost:${MINIO_PORT:-2605}/avatars
       S3_FORCE_PATH_STYLE: "true"
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:-kavilocal}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-kavilocal123}
@@ -163,7 +168,7 @@ services:
       FELLOWSHIP_AUTOMATION_ENABLED: "false"
       WHATSAPP_AUTOCONNECT: "false"
     ports:
-      - "127.0.0.1:${SURVEY_API_PORT:-3201}:3200"
+      - "127.0.0.1:${SURVEY_API_PORT:-2602}:3200"
     depends_on:
       postgres:
         condition: service_healthy
@@ -183,8 +188,8 @@ services:
     build:
       context: ./survey
       args:
-        NEXT_PUBLIC_API_BASE_URL: ${SURVEY_PUBLIC_API_URL:-http://localhost:3201}
-        NEXT_PUBLIC_APP_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:3100}
+        NEXT_PUBLIC_API_BASE_URL: ${SURVEY_PUBLIC_API_URL:-http://localhost:2602}
+        NEXT_PUBLIC_APP_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:2600}
     container_name: kavi-solutions-survey
     environment:
       NODE_ENV: production
@@ -193,12 +198,12 @@ services:
       # Frontend only: its own API deployment, same codebase and database as
       # the main API. No dependency on the main API container at runtime.
       API_BASE_URL: http://survey-api:3200
-      NEXT_PUBLIC_API_BASE_URL: ${SURVEY_PUBLIC_API_URL:-http://localhost:3201}
-      NEXT_PUBLIC_APP_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:3100}
-      AUTH_PUBLIC_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:3100}
+      NEXT_PUBLIC_API_BASE_URL: ${SURVEY_PUBLIC_API_URL:-http://localhost:2602}
+      NEXT_PUBLIC_APP_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:2600}
+      AUTH_PUBLIC_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:2600}
       ADMIN_EMAILS: ${SURVEY_ADMIN_EMAILS:-}
     ports:
-      - "${SURVEY_PORT:-3004}:3004"
+      - "${SURVEY_PORT:-2603}:3004"
     depends_on:
       survey-api:
         condition: service_healthy
@@ -223,7 +228,7 @@ services:
       BACKEND_URL: http://api:3200
       SURVEY_SERVICE_URL: http://survey:3004
     ports:
-      - "${WEB_PORT:-3100}:3000"
+      - "${WEB_PORT:-2600}:3000"
     depends_on:
       api:
         condition: service_healthy
@@ -249,7 +254,7 @@ services:
       HOST: 0.0.0.0
       PORT: "3300"
     ports:
-      - "${SOCIAL_PORT:-3301}:3300"
+      - "${SOCIAL_PORT:-2607}:3300"
     volumes:
       - ./social-agent/data:/app/data
     restart: unless-stopped

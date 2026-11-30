@@ -1,4 +1,8 @@
+name: kavi-solutions-be
+
 services:
+  # Standalone API dependencies (legacy stack). Local host ports use the
+  # project's reserved 2600–2699 block: 2611 Postgres, 2612/2613 MinIO.
   postgres:
     image: postgres:16-alpine
     container_name: kavi-solutions-be-postgres
@@ -8,7 +12,7 @@ services:
       POSTGRES_PASSWORD: kavi
       POSTGRES_DB: kavi_solutions
     ports:
-      - "5436:5432"
+      - "2611:5432"
     volumes:
       - kavi-solutions-be-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -26,8 +30,8 @@ services:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
-      - "9002:9000"
-      - "9003:9001"
+      - "2612:9000"
+      - "2613:9001"
     volumes:
       - kavi-solutions-be-minio-data:/data
     healthcheck:

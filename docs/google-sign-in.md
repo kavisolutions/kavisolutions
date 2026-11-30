@@ -29,8 +29,8 @@ Set these in Env Manager, not in the repository:
 `BETTER_AUTH_URL` must be the public origin that Google redirects back to:
 
 ```text
-local Docker:  http://localhost:3100
-host dev:      http://localhost:3200   (API origin when using the proxy)
+local Docker:  http://localhost:2600
+host dev:      http://localhost:2601   (API origin when using the proxy)
 production:    https://kavisolutions.in
 ```
 
@@ -53,18 +53,16 @@ Authorized JavaScript origins:
 
 ```text
 https://kavisolutions.in
-http://localhost:3100
-http://localhost:3000
-http://localhost:3200
+http://localhost:2600
+http://localhost:2601
 ```
 
 Authorized redirect URIs:
 
 ```text
 https://kavisolutions.in/api/auth/callback/google
-http://localhost:3100/api/auth/callback/google
-http://localhost:3000/api/auth/callback/google
-http://localhost:3200/api/auth/callback/google
+http://localhost:2600/api/auth/callback/google
+http://localhost:2601/api/auth/callback/google
 ```
 
 Only the exact origin + path combination works. A trailing slash or a different
@@ -86,7 +84,7 @@ port is a different redirect URI.
 docker compose up -d --build
 ```
 
-Open <http://localhost:3100/login>, click **Continue with Google**, and confirm
+Open <http://localhost:2600/login>, click **Continue with Google**, and confirm
 you reach the Google account screen. After choosing an account, the callback
 returns to the site and the login page redirects to `/admin` or `/dashboard`.
 
@@ -94,7 +92,7 @@ If Google shows **Error 400: redirect_uri_mismatch**, the Google Cloud OAuth
 client does not have the local callback. Add the exact URI you are using:
 
 ```text
-http://localhost:3100/api/auth/callback/google
+http://localhost:2600/api/auth/callback/google
 ```
 
 The production URI (`https://kavisolutions.in/api/auth/callback/google`) is not

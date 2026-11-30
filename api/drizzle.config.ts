@@ -8,7 +8,7 @@ export default defineConfig({
   out: "./src/db/drizzle/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:5436/kavi_solutions",
+    url: process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:2611/kavi_solutions",
   },
   strict: true,
   verbose: true,

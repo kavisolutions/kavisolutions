@@ -15,7 +15,7 @@ export type PageVisibility = Record<GatedPage, boolean>;
 export const apiBaseUrl = (): string =>
   (
     process.env.BACKEND_URL ??
-    (process.env.NODE_ENV === "development" ? "http://localhost:3200" : "")
+    (process.env.NODE_ENV === "development" ? "http://localhost:2601" : "")
   ).replace(/\/+$/, "");
 
 /* Kept as a local alias so the existing page-visibility code reads naturally. */

@@ -114,7 +114,7 @@ Optional social-agent sidecar (admin image calendar):
 ```bash
 npm install --prefix social-agent
 cp social-agent/.env.example social-agent/.env   # fill in
-npm run dev:social                               # :3300
+npm run dev:social                               # :2607
 ```
 
 Prefer containers? A full local stack (web, survey frontend, API, Postgres,
@@ -123,11 +123,29 @@ MinIO and optional social-agent) is documented in
 
 ```bash
 git submodule update --init --recursive   # survey frontend
-docker compose up --build                 # web :3100, survey :3004, API :3200
+docker compose up --build                 # web :2600, survey :2603, API :2601
 ```
 
-Open http://localhost:3100 for the compose stack (`:3000` is the bare-metal dev server). `.env.local` must contain `BACKEND_URL`
-(default `http://localhost:3200`). If `BACKEND_URL` is unset there is no proxy and
+Full local/production map: [`docs/ports.md`](docs/ports.md).
+
+Local host ports are reserved in one block, **2600–2699**:
+
+| Service | Local port |
+| --- | --- |
+| Web (bare-metal and Docker) | `2600` |
+| Main API | `2601` |
+| Survey API | `2602` |
+| Survey frontend | `2603` |
+| Postgres | `2604` |
+| MinIO API / console | `2605` / `2606` |
+| Social agent | `2607` |
+
+Production keeps its own ports (`:3111` web, `:3200` API, `:3201` survey API,
+`:3004` survey, `:3300` social agent); only local defaults changed.
+
+Open http://localhost:2600 for both the compose stack and the bare-metal dev
+server. `.env.local` must contain `BACKEND_URL` (default
+`http://localhost:2601`). If `BACKEND_URL` is unset there is no proxy and
 `/api/*` returns 404 — that is intentional so a misconfigured production build
 fails loudly instead of silently hitting the wrong origin.
 

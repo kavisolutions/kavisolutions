@@ -11,19 +11,19 @@ content module.
 
 ## Deployment isolation
 
-| Process | Container | Port | Depends on |
+| Process | Container | Local port | Depends on |
 | --- | --- | --- | --- |
-| Main web | `kavi-solutions-web` | `3100` | main API |
-| Main API | `kavi-solutions-api` | `3200` | Postgres |
-| Survey frontend | `kavi-solutions-survey` | `3004` | survey API |
-| Survey API | `kavi-solutions-survey-api` | `3201` | Postgres |
+| Main web | `kavi-solutions-web` | `2600` | main API |
+| Main API | `kavi-solutions-api` | `2601` | Postgres |
+| Survey frontend | `kavi-solutions-survey` | `2603` | survey API |
+| Survey API | `kavi-solutions-survey-api` | `2602` | Postgres |
 
 Failure behaviour:
 
 | Failure | Result |
 | --- | --- |
 | Main API down | Survey frontend + survey API keep working |
-| Main web down | Survey still works on `:3004` (or nginx `/survey`) |
+| Main web down | Survey still works on `:2603` (or nginx `/survey`) |
 | Survey API down | Main app keeps working; survey forms/admin fail |
 | Survey frontend down | Main app keeps working; `/survey` returns 502 |
 | Postgres down | Both stacks fail — shared database is the remaining single point of failure |
@@ -201,19 +201,19 @@ URLs:
 
 | URL | Serves |
 | --- | --- |
-| `http://localhost:3100` | Main app |
-| `http://localhost:3100/survey` | Survey via main-app proxy |
-| `http://localhost:3004/survey` | Survey directly |
-| `http://localhost:3201/api/health` | Survey API |
-| `http://localhost:3200/api/health` | Main API |
+| `http://localhost:2600` | Main app |
+| `http://localhost:2600/survey` | Survey via main-app proxy |
+| `http://localhost:2603/survey` | Survey directly |
+| `http://localhost:2602/api/health` | Survey API |
+| `http://localhost:2601/api/health` | Main API |
 
-The survey frontend uses `NEXT_PUBLIC_API_BASE_URL=http://localhost:3201`, so
+The survey frontend uses `NEXT_PUBLIC_API_BASE_URL=http://localhost:2602`, so
 its browser calls do not touch the main web app. The survey API allows CORS
-from `:3004` and `:3100`.
+from `:2603` and `:2600`.
 
 Admin login is the main app session: sign in at
-`http://localhost:3100/login`, then open `http://localhost:3100/survey/admin`
-(or `:3004/survey/admin`).
+`http://localhost:2600/login`, then open `http://localhost:2600/survey/admin`
+(or `:2603/survey/admin`).
 
 ## Surveyor registry
 

@@ -52,7 +52,7 @@ block. It is **no longer shown publicly** — leads are internal-only in main
 admin → Settings → Survey Opportunities.
 
 `0011_survey_content_public_contact.sql` sets the public contact block to
-`kavi@kavisolutions.in`, `Ashok Sandhyala`, `Bengaluru`.
+`support@kavisolutions.in`, `Ashok Sandhyala`, `Bengaluru`.
 
 `0012_survey_opportunities.sql` seeds the admin-editable Survey Opportunities
 list (IFMR, GHMC, SHE Teams, DishTV, Metro Card and a generic future entry).

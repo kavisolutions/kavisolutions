@@ -92,12 +92,12 @@ container-only URLs:
 ```text
 DATABASE_URL   -> postgres://...@postgres:5432/kavi_solutions
 S3_ENDPOINT    -> http://minio:9000
-S3_PUBLIC_URL  -> http://localhost:9004/avatars
-BETTER_AUTH_URL / FRONTEND_URL / CORS -> http://localhost:3100
+S3_PUBLIC_URL  -> http://localhost:2605/avatars
+BETTER_AUTH_URL / FRONTEND_URL / CORS -> http://localhost:2600
 ```
 
-That means the Env Manager values can keep using host-local ports (`5436`,
-`9002`, `3000`) while the same file works inside the Docker network.
+That means the Env Manager values can keep using host-local ports (`2611`,
+`2612`, `2600`) while the same file works inside the Docker network.
 
 ## How production deploy uses it
 
