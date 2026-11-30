@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Bell,
+  ChevronRight,
   ExternalLink,
   Layers3,
-  Loader2,
+  Moon,
   Rocket,
-  Send,
+  Search,
+  Sun,
   type LucideIcon,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { useTheme } from "@/components/ThemeProvider";
+import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
 export type AdminNavItem = {
@@ -21,24 +24,28 @@ export type AdminNavItem = {
   label: string;
   icon: LucideIcon;
   href?: string;
+  external?: boolean;
   count?: number | null;
 };
 
 export type AdminNavGroup = { label: string; items: AdminNavItem[] };
 
-type AdminShellProps = {
+export type AdminShellProps = {
   title: string;
   subtitle?: string;
+  breadcrumb?: string;
   headerIcon?: LucideIcon;
-  pill?: string;
-  bannerTitle: string;
+  pill?: string; // legacy support for breadcrumb fallback
+  bannerTitle?: string;
   bannerDescription?: string;
-  bannerIcon: LucideIcon;
+  bannerIcon?: LucideIcon;
   groups: AdminNavGroup[];
   activeKey?: string;
   onNavigate?: (key: string) => void;
   children: ReactNode;
   actions?: ReactNode;
+  kpiStrip?: ReactNode;
+  toolbar?: ReactNode;
   publishLabel?: string;
   onPublish?: () => void;
   publishDisabled?: boolean;
@@ -49,57 +56,74 @@ type AdminShellProps = {
   liveHref?: string;
   notice?: string;
   error?: string;
+  globalSearchQuery?: string;
+  onGlobalSearchChange?: (query: string) => void;
 };
 
 export function AdminShell({
   title,
   subtitle,
+  breadcrumb,
   headerIcon: HeaderIcon = Layers3,
-  pill = "Admin Console",
-  bannerTitle,
-  bannerDescription,
-  bannerIcon: BannerIcon,
+  pill,
   groups,
   activeKey,
   onNavigate,
   children,
   actions,
-  publishLabel = "Publish Changes",
-  onPublish,
-  publishDisabled = false,
-  publishBusy = false,
+  kpiStrip,
+  toolbar,
   notificationCount = 0,
   onNotifications,
-  backHref = "/admin",
-  liveHref = "/survey",
+  backHref = "/",
+  liveHref = "/",
   notice,
   error,
+  globalSearchQuery = "",
+  onGlobalSearchChange,
 }: AdminShellProps) {
+  const { theme, setTheme } = useTheme();
+  const { session } = useAuth();
+  const user = session?.user;
+  const [searchVal, setSearchVal] = useState(globalSearchQuery);
+
   useEffect(() => {
-    // Route changes can preserve the previous scroll position, which hides the
-    // banner behind the sticky header. Always open an admin screen at the top.
     window.scrollTo(0, 0);
   }, [title]);
+
+  const activeBreadcrumb = breadcrumb || pill || "Workspace > Administration";
 
   const renderNavItem = (item: AdminNavItem) => {
     const active = activeKey === item.key;
     const className = cn(
-      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-all",
+      "group flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all",
       active
-        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
-        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
+        ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+        : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
     );
+
     const content = (
       <>
         <span className="flex min-w-0 items-center gap-3">
-          <item.icon className={cn("h-4 w-4 shrink-0", active && "text-white")} />
+          <item.icon
+            className={cn(
+              "h-4 w-4 shrink-0 transition-colors",
+              active ? "text-white" : "text-slate-400 group-hover:text-slate-200",
+            )}
+          />
           <span className="truncate">{item.label}</span>
+          {item.external && (
+            <ExternalLink
+              className="h-3 w-3 shrink-0 text-slate-500 group-hover:text-slate-300"
+              aria-hidden="true"
+            />
+          )}
         </span>
         {item.count !== undefined && item.count !== null && (
           <span
             className={cn(
-              "rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-              active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground",
+              "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+              active ? "bg-white/20 text-white" : "text-slate-500 group-hover:text-slate-400",
             )}
           >
             {item.count}
@@ -110,7 +134,15 @@ export function AdminShell({
 
     if (item.href) {
       return (
-        <Link key={item.key} href={item.href} aria-current={active ? "page" : undefined} className={className}>
+        <Link
+          key={item.key}
+          href={item.href}
+          target={item.external ? "_blank" : undefined}
+          rel={item.external ? "noreferrer" : undefined}
+          aria-current={active ? "page" : undefined}
+          aria-label={item.external ? `${item.label} (opens in a new tab)` : undefined}
+          className={className}
+        >
           {content}
         </Link>
       );
@@ -130,145 +162,233 @@ export function AdminShell({
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border bg-card lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/20">
-            <Layers3 className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-bold leading-tight">Admin Panel</p>
-            <p className="truncate text-[11px] text-muted-foreground">{title}</p>
+    <div className="min-h-screen bg-[#090E17] text-[#F7F9FC] font-sans antialiased selection:bg-indigo-600/30 selection:text-white">
+      {/* 1. LEFT SIDEBAR */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-800/60 bg-[#0C121E] lg:flex">
+        {/* Brand Header */}
+        <div className="flex h-16 items-center justify-between border-b border-slate-800/60 px-5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md shadow-indigo-600/30">
+              <HeaderIcon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight text-white">Admin Panel</p>
+              <p className="truncate text-[11px] font-medium text-slate-400">
+                {title || "Team Management"}
+              </p>
+            </div>
           </div>
           <Link
             href={backHref}
-            title="Back to main admin"
-            aria-label="Back to main admin"
-            className="ml-auto text-muted-foreground transition-colors hover:text-foreground"
+            title="Back to site"
+            aria-label="Back to site"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-[#111726] text-slate-400 transition-colors hover:border-slate-700 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        {/* Navigation Sections */}
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3.5 py-4 scrollbar-none">
           {groups.map((group) => (
             <div key={group.label} className="space-y-1">
-              <p className="px-3 pb-2 pt-4 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/80 first:pt-0">
+              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">
                 {group.label}
               </p>
-              {group.items.map(renderNavItem)}
+              <div className="space-y-1">{group.items.map(renderNavItem)}</div>
             </div>
           ))}
         </nav>
 
-        <div className="border-t border-border p-3">
+        {/* Bottom Promotion Card: Live Site with 3D Rocket Glow */}
+        <div className="p-3.5 border-t border-slate-800/60">
           <Link
             href={liveHref}
-            className="flex items-center gap-3 rounded-xl border border-blue-500/20 bg-gradient-to-r from-blue-500/10 to-indigo-500/10 px-3 py-3 transition-colors hover:border-blue-400/40"
+            target="_blank"
+            rel="noreferrer"
+            className="group relative flex items-center justify-between overflow-hidden rounded-2xl border border-slate-800/90 bg-gradient-to-br from-[#111827] via-[#0F172A] to-[#1E1B4B] p-4 shadow-lg transition-all hover:border-indigo-500/40 hover:shadow-indigo-500/10"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-              <Rocket className="h-4 w-4" />
-            </span>
-            <span>
-              <span className="block text-[13px] font-semibold">Live Site</span>
-              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            {/* Ambient Cyan/Purple Glow */}
+            <div className="pointer-events-none absolute -right-4 -bottom-4 h-20 w-20 rounded-full bg-indigo-500/25 blur-xl group-hover:bg-indigo-500/35 transition-colors" />
+            <div className="pointer-events-none absolute right-8 top-1 h-12 w-12 rounded-full bg-cyan-500/20 blur-lg" />
+
+            <div className="z-10 min-w-0">
+              <span className="block text-sm font-bold text-white tracking-tight">Live Site</span>
+              <span className="mt-1 flex items-center gap-1.5 text-xs font-medium text-indigo-400 group-hover:text-indigo-300">
                 View public page <ExternalLink className="h-3 w-3" />
               </span>
-            </span>
+            </div>
+
+            {/* Rocket Icon Graphic */}
+            <div className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 border border-indigo-500/25 text-indigo-400 shadow-md group-hover:scale-110 transition-transform">
+              <Rocket className="h-5 w-5 text-indigo-300 -rotate-45" />
+            </div>
           </Link>
         </div>
       </aside>
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-5 py-3 backdrop-blur lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-lg shadow-indigo-500/20">
-              <HeaderIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold">{title}</h1>
-              {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
-            </div>
+      {/* 2. MAIN LAYOUT AREA */}
+      <div className="lg:pl-64 flex flex-col min-h-screen">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-800/60 bg-[#090E17]/95 px-6 backdrop-blur-md lg:px-10">
+          {/* Global Search Bar */}
+          <div className="relative w-full max-w-sm sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchVal}
+              onChange={(e) => {
+                setSearchVal(e.target.value);
+                onGlobalSearchChange?.(e.target.value);
+              }}
+              placeholder="Search anything... (⌘ + K)"
+              className="h-10 w-full rounded-xl border border-slate-800 bg-[#111726]/80 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 transition-all"
+            />
           </div>
-          <div className="flex items-center gap-2">
-            {notice && <span className="hidden text-xs font-semibold text-emerald-600 sm:inline">{notice}</span>}
-            {actions}
-            {onNotifications && (
-              <button
-                type="button"
-                onClick={onNotifications}
-                title={`${notificationCount} new notifications`}
-                aria-label={`${notificationCount} new notifications`}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <Bell className="h-4 w-4" />
-                {notificationCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                    {notificationCount}
-                  </span>
-                )}
-              </button>
-            )}
-            {onPublish && (
-              <Button
-                type="button"
-                size="sm"
-                className="rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 px-4 font-semibold text-white shadow-lg shadow-blue-500/20 hover:from-blue-400 hover:to-indigo-500"
-                disabled={publishDisabled || publishBusy}
-                onClick={onPublish}
-              >
-                {publishBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {publishLabel}
-              </Button>
-            )}
+
+          {/* Right Action Icons: Theme Toggle, Notifications, User Profile */}
+          <div className="flex items-center gap-3 ml-4 shrink-0">
+            {/* Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-[#111726] text-slate-400 transition-colors hover:border-slate-700 hover:text-white"
+            >
+              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+
+            {/* Notification Bell */}
+            <button
+              type="button"
+              onClick={onNotifications}
+              title={notificationCount > 0 ? `${notificationCount} unread notifications` : "Notifications"}
+              aria-label="Notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-[#111726] text-slate-400 transition-colors hover:border-slate-700 hover:text-white"
+            >
+              <Bell className="h-4 w-4" />
+              {notificationCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm shadow-rose-500/50">
+                  {notificationCount}
+                </span>
+              )}
+            </button>
+
+            {/* User Profile Avatar */}
+            <div className="flex items-center gap-2 pl-1">
+              {user?.image ? (
+                <img
+                  src={user.image}
+                  alt={user.name || "User"}
+                  className="h-9 w-9 rounded-full object-cover ring-2 ring-indigo-500/30"
+                />
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-xs font-bold text-white ring-2 ring-indigo-500/30">
+                  {user?.name ? user.name.slice(0, 2).toUpperCase() : "AD"}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        {error && (
-          <div className="mx-5 mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2 text-sm text-destructive lg:mx-8">
-            {error}
-          </div>
-        )}
-
-        <main className="px-5 py-6 lg:px-8">
-          <div className="mb-4 flex gap-2 overflow-x-auto lg:hidden">
-            {groups.flatMap((group) => group.items).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => (item.href ? undefined : onNavigate?.(item.key))}
-                className={cn(
-                  "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold",
+        {/* Page Content */}
+        <main className="flex-1 px-6 py-8 lg:px-10">
+          {/* Mobile Section Nav Scroller */}
+          <div className="mb-6 flex gap-2 overflow-x-auto lg:hidden scrollbar-none pb-1">
+            {groups
+              .flatMap((g) => g.items)
+              .map((item) => {
+                const mobileClassName = cn(
+                  "shrink-0 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-all",
                   activeKey === item.key
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground",
-                )}
-              >
-                {item.label}
-              </button>
+                    ? "border-indigo-500 bg-indigo-600 text-white"
+                    : "border-slate-800 bg-[#111726] text-slate-400 hover:text-white",
+                );
+
+                if (item.href) {
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      target={item.external ? "_blank" : undefined}
+                      rel={item.external ? "noreferrer" : undefined}
+                      aria-label={
+                        item.external ? `${item.label} (opens in a new tab)` : undefined
+                      }
+                      className={mobileClassName}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => onNavigate?.(item.key)}
+                    className={mobileClassName}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+          </div>
+
+          {/* Breadcrumbs */}
+          <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-slate-400">
+            {activeBreadcrumb.split(">").map((crumb, idx, arr) => (
+              <span key={idx} className="flex items-center gap-1.5">
+                <span className={idx === arr.length - 1 ? "text-slate-300 font-semibold" : ""}>
+                  {crumb.trim()}
+                </span>
+                {idx < arr.length - 1 && <ChevronRight className="h-3 w-3 text-slate-600" />}
+              </span>
             ))}
           </div>
 
-          <section className="relative mb-5 overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-950 p-6 text-white shadow-lg">
-            <div className="pointer-events-none absolute -right-10 -top-16 h-52 w-52 rounded-full bg-blue-500/20 blur-2xl" />
-            <div className="pointer-events-none absolute right-20 top-6 h-28 w-28 rounded-full bg-indigo-500/20 blur-xl" />
-            <div className="relative flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-blue-400/30 bg-blue-500/20 text-blue-100">
-                  <BannerIcon className="h-6 w-6" />
-                </span>
-                <div>
-                  <span className="inline-flex rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-[11px] font-semibold text-blue-200">
-                    {pill}
-                  </span>
-                  <h2 className="mt-2 text-2xl font-bold tracking-tight">{bannerTitle}</h2>
-                  {bannerDescription && <p className="mt-1 text-sm text-blue-100/70">{bannerDescription}</p>}
-                </div>
+          {/* Standard Page Header Row: Squircle Icon + Title + Subtitle + Action Buttons */}
+          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 shadow-lg shadow-indigo-600/10">
+                <HeaderIcon className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                  {title}
+                </h1>
+                {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
               </div>
             </div>
-          </section>
 
-          <section className="rounded-xl border border-border bg-card p-5 shadow-sm">{children}</section>
+            {/* Action Buttons */}
+            {actions && <div className="flex flex-wrap items-center gap-3 shrink-0">{actions}</div>}
+          </div>
+
+          {/* Notifications / Errors */}
+          {notice && (
+            <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span>{notice}</span>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-400">
+              <span className="h-2 w-2 rounded-full bg-rose-400" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Standard Slot: KPI Metrics Strip */}
+          {kpiStrip}
+
+          {/* Standard Slot: Search & Filter Toolbar */}
+          {toolbar}
+
+          {/* Main Content (Table / Card Grid / Forms) */}
+          <div className="w-full">{children}</div>
         </main>
       </div>
     </div>

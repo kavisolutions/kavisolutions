@@ -21,6 +21,7 @@ export type AuthUser = {
   email: string;
   name?: string;
   role?: string | null;
+  image?: string | null;
 };
 
 export type AuthSession = {

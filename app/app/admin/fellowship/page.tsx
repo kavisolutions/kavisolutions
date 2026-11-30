@@ -5,18 +5,14 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import {
   AlertOctagon,
   Award,
-  BarChart3,
-  BriefcaseBusiness,
   CalendarClock,
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
-  FolderKanban,
   GraduationCap,
-  Inbox,
-  Layers3,
   LayoutDashboard,
   Loader2,
   Mail,
@@ -26,7 +22,6 @@ import {
   Save,
   Search,
   Settings2,
-  ShieldCheck,
   Trash2,
   UserCheck,
   UserRound,
@@ -56,8 +51,9 @@ import OnboardingPanel from "@/components/admin/fellowship/OnboardingPanel";
 import ReviewsPanel from "@/components/admin/fellowship/ReviewsPanel";
 import {
   AdminShell,
-  type AdminNavGroup,
-} from "@/components/admin/shared/AdminShell";
+  AdminKpiRow,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +74,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
 type Application = {
@@ -107,84 +104,7 @@ type Application = {
   updatedAt: string;
 };
 
-const NAV_GROUPS: AdminNavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      {
-        key: "team",
-        label: "Team members",
-        icon: Users,
-        href: "/admin?section=team",
-      },
-      {
-        key: "roles",
-        label: "Roles",
-        icon: BriefcaseBusiness,
-        href: "/admin?section=roles",
-      },
-      {
-        key: "teams",
-        label: "Teams",
-        icon: Layers3,
-        href: "/admin?section=teams",
-      },
-      {
-        key: "projects",
-        label: "Projects",
-        icon: FolderKanban,
-        href: "/admin?section=projects",
-      },
-      {
-        key: "certificates",
-        label: "Certificates",
-        icon: Award,
-        href: "/admin?section=certificates",
-      },
-      {
-        key: "administrators",
-        label: "Administrators",
-        icon: ShieldCheck,
-        href: "/admin?section=admins",
-      },
-      {
-        key: "settings",
-        label: "Settings",
-        icon: Settings2,
-        href: "/admin?section=settings",
-      },
-    ],
-  },
-  {
-    label: "Services",
-    items: [
-      {
-        key: "survey",
-        label: "Survey & Research",
-        icon: BarChart3,
-        href: "/admin/survey",
-      },
-      {
-        key: "leads",
-        label: "Lead inbox",
-        icon: Inbox,
-        href: "/admin/leads",
-      },
-      {
-        key: "fellowship",
-        label: "Fellowship",
-        icon: GraduationCap,
-        href: "/admin/fellowship",
-      },
-      {
-        key: "programme",
-        label: "Programme",
-        icon: Layers3,
-        href: "/admin/programme",
-      },
-    ],
-  },
-];
+const NAV_GROUPS = ADMIN_NAV_GROUPS;
 
 function SectionHeader({
   icon: Icon,
@@ -564,51 +484,67 @@ export default function FellowshipApplicationsAdmin() {
     );
   }
 
+  const fellowshipKpis: AdminKpiItem[] = [
+    {
+      label: "Total Applications",
+      value: applications.length,
+      note: "All applicant submissions",
+      icon: Users,
+      color: "purple",
+    },
+    {
+      label: "In Review / Interview",
+      value: applications.filter((a) =>
+        ["review", "interview"].includes(a.stage),
+      ).length,
+      note: "Active pipeline stages",
+      icon: CheckCircle2,
+      color: "emerald",
+    },
+    {
+      label: "Offers Extended",
+      value: applications.filter((a) => a.stage === "offer" || a.stage === "accepted").length,
+      note: "Admitted fellows",
+      icon: Award,
+      color: "amber",
+    },
+    {
+      label: "Active Cohorts",
+      value: new Set(applications.map((a) => a.cohort).filter(Boolean)).size || 1,
+      note: "Fellowship cohorts",
+      icon: GraduationCap,
+      color: "cyan",
+    },
+  ];
+
   return (
     <AdminShell
-      title="Fellowship"
-      subtitle="Admissions to alumni operations"
+      title="Fellowship Programme"
+      subtitle="Admissions pipeline, candidate reviews, mentors, interviews and alumni operations"
       headerIcon={GraduationCap}
-      pill="Programme Management"
-      bannerTitle="Manage Fellowship"
-      bannerDescription="Run admissions, reviews, onboarding and alumni from one place."
-      bannerIcon={GraduationCap}
+      breadcrumb="Services > Fellowship Programme"
       groups={NAV_GROUPS}
       activeKey="fellowship"
       liveHref="/fellowship"
-    >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-lg font-semibold tracking-tight">
-              Admissions pipeline
-            </h2>
-            <Badge
-              variant="secondary"
-              className="rounded-full bg-violet-500/10 text-violet-600 ring-1 ring-inset ring-violet-500/20"
-            >
-              {applications.length} total
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Move candidates from application and review through interviews and
-            onboarding.
-          </p>
+      actions={
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => void load()}
+            disabled={loading}
+            title="Refresh applications"
+            aria-label="Refresh applications"
+            className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+          >
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => void load()}
-          disabled={loading}
-          title="Refresh applications"
-          aria-label="Refresh applications"
-          className="h-9 w-9 rounded-full border-border/80 bg-card"
-        >
-          <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-        </Button>
-      </div>
+      }
+      kpiStrip={<AdminKpiRow items={fellowshipKpis} />}
+    >
 
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-border/70 bg-muted/40 p-1.5">
+      <div className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-1.5">
         {(
           [
             ["dashboard", "Dashboard", LayoutDashboard],
@@ -631,10 +567,10 @@ export default function FellowshipApplicationsAdmin() {
               setNotice("");
             }}
             className={cn(
-              "inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition-all",
+              "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-all",
               tab === value
-                ? "bg-violet-600 text-white shadow-sm shadow-violet-500/25"
-                : "text-muted-foreground hover:bg-background hover:text-foreground",
+                ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
+                : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
             )}
           >
             <Icon className="h-3.5 w-3.5" />

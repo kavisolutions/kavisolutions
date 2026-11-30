@@ -28,7 +28,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { AdminShell } from "@/components/admin/shared/AdminShell";
+import {
+  AdminShell,
+  AdminKpiRow,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -1201,19 +1205,44 @@ export default function SurveyAdmin() {
     }
   };
 
+  const surveyKpis: AdminKpiItem[] = [
+    {
+      label: "Research Verticals",
+      value: content?.verticals?.length ?? 0,
+      note: "Published tracks",
+      color: "purple",
+      icon: BarChart3,
+    },
+    {
+      label: "Field Surveyors",
+      value: surveyors.length,
+      note: "Registered team",
+      color: "emerald",
+      icon: Users,
+    },
+    {
+      label: "Enquiries & Leads",
+      value: enquiries.length,
+      note: newEnquiryCount > 0 ? `${newEnquiryCount} unread` : "Processed",
+      color: "amber",
+      icon: Inbox,
+    },
+    {
+      label: "Network Operations",
+      value: surveyors.length > 0 ? "Active" : "Ready",
+      note: "Statewide field teams",
+      color: "cyan",
+      icon: Globe2,
+    },
+  ];
+
   return (
     <AdminShell
       title="Survey & Research"
       subtitle={active.hint}
+      breadcrumb="Services > Survey & Research"
       headerIcon={active.icon}
-      pill={editingLabel ? "Edit Mode" : "Content Management"}
-      bannerTitle={editingLabel ? `${editingLabel} Details` : active.label}
-      bannerDescription={
-        editingLabel
-          ? "Update the information below to keep your content accurate and up to date."
-          : active.hint
-      }
-      bannerIcon={editingLabel ? Info : active.icon}
+      kpiStrip={<AdminKpiRow items={surveyKpis} />}
       groups={[
         {
           label: "Page content",
@@ -1246,37 +1275,37 @@ export default function SurveyAdmin() {
       publishBusy={saving}
       actions={
         dirty ? (
-          <span className="hidden rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 sm:inline">
-            Unsaved
+          <span className="hidden rounded bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-400 sm:inline">
+            Unsaved Changes
           </span>
         ) : undefined
       }
     >
-          {/* Mobile tab selector */}
-          <div className="mb-4 flex gap-2 overflow-x-auto lg:hidden">
-            {TABS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => selectTab(item.key)}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                  tab === item.key ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+      {/* Mobile tab selector */}
+      <div className="mb-4 flex gap-2 overflow-x-auto lg:hidden">
+        {TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => selectTab(item.key)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+              tab === item.key ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
-          <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            {renderTab()}
-          </section>
+      <section className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-6 shadow-sm">
+        {renderTab()}
+      </section>
 
-          {CONTENT_TABS.includes(tab) && (
-            <p className="mt-4 text-xs text-muted-foreground">
-              Changes go live on <Link href="/survey" className="underline">/survey</Link> only after you publish.
-            </p>
-          )}
+      {CONTENT_TABS.includes(tab) && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Changes go live on <Link href="/survey" className="underline hover:text-white">/survey</Link> only after you push changes.
+        </p>
+      )}
     </AdminShell>
   );
 }

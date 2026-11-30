@@ -3,32 +3,29 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Award,
-  BarChart3,
   BriefcaseBusiness,
   CalendarDays,
   ClipboardList,
-  FolderKanban,
   GraduationCap,
   HandCoins,
   Headset,
   Image as ImageIcon,
-  Inbox,
   IndianRupee,
-  Layers3,
   LayoutDashboard,
   Loader2,
   MessageSquareText,
   RefreshCw,
-  Settings2,
   ShieldCheck,
   Sprout,
   Trophy,
-  Users,
   Wallet,
 } from "lucide-react";
 
-import { AdminShell, type AdminNavGroup } from "@/components/admin/shared/AdminShell";
+import {
+  AdminShell,
+  AdminKpiRow,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
 import ProgrammeOverview from "@/components/admin/programme/ProgrammeOverview";
 import ProgrammePanel from "@/components/admin/programme/ProgrammePanel";
 import StipendGenerator from "@/components/admin/programme/StipendGenerator";
@@ -42,31 +39,10 @@ import {
   programmeResource,
   type ProgrammeCollegeOption,
 } from "@/lib/programme-admin";
+import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS: AdminNavGroup[] = [
-  {
-    label: "Workspace",
-    items: [
-      { key: "team", label: "Team members", icon: Users, href: "/admin?section=team" },
-      { key: "roles", label: "Roles", icon: BriefcaseBusiness, href: "/admin?section=roles" },
-      { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams" },
-      { key: "projects", label: "Projects", icon: FolderKanban, href: "/admin?section=projects" },
-      { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates" },
-      { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins" },
-      { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings" },
-    ],
-  },
-  {
-    label: "Services",
-    items: [
-      { key: "survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
-      { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-      { key: "fellowship", label: "Fellowship", icon: GraduationCap, href: "/admin/fellowship" },
-      { key: "programme", label: "Programme", icon: ClipboardList, href: "/admin/programme" },
-    ],
-  },
-];
+const NAV_GROUPS = ADMIN_NAV_GROUPS;
 
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -208,77 +184,110 @@ export default function ProgrammeAdminPage() {
     );
   }
 
+  const programmeKpis: AdminKpiItem[] = [
+    {
+      label: "Operational Registers",
+      value: TABS.length - 1,
+      note: "Live tracked registers",
+      icon: BriefcaseBusiness,
+      color: "purple",
+    },
+    {
+      label: "College Outreach",
+      value: colleges.length,
+      note: "Partner universities",
+      icon: GraduationCap,
+      color: "emerald",
+    },
+    {
+      label: "Client Work & Fees",
+      value: "Active",
+      note: "Delivery tracking",
+      icon: Wallet,
+      color: "amber",
+    },
+    {
+      label: "Placement Career",
+      value: "Continuous",
+      note: "Studio transitions",
+      icon: Trophy,
+      color: "cyan",
+    },
+  ];
+
   return (
     <AdminShell
-      title="Programme"
-      subtitle="Outreach, operations and student support"
-      headerIcon={ClipboardList}
-      pill="Programme Management"
-      bannerTitle="Manage Programme"
-      bannerDescription="Track outreach, content, fees, client work, placements and donations."
-      bannerIcon={ClipboardList}
+      title="Programme Operations"
+      subtitle="Outreach registers, student care, fees, client work, placements and donations"
+      headerIcon={BriefcaseBusiness}
+      breadcrumb="Services > Programme Operations"
       groups={NAV_GROUPS}
       activeKey="programme"
       liveHref="/"
       actions={
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-lg"
-            onClick={() => void load()}
-            disabled={loading}
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-            Refresh
-          </Button>
+        <div className="flex items-center gap-2.5">
           <Link href="/admin/fellowship">
-            <Button variant="outline" size="sm" className="rounded-lg">
-              Fellowship admissions
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] text-slate-200 hover:text-white hover:bg-slate-800"
+            >
+              Fellowship Admissions
             </Button>
           </Link>
-        </>
+          <Button
+            variant="outline"
+            size="icon"
+            className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+            onClick={() => void load()}
+            disabled={loading}
+            title="Refresh data"
+          >
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+          </Button>
+        </div>
       }
+      kpiStrip={<AdminKpiRow items={programmeKpis} />}
     >
       <div className="space-y-5">
-        <Card className="overflow-hidden rounded-2xl border-border/70">
-          <CardHeader className="border-b border-border/70 bg-muted/20 p-4 sm:p-5">
+        <Card className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+          <CardHeader className="border-b border-slate-800/80 bg-slate-900/40 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                   <LayoutDashboard className="h-5 w-5" />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="flex items-center gap-1.5">
-                      <span className="h-3 w-0.5 rounded-full bg-violet-500" />
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-600">
+                      <span className="h-3 w-0.5 rounded-full bg-indigo-500" />
+                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">
                         Operational registers
                       </p>
                     </span>
                     <Badge
                       variant="outline"
-                      className="rounded-full border-violet-500/20 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600"
+                      className="rounded-full border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-400"
                     >
                       {TABS.length} views
                     </Badge>
                   </div>
-                  <CardTitle className="mt-1.5 text-base">Programme workspaces</CardTitle>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <CardTitle className="mt-1.5 text-base text-white">Programme workspaces</CardTitle>
+                  <p className="mt-1 text-xs text-slate-400">
                     Choose a register to review or update its records.
                   </p>
                 </div>
               </div>
               <Badge
                 variant="outline"
-                className="h-8 rounded-full border-border bg-background/60 px-3 text-[11px] font-semibold text-muted-foreground"
+                className="h-8 rounded-full border-slate-700 bg-slate-800/50 px-3 text-[11px] font-semibold text-slate-300"
               >
                 INR amounts
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="p-3 sm:p-4">
-            <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-border/70 bg-muted/30 p-1.5 [scrollbar-width:thin]">
+            <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-[#0B101B]/80 p-1.5 [scrollbar-width:thin]">
               {TABS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
@@ -288,8 +297,8 @@ export default function ProgrammeAdminPage() {
                   className={cn(
                     "inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all",
                     tab === key
-                      ? "bg-violet-500/10 text-violet-600 shadow-xs ring-1 ring-violet-500/20"
-                      : "text-muted-foreground hover:bg-background hover:text-foreground",
+                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
+                      : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />

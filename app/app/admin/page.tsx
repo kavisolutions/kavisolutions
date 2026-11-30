@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { authClient, useAuth } from "@/lib/auth-context";
 import GradientPicker from "@/components/GradientPicker";
 import SocialPanel from "@/components/admin/SocialPanel";
@@ -54,7 +55,14 @@ import {
   type SurveyEnquiry,
   type SurveyEnquiryStatus,
 } from "@/lib/survey-enquiries";
-import { AdminShell } from "@/components/admin/shared/AdminShell";
+import {
+  AdminShell,
+  AdminKpiRow,
+  AdminToolbar,
+  AdminPagination,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
+import { ADMIN_SERVICES_GROUP } from "@/lib/admin-nav";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +73,7 @@ import {
   Users,
   BriefcaseBusiness,
   Layers3,
+  Layers,
   ShieldCheck,
   Settings2,
   FolderKanban,
@@ -89,6 +98,7 @@ import {
   Loader2,
   Upload,
   User,
+  UserRound,
   Award,
   RotateCcw,
   Ban,
@@ -279,6 +289,8 @@ export default function AdminPage() {
   const [memberQuery, setMemberQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [teamFilter, setTeamFilter] = useState("all");
+  const [memberPage, setMemberPage] = useState(1);
+  const [memberPageSize, setMemberPageSize] = useState(10);
 
   const [roles, setRoles] = useState<OrgRole[]>([]);
   const [orgTeams, setOrgTeams] = useState<OrgTeam[]>([]);
@@ -367,6 +379,143 @@ export default function AdminPage() {
       return matchesQuery && matchesRole && matchesTeam;
     });
   }, [members, memberQuery, roleFilter, teamFilter]);
+
+  useEffect(() => {
+    setMemberPage(1);
+  }, [memberQuery, roleFilter, teamFilter]);
+
+  const totalMemberPages = Math.max(1, Math.ceil(filteredMembers.length / memberPageSize));
+  const paginatedMembers = useMemo(() => {
+    const start = (memberPage - 1) * memberPageSize;
+    return filteredMembers.slice(start, start + memberPageSize);
+  }, [filteredMembers, memberPage, memberPageSize]);
+
+  const exportMembersCsv = () => {
+    const headers = ["Name", "Role", "Team", "Order", "Profile URL", "LinkedIn URL"];
+    const rows = filteredMembers.map((m) => [
+      m.name,
+      m.role || "Unassigned",
+      m.teamName || "No team",
+      m.sortOrder,
+      m.profileUrl || "",
+      m.linkedinUrl || "",
+    ]);
+    const csvContent = [headers.join(","), ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-team-members-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  // Team KPI Items
+  const teamKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = members.length;
+    const assigned = members.filter((m) => Boolean(m.role || m.teamId)).length;
+    const unassigned = Math.max(0, total - assigned);
+    const teamsCount = orgTeams.length;
+
+    return [
+      { label: "Total Members", value: total, icon: Users, color: "purple" },
+      { label: "Assigned", value: assigned, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned", value: unassigned, icon: UserRound, color: "amber" },
+      { label: "Teams", value: teamsCount, icon: Layers, color: "cyan" },
+    ];
+  }, [members, orgTeams]);
+
+  // Roles KPI Items
+  const rolesKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = roles.length;
+    const assigned = roles.filter((r) => members.some((m) => m.role === r.name)).length;
+    const unassigned = Math.max(0, total - assigned);
+    const activeHolders = members.filter((m) => Boolean(m.role)).length;
+
+    return [
+      { label: "Total Roles", value: total, icon: Shield, color: "purple" },
+      { label: "Assigned Roles", value: assigned, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned Roles", value: unassigned, icon: UserRound, color: "amber" },
+      { label: "Role Holders", value: activeHolders, icon: Users, color: "cyan" },
+    ];
+  }, [roles, members]);
+
+  // Teams KPI Items
+  const teamsKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = orgTeams.length;
+    const assigned = members.filter((m) => Boolean(m.teamId)).length;
+    const unassigned = Math.max(0, members.length - assigned);
+    const avgSize = total > 0 ? (assigned / total).toFixed(1) : "0";
+
+    return [
+      { label: "Total Teams", value: total, icon: Layers3, color: "purple" },
+      { label: "Assigned Members", value: assigned, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned", value: unassigned, icon: UserRound, color: "amber" },
+      { label: "Avg Pod Size", value: avgSize, icon: Users, color: "cyan" },
+    ];
+  }, [orgTeams, members]);
+
+  // Projects KPI Items
+  const projectsKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = projects.length;
+    const liveCount = projects.filter((p) => p.appLink || p.webLink).length;
+    const techSkills = new Set(projects.flatMap((p) => p.skills || [])).size;
+    const appTypes = projects.filter((p) => p.projectTypes?.includes("App")).length;
+
+    return [
+      { label: "Total Projects", value: total, icon: FolderKanban, color: "purple" },
+      { label: "Live Deployments", value: liveCount, icon: CheckCircle2, color: "emerald" },
+      { label: "Tech Stacks", value: techSkills, icon: Sparkles, color: "amber" },
+      { label: "App Platforms", value: appTypes, icon: Layers, color: "cyan" },
+    ];
+  }, [projects]);
+
+  // Certificates KPI Items
+  const certKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = certificates.length;
+    const active = certificates.filter((c) => c.status === "issued").length;
+    const revoked = certificates.filter((c) => c.status === "revoked").length;
+    const withPdf = certificates.filter((c) => c.hasPdf).length;
+
+    return [
+      { label: "Total Issued", value: total, icon: Award, color: "purple" },
+      { label: "Active Stamped", value: active, icon: CheckCircle2, color: "emerald" },
+      { label: "Revoked", value: revoked, icon: Ban, color: "rose" },
+      { label: "PDF Verified", value: withPdf, icon: FileText, color: "cyan" },
+    ];
+  }, [certificates]);
+
+  const downloadCertificatesCsv = () => {
+    const headers = ["ID", "Recipient", "Type", "Status", "Issued On", "Has PDF"];
+    const rows = filteredCertificates.map((c) => [
+      c.id,
+      c.recipient,
+      c.type,
+      c.status,
+      c.issuedOn,
+      c.hasPdf ? "Yes" : "No",
+    ]);
+    const csvContent = [headers.join(","), ...rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-certificates-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  // Admins KPI Items
+  const adminsKpiItems: AdminKpiItem[] = useMemo(() => {
+    const total = admins.length;
+    const envAdmins = admins.filter((a) => a.source === "env").length;
+    const dbAdmins = admins.filter((a) => a.source === "db").length;
+
+    return [
+      { label: "Total Admins", value: total, icon: ShieldCheck, color: "purple" },
+      { label: "Env Allowlist", value: envAdmins, icon: CheckCircle2, color: "emerald" },
+      { label: "Database Admins", value: dbAdmins, icon: Layers, color: "amber" },
+      { label: "Access Security", value: "Strict", icon: Shield, color: "cyan" },
+    ];
+  }, [admins]);
 
   const filteredCertificates = useMemo(() => {
     const query = certificateQuery.trim().toLowerCase();
@@ -1637,10 +1786,7 @@ export default function AdminPage() {
       title={activeSection.label}
       subtitle={activeSection.description}
       headerIcon={activeSection.icon}
-      pill="Workspace / Administration"
-      bannerTitle={`Manage ${activeSection.label}`}
-      bannerDescription={activeSection.description}
-      bannerIcon={activeSection.icon}
+      breadcrumb={`Workspace > ${activeSection.label}`}
       groups={[
         {
           label: "Workspace",
@@ -1651,50 +1797,121 @@ export default function AdminPage() {
         },
         {
           label: "Services",
-          items: [
-            { key: "survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
-            { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-            {
-              key: "fellowship",
-              label: "Fellowship programme",
-              icon: ClipboardList,
-              href: "/admin/fellowship",
-            },
-            {
-              key: "programme",
-              label: "Programme operations",
-              icon: BriefcaseBusiness,
-              href: "/admin/programme",
-            },
-            { key: "social", label: "Social agent", icon: Sparkles },
-          ],
+          items: ADMIN_SERVICES_GROUP.items.map((item) =>
+            /* Social agent is an inline section on this page, not a route. */
+            item.key === "social" ? { ...item, href: undefined } : item,
+          ),
         },
       ]}
       activeKey={section}
       onNavigate={selectSection}
       liveHref="/team"
       actions={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-9 w-9"
-            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-            title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          >
-            {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-          </Button>
+        <div className="flex items-center gap-2.5">
+          {section === "team" && (
+            <>
+              <button
+                type="button"
+                onClick={exportMembersCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setDraft(emptyDraft(members[0]?.gradient ?? "from-violet-500 to-purple-500"));
+                  setFormError("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Add Member
+              </Button>
+            </>
+          )}
+
+          {section === "projects" && (
+            <Button
+              onClick={() => {
+                setProjectDraft(emptyProjectDraft());
+                setProjectFormError("");
+                setNewSkill("");
+              }}
+              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+            >
+              <Plus className="h-4 w-4" /> Add Project
+            </Button>
+          )}
+
+          {section === "certificates" && (
+            <>
+              <button
+                type="button"
+                onClick={downloadCertificatesCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export CSV</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setCertificateDraft(emptyCertificateDraft());
+                  setCertificateError("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Issue Certificate
+              </Button>
+            </>
+          )}
+
+          {section === "roles" && (
+            <Button
+              onClick={() => {
+                setNewRoleName("");
+              }}
+              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+            >
+              <Plus className="h-4 w-4" /> Add Role
+            </Button>
+          )}
+
+          {section === "teams" && (
+            <Button
+              onClick={() => {
+                setNewTeamName("");
+              }}
+              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+            >
+              <Plus className="h-4 w-4" /> Add Team
+            </Button>
+          )}
+
+          {section === "admins" && (
+            <Button
+              onClick={() => {
+                setNewAdminEmail("");
+                setActionError("");
+              }}
+              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+            >
+              <Plus className="h-4 w-4" /> Add Administrator
+            </Button>
+          )}
+
           <Link
             href="/team"
-            className={`${buttonVariants({ variant: "outline", size: "sm" })} hidden gap-1.5 sm:inline-flex`}
+            target="_blank"
+            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/60 bg-[#131B2E] text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            title="Live team page"
           >
-            Live team page <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-4 w-4" />
           </Link>
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 text-muted-foreground hover:text-destructive"
+            className="h-10 w-10 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-slate-800"
             title="Sign out"
             aria-label="Sign out"
             onClick={() => authClient.signOut()}
@@ -1703,112 +1920,22 @@ export default function AdminPage() {
           </Button>
         </div>
       }
+      kpiStrip={
+        section === "team" ? (
+          <AdminKpiRow items={teamKpiItems} />
+        ) : section === "roles" ? (
+          <AdminKpiRow items={rolesKpiItems} />
+        ) : section === "teams" ? (
+          <AdminKpiRow items={teamsKpiItems} />
+        ) : section === "projects" ? (
+          <AdminKpiRow items={projectsKpiItems} />
+        ) : section === "certificates" ? (
+          <AdminKpiRow items={certKpiItems} />
+        ) : section === "admins" ? (
+          <AdminKpiRow items={adminsKpiItems} />
+        ) : null
+      }
     >
-          {/* Section Heading & Primary CTA */}
-          <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                Workspace / Administration
-              </p>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                {activeSection.label}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {activeSection.description}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              {section === "team" && (
-                <>
-                  <Badge variant="outline" className="h-8 rounded-full border-border bg-muted/50 px-3 text-xs font-semibold text-foreground">
-                    {members.length} {members.length === 1 ? "member" : "members"}
-                  </Badge>
-                  <Button
-                    onClick={() => {
-                      setDraft(emptyDraft(members[0]?.gradient ?? "from-violet-500 to-purple-500"));
-                      setFormError("");
-                    }}
-                    className="shadow-sm font-semibold"
-                  >
-                    <Plus className="h-4 w-4 mr-1.5" /> Add member
-                  </Button>
-                </>
-              )}
-
-              {section === "projects" && (
-                <>
-                  <Badge variant="outline" className="h-8 rounded-full border-border bg-muted/50 px-3 text-xs font-semibold text-foreground">
-                    {projects.length} {projects.length === 1 ? "project" : "projects"}
-                  </Badge>
-                  <Button
-                    onClick={() => {
-                      setProjectDraft(emptyProjectDraft());
-                      setProjectFormError("");
-                      setNewSkill("");
-                    }}
-                    className="shadow-sm font-semibold"
-                  >
-                    <Plus className="h-4 w-4 mr-1.5" /> Add project
-                  </Button>
-                </>
-              )}
-
-              {section === "certificates" && (
-                <>
-                  <Badge variant="outline" className="h-8 rounded-full border-border bg-muted/50 px-3 text-xs font-semibold text-foreground">
-                    {certificates.length} {certificates.length === 1 ? "certificate" : "certificates"}
-                  </Badge>
-                  <Button
-                    onClick={() => {
-                      setCertificateDraft(emptyCertificateDraft());
-                      setCertificateError("");
-                    }}
-                    className="shadow-sm font-semibold"
-                  >
-                    <Plus className="h-4 w-4 mr-1.5" /> Issue certificate
-                  </Button>
-                </>
-              )}
-
-              {section === "survey" && (
-                <>
-                  <Badge variant="outline" className="h-8 rounded-full border-border bg-muted/50 px-3 text-xs font-semibold text-foreground">
-                    {surveyContent.verticals.length}{" "}
-                    {surveyContent.verticals.length === 1 ? "service" : "services"}
-                  </Badge>
-                  <Button
-                    onClick={() => {
-                      setSurveyDraft(emptySurveyVertical());
-                      setSurveyError("");
-                    }}
-                    className="shadow-sm font-semibold"
-                    disabled={savingSurvey}
-                  >
-                    <Plus className="h-4 w-4 mr-1.5" /> Add service
-                  </Button>
-                </>
-              )}
-
-              {section === "surveyors" && (
-                <>
-                  <Badge variant="outline" className="h-8 rounded-full border-border bg-muted/50 px-3 text-xs font-semibold text-foreground">
-                    {surveyors.length} {surveyors.length === 1 ? "surveyor" : "surveyors"}
-                  </Badge>
-                  <Button
-                    onClick={() => {
-                      setSurveyorDraft(emptySurveyorDraft());
-                      setCoveragePick("");
-                      setSurveyorError("");
-                    }}
-                    className="shadow-sm font-semibold"
-                  >
-                    <Plus className="h-4 w-4 mr-1.5" /> Add surveyor
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
 
           {/* Feedback Notices */}
           {notice && (
@@ -2053,35 +2180,18 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* Members Table Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-                {/* Search & Filter Toolbar */}
-                <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="relative w-full max-w-md">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={memberQuery}
-                      onChange={(e) => setMemberQuery(e.target.value)}
-                      placeholder="Search members, roles, or teams…"
-                      aria-label="Search team members"
-                      className="h-9.5 pl-9 pr-8 text-sm"
-                    />
-                    {memberQuery && (
-                      <button
-                        onClick={() => setMemberQuery("")}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={memberQuery}
+                onSearchChange={setMemberQuery}
+                searchPlaceholder="Search members, roles, or teams..."
+                filters={
+                  <>
                     <Select value={roleFilter} onValueChange={setRoleFilter}>
-                      <SelectTrigger className="h-9 w-[130px] sm:w-[150px] text-xs">
+                      <SelectTrigger className="h-10 w-[130px] sm:w-[150px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
                         <SelectValue placeholder="All roles" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
                         <SelectItem value="all">All roles</SelectItem>
                         <SelectItem value="__unassigned__">Unassigned</SelectItem>
                         {roles.map((r) => (
@@ -2093,10 +2203,10 @@ export default function AdminPage() {
                     </Select>
 
                     <Select value={teamFilter} onValueChange={setTeamFilter}>
-                      <SelectTrigger className="h-9 w-[130px] sm:w-[150px] text-xs">
+                      <SelectTrigger className="h-10 w-[130px] sm:w-[150px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
                         <SelectValue placeholder="All teams" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
                         <SelectItem value="all">All teams</SelectItem>
                         <SelectItem value="__unassigned__">No team</SelectItem>
                         {orgTeams.map((t) => (
@@ -2107,171 +2217,65 @@ export default function AdminPage() {
                       </SelectContent>
                     </Select>
 
-                    <span className="text-xs text-muted-foreground whitespace-nowrap pl-1">
-                      {filteredMembers.length} of {members.length}
-                    </span>
-                  </div>
-                </div>
+                    <Select
+                      value={String(memberPageSize)}
+                      onValueChange={(v) => {
+                        setMemberPageSize(Number(v));
+                        setMemberPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
 
-                {/* Table Content */}
+              {/* Members Table Card */}
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
                 <Table>
-                  <TableHeader className="bg-muted/40">
-                    <TableRow className="border-border hover:bg-transparent">
-                      <TableHead className="w-[38%] pl-5 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Member</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Role</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Team</TableHead>
-                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Order</TableHead>
-                      <TableHead className="w-[140px] pr-5 text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Actions</TableHead>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[32%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Member
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Role
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Team
+                      </TableHead>
+                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Order
+                      </TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Actions
+                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredMembers.map((member) => (
-                      <TableRow key={member.id} className="border-border hover:bg-muted/30 transition-colors">
-                        <TableCell className="pl-5 py-3.5">
-                          <div className="flex min-w-[210px] items-center gap-3">
-                            {member.imageUrl ? (
-                              <button
-                                type="button"
-                                onClick={() => setPreview(member.imageUrl)}
-                                className="relative shrink-0 group"
-                                title={`Preview ${member.name}'s photo`}
-                              >
-                                <img
-                                  src={member.imageUrl}
-                                  alt={member.name}
-                                  className="h-10 w-10 rounded-full object-cover ring-2 ring-border shadow-xs transition-transform group-hover:scale-105"
-                                />
-                              </button>
-                            ) : (
-                              <div
-                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr ${
-                                  member.gradient || "from-blue-600 to-indigo-600"
-                                } text-xs font-bold text-white shadow-xs ring-2 ring-border`}
-                              >
-                                {member.initials || getInitials(member.name)}
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-foreground text-sm leading-snug">
-                                {member.name}
-                              </p>
-                              {(member.linkedinUrl || member.profileUrl) ? (
-                                <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                                  {member.linkedinUrl && (
-                                    <a
-                                      href={member.linkedinUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1 hover:text-primary transition-colors"
-                                    >
-                                      <Link2 className="h-3 w-3" />
-                                      <span>LinkedIn</span>
-                                    </a>
-                                  )}
-                                  {member.linkedinUrl && member.profileUrl && <span>·</span>}
-                                  {member.profileUrl && (
-                                    <a
-                                      href={member.profileUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="inline-flex items-center gap-1 hover:text-primary transition-colors"
-                                    >
-                                      <Globe className="h-3 w-3" />
-                                      <span>Portfolio</span>
-                                    </a>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-[11px] text-muted-foreground/60">No links added</span>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        <TableCell className="whitespace-nowrap py-3.5">
-                          {member.role ? (
-                            <span className="inline-flex items-center rounded-full border border-blue-500/25 bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
-                              {member.role}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-md border border-dashed border-border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground/70">
-                              Unassigned
-                            </span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="whitespace-nowrap py-3.5">
-                          {member.teamName ? (
-                            <span className="inline-flex items-center rounded-full border border-purple-500/25 bg-purple-500/10 px-2.5 py-0.5 text-xs font-medium text-purple-600 dark:text-purple-400">
-                              {member.teamName}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-md border border-dashed border-border bg-muted/40 px-2 py-0.5 text-xs text-muted-foreground/70">
-                              No team
-                            </span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="py-3.5">
-                          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-muted/60 px-1.5 font-mono text-xs font-medium text-foreground">
-                            {member.sortOrder}
-                          </span>
-                        </TableCell>
-
-                        <TableCell className="pr-5 py-3.5 text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                              aria-label={`Edit ${member.name}`}
-                              onClick={() =>
-                                setDraft({
-                                  id: member.id,
-                                  name: member.name,
-                                  role: member.role,
-                                  teamId: member.teamId ?? "",
-                                  bio: member.bio,
-                                  profileUrl: member.profileUrl ?? "",
-                                  linkedinUrl: member.linkedinUrl ?? "",
-                                  gradient: member.gradient,
-                                  sortOrder: member.sortOrder,
-                                  imageUrl: member.imageUrl ?? "",
-                                  email: "",
-                                  password: "",
-                                })
-                              }
-                            >
-                              <Pencil className="h-3.5 w-3.5 mr-1" />
-                              <span>Edit</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Remove ${member.name}`}
-                              onClick={() => deleteMember(member)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-1" />
-                              <span>Remove</span>
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-
-                    {filteredMembers.length === 0 && (
+                    {paginatedMembers.length === 0 ? (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="h-36 text-center text-sm text-muted-foreground">
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
                           <div className="flex flex-col items-center justify-center gap-2">
-                            <Search className="h-6 w-6 text-muted-foreground/40" />
-                            <p className="font-medium text-foreground">No team members match your criteria</p>
-                            <p className="text-xs text-muted-foreground">Try clearing your search query or filters.</p>
+                            <Search className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">No team members match your criteria</p>
+                            <p className="text-xs text-slate-500">Try clearing your search query or filters.</p>
                             {(memberQuery || roleFilter !== "all" || teamFilter !== "all") && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="mt-2"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
                                 onClick={() => {
                                   setMemberQuery("");
                                   setRoleFilter("all");
@@ -2284,10 +2288,158 @@ export default function AdminPage() {
                           </div>
                         </TableCell>
                       </TableRow>
+                    ) : (
+                      paginatedMembers.map((member) => (
+                        <TableRow
+                          key={member.id}
+                          className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                        >
+                          {/* Member Column */}
+                          <TableCell className="pl-6 py-4">
+                            <div className="flex items-center gap-3.5">
+                              {member.imageUrl ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreview(member.imageUrl)}
+                                  className="relative shrink-0 group"
+                                  title={`Preview ${member.name}'s photo`}
+                                >
+                                  <img
+                                    src={member.imageUrl}
+                                    alt={member.name}
+                                    className="h-10 w-10 rounded-full object-cover ring-2 ring-slate-700/60 shadow-md group-hover:scale-105 transition-transform"
+                                  />
+                                </button>
+                              ) : (
+                                <div
+                                  className={cn(
+                                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-md ring-2 ring-slate-700/60",
+                                    member.gradient
+                                      ? `bg-gradient-to-tr ${member.gradient}`
+                                      : "bg-gradient-to-tr from-indigo-600 to-violet-500",
+                                  )}
+                                >
+                                  {member.initials || getInitials(member.name)}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-white text-sm">
+                                  {member.name}
+                                </p>
+                                <p className="truncate text-xs text-slate-400 mt-0.5">
+                                  {member.name.toLowerCase().replace(/[^a-z0-9]/g, "") + "@domain.com"}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+
+                          {/* Role Column */}
+                          <TableCell className="py-4">
+                            {member.role ? (
+                              <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">
+                                {member.role}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                Unassigned
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Team Column */}
+                          <TableCell className="py-4">
+                            {member.teamName ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-300">
+                                <Users className="h-3 w-3" />
+                                {member.teamName}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                <Settings2 className="h-3 w-3" />
+                                No team
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Order Column */}
+                          <TableCell className="py-4 font-mono text-sm font-medium text-slate-300">
+                            {member.sortOrder}
+                          </TableCell>
+
+                          {/* Status Column */}
+                          <TableCell className="py-4">
+                            {member.role || member.teamName ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                Active
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                Inactive
+                              </span>
+                            )}
+                          </TableCell>
+
+                          {/* Actions Column */}
+                          <TableCell className="pr-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft({
+                                    id: member.id,
+                                    name: member.name,
+                                    role: member.role,
+                                    teamId: member.teamId ?? "",
+                                    bio: member.bio,
+                                    profileUrl: member.profileUrl ?? "",
+                                    linkedinUrl: member.linkedinUrl ?? "",
+                                    gradient: member.gradient,
+                                    sortOrder: member.sortOrder,
+                                    imageUrl: member.imageUrl ?? "",
+                                    email: "",
+                                    password: "",
+                                  })
+                                }
+                                title={`Edit ${member.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteMember(member)}
+                                title={`Remove ${member.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="More actions"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                              >
+                                <span className="font-bold tracking-widest text-xs">•••</span>
+                              </button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
                     )}
                   </TableBody>
                 </Table>
-              </Card>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={memberPage}
+                  totalPages={totalMemberPages}
+                  totalItems={filteredMembers.length}
+                  pageSize={memberPageSize}
+                  onPageChange={setMemberPage}
+                  entityName="members"
+                />
+              </div>
             </div>
           )}
 
@@ -2295,10 +2447,10 @@ export default function AdminPage() {
           {section === "roles" && (
             <div className="space-y-6">
               {/* Add Role Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold">Add Role</CardTitle>
-                  <CardDescription>Define role titles and responsibilities for your organisation.</CardDescription>
+                  <CardTitle className="text-base font-bold text-white">Add Role</CardTitle>
+                  <CardDescription className="text-slate-400">Define role titles and responsibilities for your organisation.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-col sm:flex-row gap-3">
@@ -2312,9 +2464,9 @@ export default function AdminPage() {
                           addRole();
                         }
                       }}
-                      className="max-w-md"
+                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                     />
-                    <Button onClick={addRole} disabled={!newRoleName.trim()} className="font-semibold">
+                    <Button onClick={addRole} disabled={!newRoleName.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
                       <Plus className="h-4 w-4 mr-1.5" /> Add role
                     </Button>
                   </div>
@@ -2322,45 +2474,45 @@ export default function AdminPage() {
               </Card>
 
               {/* Roles Table */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-                <div className="border-b border-border px-5 py-3.5 bg-muted/30">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
+                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Available Roles ({roles.length})
                   </span>
                 </div>
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-slate-800/70">
                   {roles.map((role) => {
                     const memberCount = members.filter((m) => m.role === role.name).length;
                     const isEditing = editingRoleId === role.id;
 
                     return (
-                      <div key={role.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted/30 transition-colors">
+                      <div key={role.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-slate-800/30 transition-colors">
                         {isEditing ? (
                           <div className="flex items-center gap-2 flex-1 max-w-md">
                             <Input
                               value={editingRoleName}
                               onChange={(e) => setEditingRoleName(e.target.value)}
-                              className="h-8 text-sm"
+                              className="h-9 text-sm border-slate-700 bg-[#0B101B] text-white"
                               autoFocus
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") renameRole(role);
                                 if (e.key === "Escape") setEditingRoleId(null);
                               }}
                             />
-                            <Button size="sm" className="h-8 px-3" onClick={() => renameRole(role)}>
+                            <Button size="sm" className="h-9 px-3 bg-indigo-600 hover:bg-indigo-500 text-white" onClick={() => renameRole(role)}>
                               Save
                             </Button>
-                            <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => setEditingRoleId(null)}>
+                            <Button size="sm" variant="outline" className="h-9 px-3 border-slate-700 hover:bg-slate-800 text-slate-300" onClick={() => setEditingRoleId(null)}>
                               Cancel
                             </Button>
                           </div>
                         ) : (
                           <>
                             <div className="flex items-center gap-3">
-                              <span className="inline-flex items-center rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                              <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-400">
                                 {role.name}
                               </span>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-xs text-slate-400">
                                 {memberCount} {memberCount === 1 ? "member" : "members"}
                               </span>
                             </div>
@@ -2368,7 +2520,7 @@ export default function AdminPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted"
+                                className="h-8 px-2.5 text-xs text-slate-400 hover:text-white hover:bg-slate-800"
                                 onClick={() => {
                                   setEditingRoleId(role.id);
                                   setEditingRoleName(role.name);
@@ -2379,7 +2531,7 @@ export default function AdminPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
                                 onClick={() => deleteRole(role)}
                               >
                                 <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
@@ -2391,7 +2543,7 @@ export default function AdminPage() {
                     );
                   })}
                   {roles.length === 0 && (
-                    <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+                    <div className="px-6 py-10 text-center text-sm text-slate-400">
                       No roles defined yet. Add your first role above.
                     </div>
                   )}
@@ -2404,10 +2556,10 @@ export default function AdminPage() {
           {section === "teams" && (
             <div className="space-y-6">
               {/* Add Team Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold">Add Team</CardTitle>
-                  <CardDescription>Organise team members into functional squads or departments.</CardDescription>
+                  <CardTitle className="text-base font-bold text-white">Add Team</CardTitle>
+                  <CardDescription className="text-slate-400">Organise team members into functional squads or departments.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-col sm:flex-row gap-3">
@@ -2421,9 +2573,9 @@ export default function AdminPage() {
                           addOrgTeam();
                         }
                       }}
-                      className="max-w-md"
+                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                     />
-                    <Button onClick={addOrgTeam} disabled={!newTeamName.trim()} className="font-semibold">
+                    <Button onClick={addOrgTeam} disabled={!newTeamName.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
                       <Plus className="h-4 w-4 mr-1.5" /> Add team
                     </Button>
                   </div>
@@ -2431,45 +2583,45 @@ export default function AdminPage() {
               </Card>
 
               {/* Teams List */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-                <div className="border-b border-border px-5 py-3.5 bg-muted/30">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
+                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Available Teams ({orgTeams.length})
                   </span>
                 </div>
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-slate-800/70">
                   {orgTeams.map((team) => {
                     const memberCount = members.filter((m) => m.teamId === team.id).length;
                     const isEditing = editingTeamId === team.id;
 
                     return (
-                      <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted/30 transition-colors">
+                      <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-slate-800/30 transition-colors">
                         {isEditing ? (
                           <div className="flex items-center gap-2 flex-1 max-w-md">
                             <Input
                               value={editingTeamName}
                               onChange={(e) => setEditingTeamName(e.target.value)}
-                              className="h-8 text-sm"
+                              className="h-9 text-sm border-slate-700 bg-[#0B101B] text-white"
                               autoFocus
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") renameOrgTeam(team);
                                 if (e.key === "Escape") setEditingTeamId(null);
                               }}
                             />
-                            <Button size="sm" className="h-8 px-3" onClick={() => renameOrgTeam(team)}>
+                            <Button size="sm" className="h-9 px-3 bg-indigo-600 hover:bg-indigo-500 text-white" onClick={() => renameOrgTeam(team)}>
                               Save
                             </Button>
-                            <Button size="sm" variant="outline" className="h-8 px-3" onClick={() => setEditingTeamId(null)}>
+                            <Button size="sm" variant="outline" className="h-9 px-3 border-slate-700 hover:bg-slate-800 text-slate-300" onClick={() => setEditingTeamId(null)}>
                               Cancel
                             </Button>
                           </div>
                         ) : (
                           <>
                             <div className="flex items-center gap-3">
-                              <span className="inline-flex items-center rounded-full border border-purple-500/25 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-600 dark:text-purple-400">
+                              <span className="inline-flex items-center rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-400">
                                 {team.name}
                               </span>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-xs text-slate-400">
                                 {memberCount} {memberCount === 1 ? "member" : "members"}
                               </span>
                             </div>
@@ -2477,7 +2629,7 @@ export default function AdminPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted"
+                                className="h-8 px-2.5 text-xs text-slate-400 hover:text-white hover:bg-slate-800"
                                 onClick={() => {
                                   setEditingTeamId(team.id);
                                   setEditingTeamName(team.name);
@@ -2488,7 +2640,7 @@ export default function AdminPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
                                 onClick={() => deleteOrgTeam(team)}
                               >
                                 <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
@@ -2500,7 +2652,7 @@ export default function AdminPage() {
                     );
                   })}
                   {orgTeams.length === 0 && (
-                    <div className="px-5 py-8 text-center text-sm text-muted-foreground">
+                    <div className="px-6 py-10 text-center text-sm text-slate-400">
                       No teams defined yet. Add your first team above.
                     </div>
                   )}
@@ -2702,21 +2854,21 @@ export default function AdminPage() {
               )}
 
               {/* Projects Table Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
                 <Table>
-                  <TableHeader className="bg-muted/40">
-                    <TableRow className="border-border hover:bg-transparent">
-                      <TableHead className="w-[35%] pl-5 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Project</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Types</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Links</TableHead>
-                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Order</TableHead>
-                      <TableHead className="w-[140px] pr-5 text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Actions</TableHead>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[35%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Project</TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Types</TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Links</TableHead>
+                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">Order</TableHead>
+                      <TableHead className="w-[140px] pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {projects.map((project) => (
-                      <TableRow key={project.id} className="border-border hover:bg-muted/30 transition-colors">
-                        <TableCell className="pl-5 py-3.5">
+                      <TableRow key={project.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                        <TableCell className="pl-6 py-4">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 font-bold text-white shadow-xs">
                               🚀
@@ -2821,7 +2973,7 @@ export default function AdminPage() {
                     )}
                   </TableBody>
                 </Table>
-              </Card>
+              </div>
             </div>
           )}
 
@@ -3145,16 +3297,16 @@ export default function AdminPage() {
               </div>
 
               {/* Certificates Table Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
                 <Table>
-                  <TableHeader className="bg-muted/40">
-                    <TableRow className="border-border hover:bg-transparent">
-                      <TableHead className="w-full pl-5 font-semibold text-xs uppercase tracking-wider text-muted-foreground">Certificate</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-muted-foreground">Recipient</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-muted-foreground">Issued</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-muted-foreground">Status</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-muted-foreground">PDF</TableHead>
-                      <TableHead className="whitespace-nowrap pr-5 text-right font-semibold text-xs uppercase tracking-wider text-muted-foreground">Actions</TableHead>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-full pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Certificate</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Recipient</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Issued</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">PDF</TableHead>
+                      <TableHead className="whitespace-nowrap pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -3386,7 +3538,7 @@ export default function AdminPage() {
                     )}
                   </TableBody>
                 </Table>
-              </Card>
+              </div>
 
               {revokedCertificateCount > 0 && (
                 <p className="text-xs leading-relaxed text-muted-foreground">
@@ -4382,7 +4534,7 @@ export default function AdminPage() {
               </div>
 
               {/* Surveyors Table */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow className="border-border hover:bg-transparent">
@@ -4529,7 +4681,7 @@ export default function AdminPage() {
                     )}
                   </TableBody>
                 </Table>
-              </Card>
+              </div>
 
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Registrations from the survey page arrive with status <strong>Applied</strong>.
@@ -4780,7 +4932,7 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/40">
                     <TableRow className="border-border hover:bg-transparent">
@@ -4872,7 +5024,7 @@ export default function AdminPage() {
                     )}
                   </TableBody>
                 </Table>
-              </Card>
+              </div>
 
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Enquiries are stored before the notification email is sent, so a mail outage does
@@ -4888,10 +5040,10 @@ export default function AdminPage() {
           {section === "admins" && (
             <div className="space-y-6">
               {/* Add Admin Card */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold">Grant Administrator Privileges</CardTitle>
-                  <CardDescription>
+                  <CardTitle className="text-base font-bold text-white">Grant Administrator Privileges</CardTitle>
+                  <CardDescription className="text-slate-400">
                     Administrators have full capabilities to add, edit and delete team members, roles, teams, and site settings.
                   </CardDescription>
                 </CardHeader>
@@ -4908,9 +5060,9 @@ export default function AdminPage() {
                           addAdmin();
                         }
                       }}
-                      className="max-w-md"
+                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                     />
-                    <Button onClick={addAdmin} disabled={!newAdminEmail.trim()} className="font-semibold">
+                    <Button onClick={addAdmin} disabled={!newAdminEmail.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
                       <Plus className="h-4 w-4 mr-1.5" /> Grant Access
                     </Button>
                   </div>
@@ -4918,36 +5070,36 @@ export default function AdminPage() {
               </Card>
 
               {/* Admins Table */}
-              <Card className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-                <div className="border-b border-border px-5 py-3.5 bg-muted/30">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
+                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Current Administrators ({admins.length})
                   </span>
                 </div>
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-slate-800/70">
                   {admins.map((admin) => (
-                    <div key={admin.email} className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-muted/30 transition-colors">
+                    <div key={admin.email} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-slate-800/30 transition-colors">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                           <ShieldCheck className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-foreground">{admin.email}</p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="truncate text-sm font-semibold text-white">{admin.email}</p>
+                          <p className="text-xs text-slate-400">
                             {admin.source === "env" ? "Configured in server environment" : "Added via administration console"}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={`text-xs ${admin.source === "env" ? "border-blue-500/30 text-blue-500" : "border-border text-muted-foreground"}`}>
+                        <Badge variant="outline" className={`text-xs ${admin.source === "env" ? "border-cyan-500/30 text-cyan-400 bg-cyan-500/10" : "border-slate-700 text-slate-400 bg-slate-800/50"}`}>
                           {admin.source === "env" ? "System" : "Database"}
                         </Badge>
                         {admin.source === "db" && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
                             onClick={() => removeAdmin(admin.email)}
                           >
                             <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
@@ -4963,32 +5115,33 @@ export default function AdminPage() {
 
           {/* SECTION: SETTINGS */}
           {section === "settings" && (
-            <Card className="rounded-xl border border-border bg-card shadow-xs">
+            <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
               <CardHeader>
-                <CardTitle className="text-lg font-bold">Workspace & Directory Settings</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-lg font-bold text-white">Workspace & Directory Settings</CardTitle>
+                <CardDescription className="text-slate-400">
                   Configure public metadata, destination email addresses and which pages are live on the Kavi Solutions website.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 max-w-2xl">
+              <CardContent className="space-y-5 max-w-2xl">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
                     Team Page Tagline
                   </label>
                   <Input
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
                     placeholder="e.g. The people behind the magic"
+                    className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                   />
-                  <p className="mt-1 text-[11px] text-muted-foreground">Displayed right under the team hero section title.</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Displayed right under the team hero section title.</p>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
                     Team Page Description
                   </label>
                   <textarea
-                    className="flex min-h-[90px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-[90px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                     rows={3}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -4997,7 +5150,7 @@ export default function AdminPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
                     Support email
                   </label>
                   <Input
@@ -5005,34 +5158,35 @@ export default function AdminPage() {
                     value={supportEmail}
                     onChange={(e) => setSupportEmail(e.target.value)}
                     placeholder="support@kavisolutions.in"
+                    className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                   />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 text-[11px] text-slate-400">
                     Shown on public pages and used as the recipient for every enquiry form. Changes
                     take effect immediately — no rebuild or redeploy needed.
                   </p>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-foreground">
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
                     Survey Opportunities
                   </label>
                   <textarea
-                    className="flex min-h-[110px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-[110px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 font-mono text-xs"
                     rows={4}
                     value={surveyOpportunities}
                     onChange={(e) => setSurveyOpportunities(e.target.value)}
                     placeholder={"IFMR | Research institution · exploratory\nGHMC | Greater Hyderabad Municipal Corporation"}
                   />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    One per line as <span className="font-mono">Name | short note</span>. Shown as
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    One per line as <span className="font-mono text-indigo-300">Name | short note</span>. Shown as
                     opportunities under discussion, never as confirmed clients.
                   </p>
                 </div>
 
-                <div className="space-y-3 border-t border-border pt-4">
+                <div className="space-y-3 border-t border-slate-800/80 pt-5">
                   <div>
-                    <p className="text-xs font-semibold text-foreground">Live pages</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="text-xs font-semibold text-slate-200">Live pages</p>
+                    <p className="mt-1 text-[11px] text-slate-400">
                       A hidden page returns a 404 and is kept out of search results. Changes apply
                       immediately — no redeploy needed.
                     </p>
@@ -5044,26 +5198,26 @@ export default function AdminPage() {
                     return (
                       <div
                         key={item.key}
-                        className="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5"
+                        className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0B101B]/60 px-4 py-3"
                       >
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-foreground">{item.label}</p>
-                          <p className="text-[11px] text-muted-foreground">{item.blurb}</p>
+                          <p className="text-xs font-semibold text-slate-200">{item.label}</p>
+                          <p className="text-[11px] text-slate-400">{item.blurb}</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-3">
                           {enabled && (
                             <a
                               href={item.href}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                              className="text-[11px] text-slate-400 hover:text-white underline"
                             >
                               View
                             </a>
                           )}
                           <span
                             className={`w-[62px] text-right text-[11px] font-medium ${
-                              enabled ? "text-primary" : "text-muted-foreground"
+                              enabled ? "text-indigo-400" : "text-slate-500"
                             }`}
                           >
                             {enabled ? "Published" : "Hidden"}
@@ -5081,7 +5235,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="pt-2">
-                  <Button onClick={saveSettings} className="font-semibold">
+                  <Button onClick={saveSettings} className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-lg shadow-indigo-600/25">
                     Save Changes
                   </Button>
                 </div>
