@@ -11,12 +11,12 @@ const csv = (value: string | undefined): string[] =>
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().positive().default(3200),
-  CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
+  PORT: z.coerce.number().int().positive().default(2601),
+  CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:2600"),
   DATABASE_URL: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(16),
-  BETTER_AUTH_URL: z.string().url().default("http://localhost:3200"),
-  FRONTEND_URL: z.string().url().default("http://localhost:3000"),
+  BETTER_AUTH_URL: z.string().url().default("http://localhost:2601"),
+  FRONTEND_URL: z.string().url().default("http://localhost:2600"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   ADMIN_EMAILS: z.string().default(""),
@@ -29,7 +29,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   CONTACT_EMAIL: z.string().optional(),
-  S3_ENDPOINT: z.string().url().default("http://localhost:9002"),
+  S3_ENDPOINT: z.string().url().default("http://localhost:2612"),
   S3_REGION: z.string().default("us-east-1"),
   S3_BUCKET: z.string().default("avatars"),
   /* Certificate PDFs live in their own bucket and are NOT public-read:
@@ -42,7 +42,7 @@ const envSchema = z.object({
     .string()
     .default("true")
     .transform((value) => value === "true" || value === "1"),
-  S3_PUBLIC_URL: z.string().url().default("http://localhost:9002/avatars"),
+  S3_PUBLIC_URL: z.string().url().default("http://localhost:2612/avatars"),
   /* Optional social-agent sidecar (social-agent/). Admin panel proxies to it;
      when unset, /api/admin/social/* reports "not configured" instead of
      failing the rest of the admin console. Empty strings in .env count as

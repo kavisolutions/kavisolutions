@@ -3,7 +3,7 @@ import path from "node:path";
 
 const backendUrl = (
   process.env.BACKEND_URL ??
-  (process.env.NODE_ENV === "development" ? "http://localhost:3200" : "")
+  (process.env.NODE_ENV === "development" ? "http://localhost:2601" : "")
 ).replace(/\/+$/, "");
 
 /* Rewrites are baked into the build. Silently emitting no /api rewrite makes
@@ -18,7 +18,7 @@ if (process.env.NODE_ENV === "production" && !backendUrl) {
    app proxies it so the public URL stays the same. */
 const surveyUrl = (
   process.env.SURVEY_SERVICE_URL ??
-  (process.env.NODE_ENV === "development" ? "http://localhost:3004" : "")
+  (process.env.NODE_ENV === "development" ? "http://localhost:2603" : "")
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {

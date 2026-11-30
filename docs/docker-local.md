@@ -7,19 +7,24 @@ MinIO on the host.
 
 | Service | Container | Host port | Purpose |
 | --- | --- | --- | --- |
-| `web` | `kavi-solutions-web` | `3100` | Main Next.js app |
-| `survey` | `kavi-solutions-survey` | `3004` | Survey frontend (separate UI) |
-| `api` | `kavi-solutions-api` | `3200` | Main NestJS API |
-| `survey-api` | `kavi-solutions-survey-api` | `3201` | Second deployment of the same NestJS API |
-| `postgres` | `kavi-solutions-postgres` | `5437` | PostgreSQL 16 (shared) |
-| `minio` | `kavi-solutions-minio` | `9004` / `9005` | S3 storage API / console |
+| `web` | `kavi-solutions-web` | `2600` | Main Next.js app |
+| `survey` | `kavi-solutions-survey` | `2603` | Survey frontend (separate UI) |
+| `api` | `kavi-solutions-api` | `2601` | Main NestJS API |
+| `survey-api` | `kavi-solutions-survey-api` | `2602` | Second deployment of the same NestJS API |
+| `postgres` | `kavi-solutions-postgres` | `2604` | PostgreSQL 16 (shared) |
+| `minio` | `kavi-solutions-minio` | `2605` / `2606` | S3 storage API / console |
 | `minio-init` | `kavi-solutions-minio-init` | — | Creates `avatars` + `certificates` buckets |
 | `api-migrate` | `kavi-solutions-api-migrate` | — | Applies Drizzle migrations once |
-| `social-agent` | `kavi-solutions-social-agent` | `3301` | Optional sidecar |
+| `social-agent` | `kavi-solutions-social-agent` | `2607` | Optional sidecar |
 
-The ports are deliberately different from the normal host setup (`3000`,
-`:5436`, `:9002`) so the Docker stack can run beside an existing local dev
-environment.
+Local host ports are reserved in one block: **2600–2699**. Do not use another
+project on these ports. Production ports (PM2 + nginx) are different:
+`:3111` web, `:3200` API, `:3201` survey API, `:3004` survey frontend,
+`:3300` social agent.
+
+Auxiliary local stacks use the same block: `api/docker-compose.yml` uses
+`2611` Postgres and `2612` / `2613` MinIO; the standalone survey compose uses
+`2614`.
 
 ## Verified locally
 
@@ -30,8 +35,8 @@ This stack was built and tested on 2026-11-14:
 - admin login worked through the web proxy (`/api/auth/sign-in/email`)
 - `/api/me` returned the admin session
 - `/financial`, `/government` and `/farms` returned 200 once enabled
-- `/survey` returned 200 through the main app proxy and directly on `:3004`
-- the survey frontend used its own API deployment (`:3201`), not the main API
+- `/survey` returned 200 through the main app proxy and directly on `:2603`
+- the survey frontend used its own API deployment (`:2602`), not the main API
 - stopping `api` did not stop `survey-api` or the survey frontend
 - stopping `survey` or `survey-api` did not stop `web` or `api`
 - form endpoints rejected empty payloads with 400
@@ -73,16 +78,16 @@ runs migrations and starts the API and web app.
 
 Open:
 
-- Web: <http://localhost:3100>
-- API health: <http://localhost:3200/api/health>
-- MinIO console: <http://localhost:9005> (`minioadmin` / `minioadmin` by default)
+- Web: <http://localhost:2600>
+- API health: <http://localhost:2601/api/health>
+- MinIO console: <http://localhost:2606> (`minioadmin` / `minioadmin` by default)
 
 ## 3. Verify
 
 ```bash
 docker compose ps
-curl http://localhost:3200/api/health
-curl http://localhost:3100/api/pages
+curl http://localhost:2601/api/health
+curl http://localhost:2600/api/pages
 ```
 
 Expected:
@@ -116,7 +121,7 @@ docker compose run --rm api-migrate npm run user:create -- \
   --role admin
 ```
 
-Use that email/password at <http://localhost:3100/login>. These credentials exist
+Use that email/password at <http://localhost:2600/login>. These credentials exist
 only in the local Docker database; do not reuse them anywhere else.
 
 The public page switches live in `app_settings`. Enable the pages you want to
@@ -133,19 +138,19 @@ docker compose exec postgres psql -U kavi -d kavi_solutions -c "
 "
 ```
 
-The survey frontend is at <http://localhost:3100/survey> (or
-<http://localhost:3004/survey>). It calls its own API deployment on `:3201`;
+The survey frontend is at <http://localhost:2600/survey> (or
+<http://localhost:2603/survey>). It calls its own API deployment on `:2602`;
 content and enquiries live in the shared main Postgres database:
 
 ```bash
-curl http://localhost:3200/api/survey/content
+curl http://localhost:2601/api/survey/content
 docker compose exec postgres psql -U kavi -d kavi_solutions \
   -c "select jsonb_array_length(data->'verticals') from survey_content;"
 ```
 
 Migration `0015_next_joseph` creates `survey_content`. Publish content at
-<http://localhost:3100/survey/admin> after signing in at
-<http://localhost:3100/login>.
+<http://localhost:2600/survey/admin> after signing in at
+<http://localhost:2600/login>.
 
 Set them back to `false` with the same command when you want to verify the
 hidden-page 404 behaviour.

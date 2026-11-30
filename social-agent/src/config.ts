@@ -121,9 +121,9 @@ function resolveAspect(value: string): MediaImageAspect {
 }
 
 export const config = {
-  port: Number(optional('PORT', '3000')),
+  port: Number(optional('PORT', '2607')),
   host: optional('HOST', '0.0.0.0'),
-  publicBaseUrl: optional('PUBLIC_BASE_URL', 'http://localhost:3000').replace(/\/$/, ''),
+  publicBaseUrl: optional('PUBLIC_BASE_URL', 'http://localhost:2607').replace(/\/$/, ''),
   publicMediaBaseUrl: optional('PUBLIC_MEDIA_BASE_URL', '').replace(/\/$/, ''),
   encryptionKey: required('ENCRYPTION_KEY'),
   databasePath: resolve(optional('DATABASE_PATH', './data/app.db')),

@@ -120,7 +120,7 @@ infrastructure:
     engine: PostgreSQL 16
     container: kavi-pg
     prod_bind: 127.0.0.1:5436
-    local_compose_bind: "${POSTGRES_PORT:-5437}:5432"
+    local_compose_bind: "${POSTGRES_PORT:-2604}:5432"
     used_by: [api_main, api_survey]
     role: "single source of truth for all app data; remaining SPOF between main and survey"
 
@@ -128,7 +128,7 @@ infrastructure:
     engine: MinIO
     containers: [kavi-minio]
     prod_ports: ["127.0.0.1:9002", "127.0.0.1:9003"]
-    local_compose_ports: ["${MINIO_PORT:-9004}:9000", "${MINIO_CONSOLE_PORT:-9005}:9001"]
+    local_compose_ports: ["${MINIO_PORT:-2605}:9000", "${MINIO_CONSOLE_PORT:-2606}:9001"]
     buckets:
       - name: "S3_BUCKET (avatars)"
         access: public-read
@@ -552,16 +552,17 @@ social_agent_env:
 
 ```yaml
 project: kavi-solutions
+local_port_block: "2600–2699 reserved for this project"
 services:
-  postgres: "postgres:16-alpine, ${POSTGRES_PORT:-5437}:5432, volume kavi-postgres-data"
-  minio: "${MINIO_PORT:-9004}:9000, ${MINIO_CONSOLE_PORT:-9005}:9001, volume kavi-minio-data"
+  postgres: "postgres:16-alpine, ${POSTGRES_PORT:-2604}:5432, volume kavi-postgres-data"
+  minio: "${MINIO_PORT:-2605}:9000, ${MINIO_CONSOLE_PORT:-2606}:9001, volume kavi-minio-data"
   minio-init: "one-shot; creates avatars + certificates buckets; avatars anonymous download"
   api-migrate: "one-shot npm run db:migrate"
-  api: "127.0.0.1:${API_PORT:-3200}:3200"
-  survey-api: "127.0.0.1:${SURVEY_API_PORT:-3201}:3200; same image+env as api; automations disabled"
-  survey: "${SURVEY_PORT:-3004}:3004; API_BASE_URL http://survey-api:3200"
-  web: "${WEB_PORT:-3100}:3000; BACKEND_URL http://api:3200; SURVEY_SERVICE_URL http://survey:3004"
-  social-agent: "profile social; ${SOCIAL_PORT:-3301}:3300; bind ./social-agent/data:/app/data"
+  api: "127.0.0.1:${API_PORT:-2601}:3200"
+  survey-api: "127.0.0.1:${SURVEY_API_PORT:-2602}:3200; same image+env as api; automations disabled"
+  survey: "${SURVEY_PORT:-2603}:3004; API_BASE_URL http://survey-api:3200"
+  web: "${WEB_PORT:-2600}:3000; BACKEND_URL http://api:3200; SURVEY_SERVICE_URL http://survey:3004"
+  social-agent: "profile social; ${SOCIAL_PORT:-2607}:3300; bind ./social-agent/data:/app/data"
 dependencies:
   api: [minio-init:completed, api-migrate:completed, postgres:healthy]
   survey-api: [minio-init:completed, api-migrate:completed, postgres:healthy]

@@ -9,7 +9,7 @@ dotenv.config();
 async function main(): Promise<void> {
   const pool = new Pool({
     connectionString:
-      process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:5436/kavi_solutions",
+      process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:2611/kavi_solutions",
   });
   const db = drizzle(pool);
 

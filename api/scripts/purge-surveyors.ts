@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const pool = new Pool({
     connectionString:
-      process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:5436/kavi_solutions",
+      process.env.DATABASE_URL ?? "postgres://kavi:kavi@localhost:2611/kavi_solutions",
   });
   const db = drizzle(pool);
 
