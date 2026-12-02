@@ -41,6 +41,7 @@ export type AdminShellProps = {
   bannerIcon?: LucideIcon;
   groups: AdminNavGroup[];
   activeKey?: string;
+  activeServiceKey?: string;
   onNavigate?: (key: string) => void;
   children: ReactNode;
   actions?: ReactNode;
@@ -68,6 +69,7 @@ export function AdminShell({
   pill,
   groups,
   activeKey,
+  activeServiceKey,
   onNavigate,
   children,
   actions,
@@ -94,7 +96,7 @@ export function AdminShell({
   const activeBreadcrumb = breadcrumb || pill || "Workspace > Administration";
 
   const renderNavItem = (item: AdminNavItem) => {
-    const active = activeKey === item.key;
+    const active = activeKey === item.key || activeServiceKey === item.key;
     const className = cn(
       "group flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition-all",
       active

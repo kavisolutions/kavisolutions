@@ -39,10 +39,13 @@ import {
   programmeResource,
   type ProgrammeCollegeOption,
 } from "@/lib/programme-admin";
-import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
+import {
+  ADMIN_SERVICES_GROUP,
+  PROGRAMME_WORKSPACE_GROUP,
+} from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS = ADMIN_NAV_GROUPS;
+const NAV_GROUPS = [PROGRAMME_WORKSPACE_GROUP, ADMIN_SERVICES_GROUP];
 
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -222,7 +225,9 @@ export default function ProgrammeAdminPage() {
       headerIcon={BriefcaseBusiness}
       breadcrumb="Services > Programme Operations"
       groups={NAV_GROUPS}
-      activeKey="programme"
+      activeKey={tab}
+      activeServiceKey="programme"
+      onNavigate={(key) => setTab(key as TabKey)}
       liveHref="/"
       actions={
         <div className="flex items-center gap-2.5">
@@ -250,65 +255,6 @@ export default function ProgrammeAdminPage() {
       kpiStrip={<AdminKpiRow items={programmeKpis} />}
     >
       <div className="space-y-5">
-        <Card className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-          <CardHeader className="border-b border-slate-800/80 bg-slate-900/40 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                  <LayoutDashboard className="h-5 w-5" />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-3 w-0.5 rounded-full bg-indigo-500" />
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">
-                        Operational registers
-                      </p>
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="rounded-full border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-400"
-                    >
-                      {TABS.length} views
-                    </Badge>
-                  </div>
-                  <CardTitle className="mt-1.5 text-base text-white">Programme workspaces</CardTitle>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Choose a register to review or update its records.
-                  </p>
-                </div>
-              </div>
-              <Badge
-                variant="outline"
-                className="h-8 rounded-full border-slate-700 bg-slate-800/50 px-3 text-[11px] font-semibold text-slate-300"
-              >
-                INR amounts
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-[#0B101B]/80 p-1.5 [scrollbar-width:thin]">
-              {TABS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  aria-current={tab === key ? "page" : undefined}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all",
-                    tab === key
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
-                      : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
         {error && (
           <Card className="rounded-2xl border-destructive/30 bg-destructive/5">
             <CardContent className="flex flex-wrap items-center gap-2 p-4 text-xs text-destructive">

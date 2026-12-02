@@ -52,7 +52,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
+import {
+  ADMIN_SERVICES_GROUP,
+  LEADS_WORKSPACE_GROUP,
+} from "@/lib/admin-nav";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -398,8 +401,22 @@ export default function LeadsAdminPage() {
         subtitle="Private client enquiries and submissions across all services"
         headerIcon={Inbox}
         breadcrumb="Services > Lead Inbox"
-        groups={ADMIN_NAV_GROUPS}
-        activeKey="leads"
+        groups={[
+          {
+            label: "Workspace",
+            items: LEADS_WORKSPACE_GROUP.items.map((item) => ({
+              ...item,
+              count:
+                item.key === "all"
+                  ? counts.total
+                  : (counts.byService[item.key] ?? 0),
+            })),
+          },
+          ADMIN_SERVICES_GROUP,
+        ]}
+        activeKey={service}
+        activeServiceKey="leads"
+        onNavigate={(key) => changeService(key as ServiceFilter)}
         liveHref="/"
         notificationCount={newLeadCount}
         onNotifications={() => {
@@ -452,49 +469,6 @@ export default function LeadsAdminPage() {
               </button>
             </div>
           )}
-
-          {/* Service sub-tabs */}
-          <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-4 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Filter by service source</span>
-              <span className="text-xs text-slate-500">{counts.total} total enquiries</span>
-            </div>
-            <div className="flex gap-2 overflow-x-auto p-1 [scrollbar-width:thin]">
-              {SERVICE_TABS.map((tab) => {
-                const active = service === tab.key;
-                const count =
-                  tab.key === "all" ? counts.total : (counts.byService[tab.key] ?? 0);
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => changeService(tab.key)}
-                    aria-current={active ? "page" : undefined}
-                    title={tab.key === "all" ? "Every service" : LEAD_SERVICE_BLURBS[tab.key]}
-                    className={cn(
-                      "flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all",
-                      active
-                        ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
-                        : "text-slate-400 hover:bg-slate-800/60 hover:text-white border border-transparent",
-                    )}
-                  >
-                    <tab.icon className="h-4 w-4" />
-                    <span>{tab.label}</span>
-                    <span
-                      className={cn(
-                        "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
-                        active
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-800 text-slate-400",
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* Search & Filter Toolbar */}
           <AdminToolbar

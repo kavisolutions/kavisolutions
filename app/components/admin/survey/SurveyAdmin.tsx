@@ -33,6 +33,7 @@ import {
   AdminKpiRow,
   type AdminKpiItem,
 } from "@/components/admin/shared";
+import { ADMIN_SERVICES_GROUP } from "@/lib/admin-nav";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -1261,8 +1262,10 @@ export default function SurveyAdmin() {
             count: item.key === "enquiries" ? newEnquiryCount : undefined,
           })),
         },
+        ADMIN_SERVICES_GROUP,
       ]}
       activeKey={tab}
+      activeServiceKey="survey"
       onNavigate={selectTab}
       liveHref="/survey"
       notice={notice}

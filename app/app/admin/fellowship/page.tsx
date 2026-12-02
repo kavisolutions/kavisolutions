@@ -5,16 +5,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import {
   AlertOctagon,
   Award,
-  CalendarClock,
   CalendarDays,
   Check,
   CheckCircle2,
   ChevronRight,
-  ClipboardCheck,
-  ClipboardList,
   Download,
   GraduationCap,
-  LayoutDashboard,
   Loader2,
   Mail,
   MapPin,
@@ -24,7 +20,6 @@ import {
   Search,
   Settings2,
   Trash2,
-  UserCheck,
   UserRound,
   Users,
   X,
@@ -77,7 +72,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
+import {
+  ADMIN_SERVICES_GROUP,
+  FELLOWSHIP_WORKSPACE_GROUP,
+} from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
 type Application = {
@@ -107,7 +105,7 @@ type Application = {
   updatedAt: string;
 };
 
-const NAV_GROUPS = ADMIN_NAV_GROUPS;
+const NAV_GROUPS = [FELLOWSHIP_WORKSPACE_GROUP, ADMIN_SERVICES_GROUP];
 
 function SectionHeader({
   icon: Icon,
@@ -564,7 +562,24 @@ export default function FellowshipApplicationsAdmin() {
       headerIcon={GraduationCap}
       breadcrumb="Services > Fellowship Programme"
       groups={NAV_GROUPS}
-      activeKey="fellowship"
+      activeKey={tab}
+      activeServiceKey="fellowship"
+      onNavigate={(key) => {
+        setTab(
+          key as
+            | "dashboard"
+            | "applications"
+            | "reviews"
+            | "interviews"
+            | "mentors"
+            | "fellowship"
+            | "onboarding"
+            | "alumni"
+            | "cases",
+        );
+        setError("");
+        setNotice("");
+      }}
       liveHref="/fellowship"
       actions={
         <div className="flex items-center gap-2.5">
@@ -592,41 +607,6 @@ export default function FellowshipApplicationsAdmin() {
       }
       kpiStrip={<AdminKpiRow items={fellowshipKpis} />}
     >
-
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-1.5">
-        {(
-          [
-            ["dashboard", "Dashboard", LayoutDashboard],
-            ["applications", "Applications", ClipboardList],
-            ["reviews", "Reviews", ClipboardCheck],
-            ["interviews", "Interviews", CalendarClock],
-            ["mentors", "Mentors", UserRound],
-            ["fellowship", "Fellowship", UserCheck],
-            ["onboarding", "Onboarding", UserCheck],
-            ["alumni", "Alumni", GraduationCap],
-            ["cases", "Cases", AlertOctagon],
-          ] as const
-        ).map(([value, label, Icon]) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => {
-              setTab(value);
-              setError("");
-              setNotice("");
-            }}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium transition-all",
-              tab === value
-                ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
-                : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
 
       {(error || notice) && (
         <div

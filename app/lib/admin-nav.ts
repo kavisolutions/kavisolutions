@@ -1,28 +1,44 @@
 import {
+  AlertOctagon,
   Award,
   BarChart3,
   BookOpen,
   BrainCircuit,
   BriefcaseBusiness,
   Building2,
+  CalendarClock,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
   FolderKanban,
   Globe,
   GraduationCap,
+  HandCoins,
+  Headset,
+  Image as ImageIcon,
   Inbox,
+  IndianRupee,
   Landmark,
   Layers3,
+  LayoutDashboard,
+  Mail,
   Megaphone,
+  MessageSquareText,
   PenTool,
   Settings2,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Sprout,
+  Trophy,
+  UserCheck,
+  UserRound,
   Users,
   Wallet,
 } from "lucide-react";
 
 import type { AdminNavGroup } from "@/components/admin/shared/AdminShell";
+import { LEAD_SERVICES, LEAD_SERVICE_LABELS, type LeadService } from "@/lib/leads";
 
 /* Shared admin navigation so every admin route shows the same workspace and
    service inventory. Keep keys stable: `activeKey` in each page matches them. */
@@ -104,6 +120,61 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
     },
     { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
+  ],
+};
+
+const LEAD_SERVICE_ICONS: Record<LeadService, typeof BarChart3> = {
+  survey: BarChart3,
+  fellow: GraduationCap,
+  financial: Wallet,
+  government: Landmark,
+  farms: Sprout,
+  gurukulam: BookOpen,
+  contact: Mail,
+};
+
+export const FELLOWSHIP_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "applications", label: "Applications", icon: ClipboardList },
+    { key: "reviews", label: "Reviews", icon: ClipboardCheck },
+    { key: "interviews", label: "Interviews", icon: CalendarClock },
+    { key: "mentors", label: "Mentors", icon: UserRound },
+    { key: "fellowship", label: "Fellowship", icon: UserCheck },
+    { key: "onboarding", label: "Onboarding", icon: UserCheck },
+    { key: "alumni", label: "Alumni", icon: GraduationCap },
+    { key: "cases", label: "Cases", icon: AlertOctagon },
+  ],
+};
+
+export const PROGRAMME_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "colleges", label: "Colleges", icon: GraduationCap },
+    { key: "sessions", label: "Sessions", icon: CalendarDays },
+    { key: "questions", label: "Field FAQs", icon: MessageSquareText },
+    { key: "content", label: "Content", icon: ImageIcon },
+    { key: "inquiries", label: "Care queue", icon: Headset },
+    { key: "fees", label: "Fees", icon: IndianRupee },
+    { key: "stipends", label: "Payroll", icon: Wallet },
+    { key: "clients", label: "Client work", icon: BriefcaseBusiness },
+    { key: "placements", label: "Placements", icon: Trophy },
+    { key: "donations", label: "Donations", icon: HandCoins },
+    { key: "gurukulam", label: "Gurukulam", icon: Sprout },
+  ],
+};
+
+export const LEADS_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "all", label: "All leads", icon: LayoutDashboard },
+    ...LEAD_SERVICES.map((key) => ({
+      key,
+      label: LEAD_SERVICE_LABELS[key],
+      icon: LEAD_SERVICE_ICONS[key],
+    })),
   ],
 };
 
