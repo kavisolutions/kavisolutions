@@ -40,8 +40,8 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
   ],
 };
 
-/* Every public service plus the admin screens that back them. Services with no
-   admin screen open their live page in a new tab (`external: true`). */
+/* Every service opens an admin screen. Services without their own data screen
+   open Settings → Live pages, where their public route is published/hidden. */
 export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
   label: "Services",
   items: [
@@ -49,57 +49,49 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
       key: "service-web",
       label: "Web Development",
       icon: Globe,
-      href: "/web",
-      external: true,
+      href: "/admin?section=settings",
     },
     {
       key: "service-mobile",
       label: "Mobile Development",
       icon: Smartphone,
-      href: "/mobile",
-      external: true,
+      href: "/admin?section=settings",
     },
     {
       key: "service-product",
       label: "Product Design",
       icon: PenTool,
-      href: "/product",
-      external: true,
+      href: "/admin?section=settings",
     },
     {
       key: "service-marketing",
       label: "Digital Marketing",
       icon: Megaphone,
-      href: "/marketing",
-      external: true,
+      href: "/admin?section=settings",
     },
     {
       key: "service-ai",
       label: "AI & Blockchain",
       icon: BrainCircuit,
-      href: "/ai-blockchain",
-      external: true,
+      href: "/admin?section=settings",
     },
     {
       key: "service-financial",
       label: "Financial Services",
       icon: Wallet,
-      href: "/financial",
-      external: true,
+      href: "/admin/leads?service=financial",
     },
     {
       key: "service-government",
       label: "Government Technology",
       icon: Landmark,
-      href: "/government",
-      external: true,
+      href: "/admin/leads?service=government",
     },
     {
       key: "service-farms",
       label: "Kavi Farms",
       icon: Sprout,
-      href: "/farms",
-      external: true,
+      href: "/admin/leads?service=farms",
     },
     { key: "survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
     { key: "fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship" },
