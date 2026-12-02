@@ -61,12 +61,12 @@ can be down while survey runs, and survey can be down while the main app runs.
 The shared database is the remaining single point of failure. Service cards are
 managed from **Admin → Survey services** (`/admin?section=survey`). See
 [`docs/survey-page.md`](docs/survey-page.md).
-`/financial` (Financial Services),
-`/government` (Government Technology Services) and `/farms` (Kavi Farms) are
-**published**. Any of them can be hidden again from **Settings → Live pages** in
-the admin panel; the switch takes effect immediately — no rebuild or redeploy.
-A fresh environment starts with these pages hidden until an administrator
-publishes them. See
+The public service pages (`/web`, `/mobile`, `/product`, `/marketing`,
+`/ai-blockchain`, `/survey`, `/financial`, `/government`, `/farms`,
+`/gurukulam`) are **published**. Any of them can be hidden from
+**Settings → Live pages** in the admin panel; the switch takes effect
+immediately, removes the link from the desktop/mobile navigation and footer,
+and makes the route return 404. No rebuild or redeploy is needed. See
 [`docs/survey-page.md`](docs/survey-page.md),
 [`docs/survey-handover.md`](docs/survey-handover.md),
 [`docs/survey-roadmap.md`](docs/survey-roadmap.md) and

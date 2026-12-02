@@ -52,6 +52,7 @@ export type TeamMemberRow = {
   linkedin_url?: string | null
   team_id?: string | null
   team?: { name: string } | null
+  email?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -69,6 +70,7 @@ export type TeamMember = {
   sortOrder: number
   teamId: string | null
   teamName: string | null
+  email?: string | null
 }
 
 export type TeamSettings = {
@@ -121,6 +123,7 @@ export const toTeamMember = (row: TeamMemberRow): TeamMember => ({
   sortOrder: row.sort_order,
   teamId: row.team_id ?? null,
   teamName: row.team?.name ?? null,
+  email: row.email ?? null,
 })
 
 export type ProjectRow = {

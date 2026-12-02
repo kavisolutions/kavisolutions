@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  Download,
   GraduationCap,
   LayoutDashboard,
   Loader2,
@@ -52,6 +53,8 @@ import ReviewsPanel from "@/components/admin/fellowship/ReviewsPanel";
 import {
   AdminShell,
   AdminKpiRow,
+  AdminToolbar,
+  AdminPagination,
   type AdminKpiItem,
 } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
@@ -183,6 +186,8 @@ export default function FellowshipApplicationsAdmin() {
   const [selectedID, setSelectedID] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("all");
+  const [appPage, setAppPage] = useState(1);
+  const [appPageSize, setAppPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -265,6 +270,41 @@ export default function FellowshipApplicationsAdmin() {
       return matchesStage && (!search || haystack.includes(search));
     });
   }, [applications, query, stageFilter]);
+
+  useEffect(() => {
+    setAppPage(1);
+  }, [query, stageFilter]);
+
+  const totalAppPages = Math.max(1, Math.ceil(filtered.length / appPageSize));
+  const paginatedApplications = useMemo(() => {
+    const start = (appPage - 1) * appPageSize;
+    return filtered.slice(start, start + appPageSize);
+  }, [filtered, appPage, appPageSize]);
+
+  const exportApplicationsCsv = () => {
+    const headers = ["Reference", "Name", "Email", "Phone", "City", "Track", "Stage", "Cohort", "Applied"];
+    const rows = filtered.map((a) => [
+      a.reference,
+      a.name,
+      a.email,
+      a.phone,
+      a.city,
+      a.track,
+      FELLOWSHIP_STAGE_LABELS[a.stage] ?? a.stage,
+      a.cohort,
+      new Date(a.createdAt).toLocaleDateString(),
+    ]);
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-fellowship-applications-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
 
   const selected = applications.find((application) => application.id === selectedID) ?? null;
 
@@ -528,6 +568,15 @@ export default function FellowshipApplicationsAdmin() {
       liveHref="/fellowship"
       actions={
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={exportApplicationsCsv}
+            className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+          >
+            <Download className="h-4 w-4" />
+            <span>Export</span>
+            <span className="text-xs text-slate-400">⌄</span>
+          </button>
           <Button
             variant="outline"
             size="icon"
@@ -600,15 +649,15 @@ export default function FellowshipApplicationsAdmin() {
       )}
 
       {tab === "applications" && (
-        <>
-          <Card className="rounded-2xl border-border/80 shadow-sm">
-            <CardHeader className="border-b border-border/70 p-5">
+        <div className="space-y-4">
+          <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+            <CardHeader className="border-b border-slate-800/80 p-5">
               <SectionHeader
                 icon={Settings2}
                 title="Cohort and policy terms"
                 description="These values appear in the public “Cohort terms” panel and guide."
               >
-                <label className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-400">
                   {policyOpen ? "Hide" : "Edit terms"}
                   <Switch
                     checked={policyOpen}
@@ -641,7 +690,7 @@ export default function FellowshipApplicationsAdmin() {
                           setPolicyDraft({ ...policyDraft, [key]: event.target.value })
                         }
                         rows={3}
-                        className="w-full resize-y rounded-xl border border-border/80 bg-background/60 px-3 py-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-500/30"
+                        className="w-full resize-y rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-xs text-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                       />
                     </label>
                   ))}
@@ -652,7 +701,7 @@ export default function FellowshipApplicationsAdmin() {
                       onChange={(event) =>
                         setPolicyDraft({ ...policyDraft, nextIntake: event.target.value })
                       }
-                      className="rounded-xl border-border/80 bg-background/60"
+                      className="rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-white"
                     />
                   </label>
                   <label className="block">
@@ -662,12 +711,12 @@ export default function FellowshipApplicationsAdmin() {
                       onChange={(event) =>
                         setPolicyDraft({ ...policyDraft, seats: event.target.value })
                       }
-                      className="rounded-xl border-border/80 bg-background/60"
+                      className="rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-white"
                     />
                   </label>
                 </div>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
-                  <span className="text-[10px] text-muted-foreground">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
+                  <span className="text-[11px] text-slate-400">
                     {policy?.updatedAt
                       ? `Last updated ${new Date(policy.updatedAt).toLocaleString()}`
                       : "Using default terms"}
@@ -675,7 +724,7 @@ export default function FellowshipApplicationsAdmin() {
                   <Button
                     onClick={() => void savePolicy()}
                     disabled={savingPolicy}
-                    className="rounded-xl bg-violet-600 hover:bg-violet-500"
+                    className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
                   >
                     {savingPolicy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -689,209 +738,234 @@ export default function FellowshipApplicationsAdmin() {
             )}
           </Card>
 
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
-            <Card className="overflow-hidden rounded-2xl border-border/80 shadow-sm">
-              <CardHeader className="gap-4 border-b border-border/70 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <SectionHeader
-                    icon={ClipboardList}
-                    title="Applications"
-                    description={`${filtered.length} of ${applications.length} in view`}
-                  />
-                  <Select value={stageFilter} onValueChange={setStageFilter}>
-                    <SelectTrigger className="h-9 w-[150px] rounded-full border-border/80 bg-background text-xs">
-                      <SelectValue placeholder="All stages" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All stages</SelectItem>
-                      {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
-                        <SelectItem key={stage} value={stage}>
-                          {FELLOWSHIP_STAGE_LABELS[stage]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search name, email, reference or track"
-                    className="rounded-xl border-border/80 bg-background/60 pl-9"
-                  />
-                </div>
-                {checkedIDs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/5 p-2.5">
-                    <Badge className="rounded-full bg-violet-600 text-white">
-                      {checkedIDs.length} selected
-                    </Badge>
-                    <Select
-                      value={bulkStage}
-                      onValueChange={(value) =>
-                        setBulkStage(value as FellowshipApplicationStage)
-                      }
-                    >
-                      <SelectTrigger className="h-8 w-[150px] rounded-full border-border/80 bg-background text-[10px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
-                          <SelectItem key={stage} value={stage}>
-                            {FELLOWSHIP_STAGE_LABELS[stage]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      size="sm"
-                      onClick={() => void bulkApply()}
-                      disabled={bulkSaving}
-                      className="rounded-full bg-violet-600 hover:bg-violet-500"
-                    >
-                      {bulkSaving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : null}
-                      Apply to selected
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="Clear selection"
-                      aria-label="Clear selection"
-                      onClick={() => setCheckedIDs([])}
-                      className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader className="bg-muted/40">
-                    <TableRow>
-                      <TableHead className="w-10 pl-5">
-                        <span className="sr-only">Select</span>
-                      </TableHead>
-                      <TableHead>Applicant</TableHead>
-                      <TableHead>Stage</TableHead>
-                      <TableHead className="hidden md:table-cell">Track</TableHead>
-                      <TableHead className="hidden sm:table-cell">Applied</TableHead>
-                      <TableHead className="w-12 pr-5 text-right">
-                        <span className="sr-only">Open</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loading && applications.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="py-12 text-center">
-                          <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
-                        </TableCell>
-                      </TableRow>
-                    ) : filtered.length === 0 ? (
-                      <TableRow>
-                        <TableCell
-                          colSpan={6}
-                          className="py-10 text-center text-sm text-muted-foreground"
-                        >
-                          No applications match this view.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filtered.map((application) => {
-                        const color = FELLOWSHIP_STAGE_TONES[application.stage];
-                        const active = selectedID === application.id;
-                        return (
-                          <TableRow
-                            key={application.id}
-                            data-state={active ? "selected" : undefined}
-                            onClick={() => select(application)}
-                            className={cn(
-                              "cursor-pointer",
-                              active && "bg-violet-500/5",
-                            )}
-                          >
-                            <TableCell
-                              className="pl-5"
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              <input
-                                type="checkbox"
-                                aria-label={`Select ${application.name}`}
-                                checked={checkedIDs.includes(application.id)}
-                                onChange={(event) =>
-                                  setCheckedIDs((current) =>
-                                    event.target.checked
-                                      ? [...current, application.id]
-                                      : current.filter((id) => id !== application.id),
-                                  )
-                                }
-                                className="h-4 w-4 rounded border-border accent-violet-600"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-500/10 text-[11px] font-semibold text-violet-600 ring-1 ring-violet-500/20">
-                                  {initials(application.name)}
-                                </span>
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-semibold">
-                                    {application.name}
-                                  </p>
-                                  <p className="truncate font-mono text-[10px] text-muted-foreground">
-                                    {application.reference} · {application.email}
-                                  </p>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className="rounded-full border px-2.5 py-1 text-[10px] font-medium"
-                                style={{
-                                  color,
-                                  borderColor: `${color}55`,
-                                  backgroundColor: `${color}14`,
-                                }}
-                              >
-                                {FELLOWSHIP_STAGE_LABELS[application.stage]}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                              {application.track}
-                            </TableCell>
-                            <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                              {new Date(application.createdAt).toLocaleDateString()}
-                            </TableCell>
-                            <TableCell className="pr-5 text-right">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Open ${application.name}`}
-                                title={`Open ${application.name}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  select(application);
-                                }}
-                                className="h-8 w-8 rounded-full text-muted-foreground hover:text-violet-600"
-                              >
-                                <ChevronRight className="h-4 w-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+          {/* Search & Filter Toolbar */}
+          <AdminToolbar
+            searchQuery={query}
+            onSearchChange={setQuery}
+            searchPlaceholder="Search applicant name, email, reference, or track..."
+            filters={
+              <>
+                <Select value={stageFilter} onValueChange={setStageFilter}>
+                  <SelectTrigger className="h-10 w-[150px] sm:w-[170px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                    <SelectValue placeholder="All stages" />
+                  </SelectTrigger>
+                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                    <SelectItem value="all">All stages</SelectItem>
+                    {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
+                      <SelectItem key={stage} value={stage}>
+                        {FELLOWSHIP_STAGE_LABELS[stage]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-            <Card className="h-fit rounded-2xl border-border/80 shadow-sm lg:sticky lg:top-6">
-              <CardHeader className="border-b border-border/70 p-5">
+                <Select
+                  value={String(appPageSize)}
+                  onValueChange={(v) => {
+                    setAppPageSize(Number(v));
+                    setAppPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                    <SelectValue placeholder="10" />
+                  </SelectTrigger>
+                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                    <SelectItem value="5">5</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                  </SelectContent>
+                </Select>
+              </>
+            }
+          />
+
+          {checkedIDs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-3">
+              <Badge className="rounded-full bg-indigo-600 text-white">
+                {checkedIDs.length} selected
+              </Badge>
+              <Select
+                value={bulkStage}
+                onValueChange={(value) =>
+                  setBulkStage(value as FellowshipApplicationStage)
+                }
+              >
+                <SelectTrigger className="h-8 w-[160px] rounded-xl border-slate-700 bg-[#111726] text-xs text-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                  {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
+                    <SelectItem key={stage} value={stage}>
+                      {FELLOWSHIP_STAGE_LABELS[stage]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                onClick={() => void bulkApply()}
+                disabled={bulkSaving}
+                className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+              >
+                {bulkSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Apply to selected
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Clear selection"
+                aria-label="Clear selection"
+                onClick={() => setCheckedIDs([])}
+                className="h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+
+          <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+            <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+              <Table>
+                <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                  <TableRow className="border-slate-800/80 hover:bg-transparent">
+                    <TableHead className="w-10 pl-6 py-4">
+                      <span className="sr-only">Select</span>
+                    </TableHead>
+                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                      Applicant
+                    </TableHead>
+                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                      Stage
+                    </TableHead>
+                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-400 md:table-cell">
+                      Track
+                    </TableHead>
+                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-400 sm:table-cell">
+                      Applied
+                    </TableHead>
+                    <TableHead className="w-14 pr-6 py-4 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                      Action
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loading && applications.length === 0 ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="py-12 text-center">
+                        <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" />
+                      </TableCell>
+                    </TableRow>
+                  ) : paginatedApplications.length === 0 ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell
+                        colSpan={6}
+                        className="h-36 text-center text-sm text-slate-400"
+                      >
+                        No applications match this view.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paginatedApplications.map((application) => {
+                      const color = FELLOWSHIP_STAGE_TONES[application.stage];
+                      const active = selectedID === application.id;
+                      return (
+                        <TableRow
+                          key={application.id}
+                          data-state={active ? "selected" : undefined}
+                          onClick={() => select(application)}
+                          className={cn(
+                            "cursor-pointer border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors",
+                            active && "bg-indigo-500/10",
+                          )}
+                        >
+                          <TableCell
+                            className="pl-6 py-4"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${application.name}`}
+                              checked={checkedIDs.includes(application.id)}
+                              onChange={(event) =>
+                                setCheckedIDs((current) =>
+                                  event.target.checked
+                                    ? [...current, application.id]
+                                    : current.filter((id) => id !== application.id),
+                                )
+                              }
+                              className="h-4 w-4 rounded border-slate-700 accent-indigo-600"
+                            />
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <div className="flex items-center gap-3.5">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25">
+                                {initials(application.name)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-white">
+                                  {application.name}
+                                </p>
+                                <p className="truncate font-mono text-[11px] text-slate-400 mt-0.5">
+                                  {application.reference} · {application.email}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <Badge
+                              variant="outline"
+                              className="rounded-full border px-2.5 py-1 text-[10px] font-medium"
+                              style={{
+                                color,
+                                borderColor: `${color}55`,
+                                backgroundColor: `${color}14`,
+                              }}
+                            >
+                              {FELLOWSHIP_STAGE_LABELS[application.stage]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="hidden py-4 text-xs text-slate-300 md:table-cell">
+                            {application.track}
+                          </TableCell>
+                          <TableCell className="hidden py-4 text-xs text-slate-400 sm:table-cell">
+                            {new Date(application.createdAt).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell className="pr-6 py-4 text-right">
+                            <button
+                              type="button"
+                              aria-label={`Open ${application.name}`}
+                              title={`Open ${application.name}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                select(application);
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+
+              <AdminPagination
+                currentPage={appPage}
+                totalPages={totalAppPages}
+                totalItems={filtered.length}
+                pageSize={appPageSize}
+                onPageChange={setAppPage}
+                entityName="applications"
+              />
+            </div>
+
+            <Card className="h-fit rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-xl shadow-black/20 lg:sticky lg:top-6">
+              <CardHeader className="border-b border-slate-800/80 bg-slate-900/40 p-5">
                 <SectionHeader
                   icon={UserRound}
                   title={
@@ -901,7 +975,7 @@ export default function FellowshipApplicationsAdmin() {
               </CardHeader>
               <CardContent className="p-5">
                 {!selected || !draft ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-slate-400">
                     Choose an application to see motivation, commitments and
                     update its stage.
                   </p>
@@ -1112,7 +1186,7 @@ export default function FellowshipApplicationsAdmin() {
               </CardContent>
             </Card>
           </div>
-        </>
+        </div>
       )}
 
       {tab === "interviews" && (

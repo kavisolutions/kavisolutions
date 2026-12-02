@@ -17,16 +17,40 @@ import {
   ShieldCheck,
   ArrowRight,
   BookOpen,
+  PenTool,
 } from "lucide-react";
 import MobileMenu from "./MobileMenu";
 import NavAuth from "./NavAuth";
 import ThemeToggle from "./ThemeToggle";
+import { usePageVisibility } from "@/lib/use-page-visibility";
+import type { GatedPage } from "@/lib/public-pages";
 
-const services = [
+type ServiceItem = {
+  title: string;
+  desc: string;
+  href: string;
+  page: GatedPage;
+  icon: typeof Globe;
+  tag: string;
+  accent: string;
+  iconBg: string;
+  wide?: boolean;
+};
+
+type VerticalItem = {
+  label: string;
+  href: string;
+  page?: GatedPage;
+  icon: typeof Globe;
+  desc: string;
+};
+
+const services: ServiceItem[] = [
   {
     title: "Web Systems",
     desc: "Distributed Next.js, Go microservices & high-concurrency cloud architectures",
     href: "/web",
+    page: "web",
     icon: Globe,
     tag: "Next.js & Go",
     accent: "text-[#91B4FF]",
@@ -36,6 +60,7 @@ const services = [
     title: "Mobile Platforms",
     desc: "Native iOS & Android, offline-first sync & conflict-free mesh data structures",
     href: "/mobile",
+    page: "mobile",
     icon: Smartphone,
     tag: "iOS & Android",
     accent: "text-[#38BDF8]",
@@ -45,6 +70,7 @@ const services = [
     title: "Applied AI & Deep Tech",
     desc: "Agentic AI, RAG & vector search; smart contracts, Hedera & Polygon",
     href: "/ai-blockchain",
+    page: "aiBlockchain",
     icon: Cpu,
     tag: "LLM & ZK",
     accent: "text-[#C084FC]",
@@ -54,35 +80,51 @@ const services = [
     title: "Growth Systems",
     desc: "Programmatic SEO, attribution pipelines & compounding customer loops",
     href: "/marketing",
+    page: "marketing",
     icon: TrendingUp,
     tag: "Attribution",
     accent: "text-[#34D399]",
     iconBg: "bg-emerald-500/10 border-emerald-500/20",
   },
+  {
+    title: "Product Design",
+    desc: "Product strategy, UX/UI systems & MVP sprints that ship",
+    href: "/product",
+    page: "product",
+    icon: PenTool,
+    tag: "UX & MVP",
+    accent: "text-[#F472B6]",
+    iconBg: "bg-pink-500/10 border-pink-500/20",
+    wide: true,
+  },
 ];
 
-const verticals = [
+const verticals: VerticalItem[] = [
   {
     label: "GovTech",
     href: "/government",
+    page: "government",
     icon: Landmark,
     desc: "Citizen service portals and public workflows",
   },
   {
     label: "Research",
     href: "/survey",
+    page: "survey",
     icon: BarChart3,
     desc: "Field surveys, market research and data",
   },
   {
     label: "Financial",
     href: "/financial",
+    page: "financial",
     icon: Layers,
     desc: "Tax, compliance and cash-flow support",
   },
   {
     label: "Farms",
     href: "/farms",
+    page: "farms",
     icon: Sprout,
     desc: "Organic produce and village experiences",
   },
@@ -95,6 +137,7 @@ const verticals = [
   {
     label: "Gurukulam",
     href: "/gurukulam",
+    page: "gurukulam",
     icon: BookOpen,
     desc: "Long-term learn, build and earn pathway",
   },
@@ -110,6 +153,13 @@ export default function Navbar() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pageVisibility = usePageVisibility();
+  const visibleServices = services.filter(
+    (service) => pageVisibility?.[service.page] !== false,
+  );
+  const visibleVerticals = verticals.filter(
+    (vertical) => !vertical.page || pageVisibility?.[vertical.page] !== false,
+  );
 
   const handleMouseEnter = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -193,14 +243,16 @@ export default function Navbar() {
 
                     {/* 2x2 Core Disciplines */}
                     <div className="grid grid-cols-2 gap-3 mb-4">
-                      {services.map((s) => {
+                      {visibleServices.map((s) => {
                         const Icon = s.icon;
                         return (
                           <Link
                             key={s.title}
                             href={s.href}
                             onClick={() => setDropdownOpen(false)}
-                            className="group flex flex-col justify-between rounded-[14px] bg-[#151B2A]/60 hover:bg-[#19202E] border border-[rgba(148,163,184,0.1)] hover:border-[rgba(148,163,184,0.25)] p-3.5 transition-all"
+                            className={`group flex flex-col justify-between rounded-[14px] bg-[#151B2A]/60 hover:bg-[#19202E] border border-[rgba(148,163,184,0.1)] hover:border-[rgba(148,163,184,0.25)] p-3.5 transition-all ${
+                              s.wide ? "col-span-2" : ""
+                            }`}
                           >
                             <div>
                               <div className="flex items-center justify-between mb-2">
@@ -241,7 +293,7 @@ export default function Navbar() {
                       </div>
 
                       <div className="grid grid-cols-3 gap-2.5">
-                        {verticals.map((v) => {
+                        {visibleVerticals.map((v) => {
                           const VIcon = v.icon;
                           return (
                             <Link

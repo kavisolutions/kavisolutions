@@ -1,7 +1,26 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
 
+import { usePageVisibility } from "@/lib/use-page-visibility";
+import type { GatedPage } from "@/lib/public-pages";
+
+const footerServices: { href: string; label: string; page: GatedPage }[] = [
+  { href: "/web", label: "Web Development", page: "web" },
+  { href: "/mobile", label: "Mobile Products", page: "mobile" },
+  { href: "/product", label: "Product Design", page: "product" },
+  { href: "/marketing", label: "Growth & SEO", page: "marketing" },
+  { href: "/ai-blockchain", label: "AI & Blockchain", page: "aiBlockchain" },
+  { href: "/survey", label: "Survey & Research", page: "survey" },
+];
+
 export default function Footer() {
+  const pageVisibility = usePageVisibility();
+  const visibleFooterServices = footerServices.filter(
+    (service) => pageVisibility?.[service.page] !== false,
+  );
+
   return (
     <footer className="w-full bg-[#0B1220] border-t border-[rgba(255,255,255,0.08)] mt-24">
       <div className="max-w-[1152px] mx-auto px-6 py-16">
@@ -37,36 +56,13 @@ export default function Footer() {
                 Services
               </span>
               <ul className="flex flex-col gap-2.5 text-[14px] text-[#A5B3C7]">
-                <li>
-                  <Link href="/web" className="hover:text-white transition-colors">
-                    Web Development
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/mobile" className="hover:text-white transition-colors">
-                    Mobile Products
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/product" className="hover:text-white transition-colors">
-                    Product Design
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/marketing" className="hover:text-white transition-colors">
-                    Growth &amp; SEO
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/ai-blockchain" className="hover:text-white transition-colors">
-                    AI &amp; Blockchain
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/survey" className="hover:text-white transition-colors">
-                    Survey &amp; Research
-                  </Link>
-                </li>
+                {visibleFooterServices.map((service) => (
+                  <li key={service.href}>
+                    <Link href={service.href} className="hover:text-white transition-colors">
+                      {service.label}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -85,11 +81,13 @@ export default function Footer() {
                     Fellowship
                   </Link>
                 </li>
-                <li>
-                  <Link href="/gurukulam" className="hover:text-white transition-colors">
-                    Gurukulam
-                  </Link>
-                </li>
+                {pageVisibility?.gurukulam !== false && (
+                  <li>
+                    <Link href="/gurukulam" className="hover:text-white transition-colors">
+                      Gurukulam
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link href="/fellowship/support" className="hover:text-white transition-colors">
                     Support the Fellowship

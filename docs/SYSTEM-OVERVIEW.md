@@ -45,10 +45,18 @@ The site uses Tailwind CSS 4, Framer Motion, and Three.js for the fellowship orb
 
 These pages are hidden (404) until an administrator publishes them in **Admin → Settings → Live pages**. Publishing takes effect on the next request — no rebuild or redeploy.
 
+- `/web` — Web Systems.
+- `/mobile` — Mobile Platforms.
+- `/product` — Product Design.
+- `/marketing` — Growth Systems.
+- `/ai-blockchain` — Applied AI & Deep Tech.
 - `/financial` — Financial Services.
 - `/government` — Government Technology Services.
 - `/farms` — Kavi Farms.
-- `/survey` — Survey & Research, but this one is **proxied to a separate service** (see §3).
+- `/gurukulam` — Kavi Gurukulam.
+- `/survey` — Survey & Research, served by a **separate service** but gated from the same shared `page_survey_enabled` switch (see §3).
+
+Hidden services are also removed from the desktop/mobile navigation and footer service links.
 
 ### 1.4 Fellowship public surface and private token links
 

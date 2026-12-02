@@ -21,22 +21,33 @@ import {
   GraduationCap,
   BookOpen,
   Mail,
+  PenTool,
   Menu,
   X,
 } from "lucide-react";
 import NavAuth from "./NavAuth";
 import ThemeToggle from "./ThemeToggle";
+import { usePageVisibility } from "@/lib/use-page-visibility";
+import type { GatedPage } from "@/lib/public-pages";
 
-const serviceLinks = [
-  { href: "/web", label: "Web Systems", icon: Globe },
-  { href: "/mobile", label: "Mobile Platforms", icon: Smartphone },
-  { href: "/ai-blockchain", label: "AI & Blockchain", icon: Cpu },
-  { href: "/marketing", label: "Growth Systems", icon: TrendingUp },
-  { href: "/government", label: "GovTech", icon: Landmark },
-  { href: "/survey", label: "Survey & Research", icon: BarChart3 },
-  { href: "/financial", label: "Financial Services", icon: Layers },
-  { href: "/farms", label: "Kavi Farms", icon: Sprout },
-  { href: "/gurukulam", label: "Kavi Gurukulam", icon: BookOpen },
+type ServiceLink = {
+  href: string;
+  label: string;
+  page: GatedPage;
+  icon: typeof Globe;
+};
+
+const serviceLinks: ServiceLink[] = [
+  { href: "/web", label: "Web Systems", page: "web", icon: Globe },
+  { href: "/mobile", label: "Mobile Platforms", page: "mobile", icon: Smartphone },
+  { href: "/product", label: "Product Design", page: "product", icon: PenTool },
+  { href: "/ai-blockchain", label: "AI & Blockchain", page: "aiBlockchain", icon: Cpu },
+  { href: "/marketing", label: "Growth Systems", page: "marketing", icon: TrendingUp },
+  { href: "/government", label: "GovTech", page: "government", icon: Landmark },
+  { href: "/survey", label: "Survey & Research", page: "survey", icon: BarChart3 },
+  { href: "/financial", label: "Financial Services", page: "financial", icon: Layers },
+  { href: "/farms", label: "Kavi Farms", page: "farms", icon: Sprout },
+  { href: "/gurukulam", label: "Kavi Gurukulam", page: "gurukulam", icon: BookOpen },
 ];
 
 const mainLinks = [
@@ -51,6 +62,10 @@ export default function MobileMenu() {
   const [open, setOpen] = useState(false);
   const [servicesExpanded, setServicesExpanded] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const pageVisibility = usePageVisibility();
+  const visibleServiceLinks = serviceLinks.filter(
+    (service) => pageVisibility?.[service.page] !== false,
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -152,7 +167,7 @@ export default function MobileMenu() {
                         exit={{ opacity: 0, height: 0 }}
                         className="overflow-hidden space-y-0.5 pt-1"
                       >
-                        {serviceLinks.map((s) => {
+                        {visibleServiceLinks.map((s) => {
                           const Icon = s.icon;
                           return (
                             <Link

@@ -10,6 +10,12 @@ import SocialPanel from "@/components/admin/SocialPanel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { apiErrorMessage } from "@/lib/api-error";
+import {
+  normalizePageVisibility,
+  PUBLIC_PAGES,
+  type PageVisibility,
+} from "@/lib/public-pages";
+import { updatePageVisibilityCache } from "@/lib/use-page-visibility";
 import { getInitials, type OrgRole, type OrgTeam, type TeamMember, type Project, COMMON_SKILLS } from "@/lib/team";
 import {
   CERTIFICATE_TYPE_LABELS,
@@ -110,6 +116,8 @@ import {
   Inbox,
   Download,
   History,
+  Mail,
+  Save,
 } from "lucide-react";
 
 type AdminEntry = { email: string; source: "env" | "db" };
@@ -244,28 +252,7 @@ const sectionByKey = (key: SectionKey) =>
 
 /* Public page switches, read from and written to /api/pages. A page is
    unpublished until its switch is on, in which case the route 404s. */
-type PageVisibility = { survey: boolean; financial: boolean; government: boolean; farms: boolean };
-
-const PAGE_SWITCHES: { key: keyof PageVisibility; label: string; href: string; blurb: string }[] = [
-  {
-    key: "financial",
-    label: "Financial Services",
-    href: "/financial",
-    blurb: "Tax filing, planning, accounting and cash flow support.",
-  },
-  {
-    key: "government",
-    label: "Government Technology",
-    href: "/government",
-    blurb: "Modernisation, security and digital service delivery for public platforms.",
-  },
-  {
-    key: "farms",
-    label: "Kavi Farms",
-    href: "/farms",
-    blurb: "Farm products, village experiences and weekend tourism packages.",
-  },
-];
+const PAGE_SWITCHES = PUBLIC_PAGES;
 
 const withCookies = (extra: RequestInit = {}): RequestInit => ({
   credentials: "include",
@@ -356,15 +343,39 @@ export default function AdminPage() {
   const [formError, setFormError] = useState("");
   const [projectFormError, setProjectFormError] = useState("");
 
-  const [newRoleName, setNewRoleName] = useState("");
-  const [editingRoleId, setEditingRoleId] = useState<string | null>(null);
-  const [editingRoleName, setEditingRoleName] = useState("");
+  const [roleQuery, setRoleQuery] = useState("");
+  const [roleUsageFilter, setRoleUsageFilter] = useState<"all" | "assigned" | "unassigned">("all");
+  const [rolePage, setRolePage] = useState(1);
+  const [rolePageSize, setRolePageSize] = useState(10);
+  const [roleDraft, setRoleDraft] = useState<{ id?: string; name: string } | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
+  const [roleFormError, setRoleFormError] = useState("");
 
-  const [newTeamName, setNewTeamName] = useState("");
-  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
-  const [editingTeamName, setEditingTeamName] = useState("");
+  const [teamQuery, setTeamQuery] = useState("");
+  const [teamUsageFilter, setTeamUsageFilter] = useState<"all" | "assigned" | "unassigned">("all");
+  const [orgTeamPage, setOrgTeamPage] = useState(1);
+  const [orgTeamPageSize, setOrgTeamPageSize] = useState(10);
+  const [teamDraft, setTeamDraft] = useState<{ id?: string; name: string } | null>(null);
+  const [savingTeam, setSavingTeam] = useState(false);
+  const [teamFormError, setTeamFormError] = useState("");
 
-  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [projectQuery, setProjectQuery] = useState("");
+  const [projectTypeFilter, setProjectTypeFilter] = useState<"all" | "App" | "Web" | "live" | "draft">("all");
+  const [projectPage, setProjectPage] = useState(1);
+  const [projectPageSize, setProjectPageSize] = useState(10);
+
+  const [certPage, setCertPage] = useState(1);
+  const [certPageSize, setCertPageSize] = useState(10);
+
+  const [adminQuery, setAdminQuery] = useState("");
+  const [adminSourceFilter, setAdminSourceFilter] = useState<"all" | "env" | "db">("all");
+  const [adminPage, setAdminPage] = useState(1);
+  const [adminPageSize, setAdminPageSize] = useState(10);
+  const [adminDraft, setAdminDraft] = useState<{ email: string } | null>(null);
+  const [savingAdmin, setSavingAdmin] = useState(false);
+  const [adminFormError, setAdminFormError] = useState("");
+  const [settingsPageQuery, setSettingsPageQuery] = useState("");
+  const [settingsPageStatusFilter, setSettingsPageStatusFilter] = useState<"all" | "published" | "hidden">("all");
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
@@ -391,9 +402,10 @@ export default function AdminPage() {
   }, [filteredMembers, memberPage, memberPageSize]);
 
   const exportMembersCsv = () => {
-    const headers = ["Name", "Role", "Team", "Order", "Profile URL", "LinkedIn URL"];
+    const headers = ["Name", "Email", "Role", "Team", "Order", "Profile URL", "LinkedIn URL"];
     const rows = filteredMembers.map((m) => [
       m.name,
+      m.email || "",
       m.role || "Unassigned",
       m.teamName || "No team",
       m.sortOrder,
@@ -406,6 +418,175 @@ export default function AdminPage() {
     const link = document.createElement("a");
     link.href = url;
     link.download = `kavi-team-members-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  const filteredRoles = useMemo(() => {
+    const query = roleQuery.trim().toLowerCase();
+    return roles.filter((role) => {
+      const matchesQuery = !query || role.name.toLowerCase().includes(query);
+      const memberCount = members.filter((m) => m.role === role.name).length;
+      const matchesUsage =
+        roleUsageFilter === "all" ||
+        (roleUsageFilter === "assigned" ? memberCount > 0 : memberCount === 0);
+      return matchesQuery && matchesUsage;
+    });
+  }, [roles, members, roleQuery, roleUsageFilter]);
+
+  useEffect(() => {
+    setRolePage(1);
+  }, [roleQuery, roleUsageFilter]);
+
+  const totalRolePages = Math.max(1, Math.ceil(filteredRoles.length / rolePageSize));
+  const paginatedRoles = useMemo(() => {
+    const start = (rolePage - 1) * rolePageSize;
+    return filteredRoles.slice(start, start + rolePageSize);
+  }, [filteredRoles, rolePage, rolePageSize]);
+
+  const exportRolesCsv = () => {
+    const headers = ["Role", "Assigned Members", "Order", "Status"];
+    const rows = filteredRoles.map((r) => {
+      const count = members.filter((m) => m.role === r.name).length;
+      return [r.name, count, r.sortOrder, count > 0 ? "Active" : "Unassigned"];
+    });
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-roles-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  const filteredOrgTeams = useMemo(() => {
+    const query = teamQuery.trim().toLowerCase();
+    return orgTeams.filter((team) => {
+      const matchesQuery = !query || team.name.toLowerCase().includes(query);
+      const memberCount = members.filter((m) => m.teamId === team.id).length;
+      const matchesUsage =
+        teamUsageFilter === "all" ||
+        (teamUsageFilter === "assigned" ? memberCount > 0 : memberCount === 0);
+      return matchesQuery && matchesUsage;
+    });
+  }, [orgTeams, members, teamQuery, teamUsageFilter]);
+
+  useEffect(() => {
+    setOrgTeamPage(1);
+  }, [teamQuery, teamUsageFilter]);
+
+  const totalOrgTeamPages = Math.max(1, Math.ceil(filteredOrgTeams.length / orgTeamPageSize));
+  const paginatedOrgTeams = useMemo(() => {
+    const start = (orgTeamPage - 1) * orgTeamPageSize;
+    return filteredOrgTeams.slice(start, start + orgTeamPageSize);
+  }, [filteredOrgTeams, orgTeamPage, orgTeamPageSize]);
+
+  const exportTeamsCsv = () => {
+    const headers = ["Team", "Assigned Members", "Order", "Status"];
+    const rows = filteredOrgTeams.map((t) => {
+      const count = members.filter((m) => m.teamId === t.id).length;
+      return [t.name, count, t.sortOrder, count > 0 ? "Active" : "Unassigned"];
+    });
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-teams-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  const filteredProjects = useMemo(() => {
+    const query = projectQuery.trim().toLowerCase();
+    return projects.filter((p) => {
+      const matchesQuery =
+        !query ||
+        `${p.name} ${p.description} ${(p.skills || []).join(" ")}`.toLowerCase().includes(query);
+      const hasLive = Boolean(p.appLink || p.webLink);
+      const matchesType =
+        projectTypeFilter === "all"
+          ? true
+          : projectTypeFilter === "live"
+            ? hasLive
+            : projectTypeFilter === "draft"
+              ? !hasLive
+              : p.projectTypes.includes(projectTypeFilter);
+      return matchesQuery && matchesType;
+    });
+  }, [projects, projectQuery, projectTypeFilter]);
+
+  useEffect(() => {
+    setProjectPage(1);
+  }, [projectQuery, projectTypeFilter]);
+
+  const totalProjectPages = Math.max(1, Math.ceil(filteredProjects.length / projectPageSize));
+  const paginatedProjects = useMemo(() => {
+    const start = (projectPage - 1) * projectPageSize;
+    return filteredProjects.slice(start, start + projectPageSize);
+  }, [filteredProjects, projectPage, projectPageSize]);
+
+  const exportProjectsCsv = () => {
+    const headers = ["Project", "Description", "Types", "App Link", "Web Link", "Order"];
+    const rows = filteredProjects.map((p) => [
+      p.name,
+      p.description,
+      p.projectTypes.join(" / "),
+      p.appLink || "",
+      p.webLink || "",
+      p.sortOrder,
+    ]);
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-projects-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+  };
+
+  const filteredAdmins = useMemo(() => {
+    const query = adminQuery.trim().toLowerCase();
+    return admins.filter((a) => {
+      const matchesQuery = !query || a.email.toLowerCase().includes(query);
+      const matchesSource = adminSourceFilter === "all" || a.source === adminSourceFilter;
+      return matchesQuery && matchesSource;
+    });
+  }, [admins, adminQuery, adminSourceFilter]);
+
+  useEffect(() => {
+    setAdminPage(1);
+  }, [adminQuery, adminSourceFilter]);
+
+  const totalAdminPages = Math.max(1, Math.ceil(filteredAdmins.length / adminPageSize));
+  const paginatedAdmins = useMemo(() => {
+    const start = (adminPage - 1) * adminPageSize;
+    return filteredAdmins.slice(start, start + adminPageSize);
+  }, [filteredAdmins, adminPage, adminPageSize]);
+
+  const exportAdminsCsv = () => {
+    const headers = ["Email", "Source", "Status"];
+    const rows = filteredAdmins.map((a) => [
+      a.email,
+      a.source === "env" ? "System (Environment)" : "Database",
+      "Active",
+    ]);
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-admins-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
   };
 
@@ -517,6 +698,72 @@ export default function AdminPage() {
     ];
   }, [admins]);
 
+  // Settings KPI Items & Live Pages Filter
+  const settingsKpiItems: AdminKpiItem[] = useMemo(() => {
+    const publishedCount = PAGE_SWITCHES.filter((item) => pageVisibility?.[item.key] === true).length;
+    const opportunityCount = parseSurveyLeads(surveyOpportunities).length;
+
+    return [
+      {
+        label: "Published Pages",
+        value: `${publishedCount} / ${PAGE_SWITCHES.length}`,
+        note: "Public route switches",
+        icon: Globe,
+        color: "emerald",
+      },
+      {
+        label: "Support Email",
+        value: supportEmail.trim() ? "Configured" : "Not Set",
+        note: supportEmail.trim() || "Enquiry recipient",
+        icon: Mail,
+        color: "purple",
+      },
+      {
+        label: "Survey Leads",
+        value: opportunityCount,
+        note: "Exploratory pipeline",
+        icon: BriefcaseBusiness,
+        color: "amber",
+      },
+      {
+        label: "Directory Bio",
+        value: tagline.trim() ? "Active" : "Draft",
+        note: "Team page metadata",
+        icon: Settings2,
+        color: "cyan",
+      },
+    ];
+  }, [pageVisibility, surveyOpportunities, supportEmail, tagline]);
+
+  const filteredPageSwitches = useMemo(() => {
+    const q = settingsPageQuery.trim().toLowerCase();
+    return PAGE_SWITCHES.filter((item) => {
+      const enabled = pageVisibility?.[item.key] ?? false;
+      const matchesQuery =
+        !q || `${item.label} ${item.href} ${item.blurb}`.toLowerCase().includes(q);
+      const matchesStatus =
+        settingsPageStatusFilter === "all" ||
+        (settingsPageStatusFilter === "published" ? enabled : !enabled);
+      return matchesQuery && matchesStatus;
+    });
+  }, [settingsPageQuery, settingsPageStatusFilter, pageVisibility]);
+
+  const exportSettingsJson = () => {
+    const payload = {
+      tagline,
+      description,
+      supportEmail,
+      surveyOpportunities: parseSurveyLeads(surveyOpportunities),
+      pages: pageVisibility,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kavi-settings-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+  };
+
   const filteredCertificates = useMemo(() => {
     const query = certificateQuery.trim().toLowerCase();
 
@@ -544,6 +791,16 @@ export default function AdminPage() {
     () => certificates.filter((certificate) => certificate.deletedAt).length,
     [certificates],
   );
+
+  useEffect(() => {
+    setCertPage(1);
+  }, [certificateQuery, certificateStatusFilter]);
+
+  const totalCertPages = Math.max(1, Math.ceil(filteredCertificates.length / certPageSize));
+  const paginatedCertificates = useMemo(() => {
+    const start = (certPage - 1) * certPageSize;
+    return filteredCertificates.slice(start, start + certPageSize);
+  }, [filteredCertificates, certPage, certPageSize]);
 
   const filteredSurveyors = useMemo(() => {
     const query = surveyorQuery.trim().toLowerCase();
@@ -682,16 +939,11 @@ export default function AdminPage() {
     setSurveyPublished(isSurveyContent(surveyContentData?.content));
     setSurveyContent(nextSurveyContent);
     setNetworkDraft(nextSurveyContent.network);
-    setPageVisibility(
-      pagesData?.pages
-        ? {
-            survey: pagesData.pages.survey === true,
-            financial: pagesData.pages.financial === true,
-            government: pagesData.pages.government === true,
-            farms: pagesData.pages.farms === true,
-          }
-        : null,
-    );
+    const nextPageVisibility = pagesData?.pages
+      ? normalizePageVisibility(pagesData.pages)
+      : null;
+    setPageVisibility(nextPageVisibility);
+    updatePageVisibilityCache(nextPageVisibility);
   }, []);
 
   const initialize = useCallback(
@@ -733,13 +985,13 @@ export default function AdminPage() {
   }, [notice]);
 
   useEffect(() => {
-    if (!draft && !projectDraft && !preview && !certificateDraft && !revokeTarget && !surveyorDraft && !surveyorView && !enquiryView && !surveyDraft) return;
+    if (!draft && !roleDraft && !teamDraft && !adminDraft && !projectDraft && !preview && !certificateDraft && !revokeTarget && !surveyorDraft && !surveyorView && !enquiryView && !surveyDraft) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [draft, projectDraft, preview, certificateDraft, revokeTarget, surveyorDraft, surveyorView, enquiryView, surveyDraft]);
+  }, [draft, roleDraft, teamDraft, adminDraft, projectDraft, preview, certificateDraft, revokeTarget, surveyorDraft, surveyorView, enquiryView, surveyDraft]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1458,47 +1710,36 @@ export default function AdminPage() {
     setUploading(false);
   };
 
-  const addRole = async () => {
-    if (!newRoleName.trim()) return;
+  const saveRole = async () => {
+    if (!roleDraft || savingRole) return;
+    const trimmed = roleDraft.name.trim();
+    if (!trimmed) {
+      setRoleFormError("Role title is required");
+      return;
+    }
+
+    setSavingRole(true);
+    setRoleFormError("");
     setActionError("");
 
-    const res = await fetch("/api/roles", {
-      method: "POST",
+    const isEdit = Boolean(roleDraft.id);
+    const res = await fetch(isEdit ? `/api/roles/${roleDraft.id}` : "/api/roles", {
+      method: isEdit ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: newRoleName.trim() }),
+      body: JSON.stringify({ name: trimmed }),
     });
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      setActionError(data?.error || "Failed to add role");
+      setRoleFormError(data?.error || (isEdit ? "Failed to rename role" : "Failed to add role"));
+      setSavingRole(false);
       return;
     }
 
-    setNewRoleName("");
-    setNotice("Role created successfully");
-    await loadAll();
-  };
-
-  const renameRole = async (role: OrgRole) => {
-    if (!editingRoleName.trim()) return;
-    setActionError("");
-
-    const res = await fetch(`/api/roles/${role.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ name: editingRoleName.trim() }),
-    });
-    const data = await res.json().catch(() => null);
-
-    if (!res.ok) {
-      setActionError(data?.error || "Failed to rename role");
-      return;
-    }
-
-    setEditingRoleId(null);
-    setNotice("Role updated");
+    setNotice(isEdit ? "Role updated successfully" : "New role created successfully");
+    setRoleDraft(null);
+    setSavingRole(false);
     await loadAll();
   };
 
@@ -1518,47 +1759,36 @@ export default function AdminPage() {
     await loadAll();
   };
 
-  const addOrgTeam = async () => {
-    if (!newTeamName.trim()) return;
+  const saveOrgTeam = async () => {
+    if (!teamDraft || savingTeam) return;
+    const trimmed = teamDraft.name.trim();
+    if (!trimmed) {
+      setTeamFormError("Team name is required");
+      return;
+    }
+
+    setSavingTeam(true);
+    setTeamFormError("");
     setActionError("");
 
-    const res = await fetch("/api/teams", {
-      method: "POST",
+    const isEdit = Boolean(teamDraft.id);
+    const res = await fetch(isEdit ? `/api/teams/${teamDraft.id}` : "/api/teams", {
+      method: isEdit ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ name: newTeamName.trim() }),
+      body: JSON.stringify({ name: trimmed }),
     });
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      setActionError(data?.error || "Failed to add team");
+      setTeamFormError(data?.error || (isEdit ? "Failed to rename team" : "Failed to add team"));
+      setSavingTeam(false);
       return;
     }
 
-    setNewTeamName("");
-    setNotice("Team created successfully");
-    await loadAll();
-  };
-
-  const renameOrgTeam = async (team: OrgTeam) => {
-    if (!editingTeamName.trim()) return;
-    setActionError("");
-
-    const res = await fetch(`/api/teams/${team.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ name: editingTeamName.trim() }),
-    });
-    const data = await res.json().catch(() => null);
-
-    if (!res.ok) {
-      setActionError(data?.error || "Failed to rename team");
-      return;
-    }
-
-    setEditingTeamId(null);
-    setNotice("Team updated");
+    setNotice(isEdit ? "Team updated successfully" : "Team created successfully");
+    setTeamDraft(null);
+    setSavingTeam(false);
     await loadAll();
   };
 
@@ -1579,24 +1809,34 @@ export default function AdminPage() {
   };
 
   const addAdmin = async () => {
-    if (!newAdminEmail.trim()) return;
+    if (!adminDraft || savingAdmin) return;
+    const trimmed = adminDraft.email.trim();
+    if (!trimmed) {
+      setAdminFormError("Administrator email is required");
+      return;
+    }
+
+    setSavingAdmin(true);
+    setAdminFormError("");
     setActionError("");
 
     const res = await fetch("/api/admins", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ email: newAdminEmail.trim() }),
+      body: JSON.stringify({ email: trimmed }),
     });
 
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      setActionError(data?.error || "Failed to add admin");
+      setAdminFormError(data?.error || "Failed to add admin");
+      setSavingAdmin(false);
       return;
     }
 
-    setNewAdminEmail("");
+    setAdminDraft(null);
+    setSavingAdmin(false);
     setNotice("Administrator access granted");
     await loadAll();
   };
@@ -1671,12 +1911,9 @@ export default function AdminPage() {
         return;
       }
 
-      setPageVisibility({
-        survey: data?.pages?.survey === true,
-        financial: data?.pages?.financial === true,
-        government: data?.pages?.government === true,
-        farms: data?.pages?.farms === true,
-      });
+      const nextPageVisibility = normalizePageVisibility(data?.pages);
+      setPageVisibility(nextPageVisibility);
+      updatePageVisibilityCache(nextPageVisibility);
 
       const label = PAGE_SWITCHES.find((item) => item.key === page)?.label ?? "Page";
       setNotice(next ? `${label} page published` : `${label} page unpublished`);
@@ -1832,16 +2069,27 @@ export default function AdminPage() {
           )}
 
           {section === "projects" && (
-            <Button
-              onClick={() => {
-                setProjectDraft(emptyProjectDraft());
-                setProjectFormError("");
-                setNewSkill("");
-              }}
-              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
-            >
-              <Plus className="h-4 w-4" /> Add Project
-            </Button>
+            <>
+              <button
+                type="button"
+                onClick={exportProjectsCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setProjectDraft(emptyProjectDraft());
+                  setProjectFormError("");
+                  setNewSkill("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Add Project
+              </Button>
+            </>
           )}
 
           {section === "certificates" && (
@@ -1852,7 +2100,8 @@ export default function AdminPage() {
                 className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
               >
                 <Download className="h-4 w-4" />
-                <span>Export CSV</span>
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
               </button>
               <Button
                 onClick={() => {
@@ -1867,37 +2116,92 @@ export default function AdminPage() {
           )}
 
           {section === "roles" && (
-            <Button
-              onClick={() => {
-                setNewRoleName("");
-              }}
-              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
-            >
-              <Plus className="h-4 w-4" /> Add Role
-            </Button>
+            <>
+              <button
+                type="button"
+                onClick={exportRolesCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setRoleDraft({ name: "" });
+                  setRoleFormError("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Add Role
+              </Button>
+            </>
           )}
 
           {section === "teams" && (
-            <Button
-              onClick={() => {
-                setNewTeamName("");
-              }}
-              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
-            >
-              <Plus className="h-4 w-4" /> Add Team
-            </Button>
+            <>
+              <button
+                type="button"
+                onClick={exportTeamsCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setTeamDraft({ name: "" });
+                  setTeamFormError("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Add Team
+              </Button>
+            </>
           )}
 
           {section === "admins" && (
-            <Button
-              onClick={() => {
-                setNewAdminEmail("");
-                setActionError("");
-              }}
-              className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
-            >
-              <Plus className="h-4 w-4" /> Add Administrator
-            </Button>
+            <>
+              <button
+                type="button"
+                onClick={exportAdminsCsv}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={() => {
+                  setAdminDraft({ email: "" });
+                  setAdminFormError("");
+                }}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Plus className="h-4 w-4" /> Add Administrator
+              </Button>
+            </>
+          )}
+
+          {section === "settings" && (
+            <>
+              <button
+                type="button"
+                onClick={exportSettingsJson}
+                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                <span>Export</span>
+                <span className="text-xs text-slate-400">⌄</span>
+              </button>
+              <Button
+                onClick={saveSettings}
+                className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
+              >
+                <Save className="h-4 w-4" /> Save Changes
+              </Button>
+            </>
           )}
 
           <Link
@@ -1933,6 +2237,8 @@ export default function AdminPage() {
           <AdminKpiRow items={certKpiItems} />
         ) : section === "admins" ? (
           <AdminKpiRow items={adminsKpiItems} />
+        ) : section === "settings" ? (
+          <AdminKpiRow items={settingsKpiItems} />
         ) : null
       }
     >
@@ -2327,7 +2633,7 @@ export default function AdminPage() {
                                   {member.name}
                                 </p>
                                 <p className="truncate text-xs text-slate-400 mt-0.5">
-                                  {member.name.toLowerCase().replace(/[^a-z0-9]/g, "") + "@domain.com"}
+                                  {member.email || "No login linked"}
                                 </p>
                               </div>
                             </div>
@@ -2445,219 +2751,628 @@ export default function AdminPage() {
 
           {/* SECTION: ROLES */}
           {section === "roles" && (
-            <div className="space-y-6">
-              {/* Add Role Card */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold text-white">Add Role</CardTitle>
-                  <CardDescription className="text-slate-400">Define role titles and responsibilities for your organisation.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      placeholder="Role title (e.g. Senior Frontend Engineer, Advisor)"
-                      value={newRoleName}
-                      onChange={(e) => setNewRoleName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addRole();
-                        }
-                      }}
-                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
-                    />
-                    <Button onClick={addRole} disabled={!newRoleName.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
-                      <Plus className="h-4 w-4 mr-1.5" /> Add role
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="space-y-4">
+              {/* Role Modal (Create / Edit) */}
+              {roleDraft && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+                  <div className="relative my-8 w-full max-w-lg rounded-2xl border border-slate-800 bg-[#111726] p-6 shadow-2xl sm:p-8 text-slate-200">
+                    <div className="mb-6 flex items-center justify-between border-b border-slate-800/80 pb-4">
+                      <div>
+                        <h2 className="text-lg font-bold text-white">
+                          {roleDraft.id ? "Edit Role" : "Add New Role"}
+                        </h2>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          {roleDraft.id
+                            ? "Rename this role across all assigned team member profiles."
+                            : "Define a new role title and responsibility label for your organisation."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRoleDraft(null)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                        aria-label="Close modal"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
 
-              {/* Roles Table */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
-                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Available Roles ({roles.length})
-                  </span>
-                </div>
-                <div className="divide-y divide-slate-800/70">
-                  {roles.map((role) => {
-                    const memberCount = members.filter((m) => m.role === role.name).length;
-                    const isEditing = editingRoleId === role.id;
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                          Role Title *
+                        </label>
+                        <Input
+                          placeholder="e.g. Senior Frontend Engineer, Advisor"
+                          value={roleDraft.name}
+                          autoFocus
+                          onChange={(e) => setRoleDraft({ ...roleDraft, name: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void saveRole();
+                            }
+                            if (e.key === "Escape") {
+                              setRoleDraft(null);
+                            }
+                          }}
+                          className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
+                        />
+                      </div>
+                    </div>
 
-                    return (
-                      <div key={role.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-slate-800/30 transition-colors">
-                        {isEditing ? (
-                          <div className="flex items-center gap-2 flex-1 max-w-md">
-                            <Input
-                              value={editingRoleName}
-                              onChange={(e) => setEditingRoleName(e.target.value)}
-                              className="h-9 text-sm border-slate-700 bg-[#0B101B] text-white"
-                              autoFocus
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") renameRole(role);
-                                if (e.key === "Escape") setEditingRoleId(null);
-                              }}
-                            />
-                            <Button size="sm" className="h-9 px-3 bg-indigo-600 hover:bg-indigo-500 text-white" onClick={() => renameRole(role)}>
-                              Save
-                            </Button>
-                            <Button size="sm" variant="outline" className="h-9 px-3 border-slate-700 hover:bg-slate-800 text-slate-300" onClick={() => setEditingRoleId(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
+                    {roleFormError && (
+                      <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{roleFormError}</span>
+                      </div>
+                    )}
+
+                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-800/80 pt-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => setRoleDraft(null)}
+                        className="border-slate-700 bg-transparent text-slate-300 hover:bg-slate-800 hover:text-white"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={() => void saveRole()}
+                        disabled={savingRole || !roleDraft.name.trim()}
+                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                      >
+                        {savingRole ? (
                           <>
-                            <div className="flex items-center gap-3">
-                              <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-400">
-                                {role.name}
-                              </span>
-                              <span className="text-xs text-slate-400">
-                                {memberCount} {memberCount === 1 ? "member" : "members"}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…
+                          </>
+                        ) : roleDraft.id ? (
+                          "Save Role"
+                        ) : (
+                          "Create Role"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={roleQuery}
+                onSearchChange={setRoleQuery}
+                searchPlaceholder="Search roles by title..."
+                filters={
+                  <>
+                    <Select
+                      value={roleUsageFilter}
+                      onValueChange={(v) => setRoleUsageFilter(v as "all" | "assigned" | "unassigned")}
+                    >
+                      <SelectTrigger className="h-10 w-[140px] sm:w-[160px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="assigned">Assigned</SelectItem>
+                        <SelectItem value="unassigned">Unassigned</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={String(rolePageSize)}
+                      onValueChange={(v) => {
+                        setRolePageSize(Number(v));
+                        setRolePage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
+
+              {/* Roles Table Card */}
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                <Table>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[36%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Role
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Badge
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Assigned Members
+                      </TableHead>
+                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Order
+                      </TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Actions
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedRoles.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <BriefcaseBusiness className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">
+                              {roles.length === 0 ? "No roles defined yet" : "No roles match your criteria"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {roles.length === 0
+                                ? "Click Add Role in the top right to define your first role."
+                                : "Try clearing your search query or filters."}
+                            </p>
+                            {(roleQuery || roleUsageFilter !== "all") && (
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-slate-400 hover:text-white hover:bg-slate-800"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
                                 onClick={() => {
-                                  setEditingRoleId(role.id);
-                                  setEditingRoleName(role.name);
+                                  setRoleQuery("");
+                                  setRoleUsageFilter("all");
                                 }}
                               >
-                                <Pencil className="h-3.5 w-3.5 mr-1" /> Rename
+                                Clear all filters
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                                onClick={() => deleteRole(role)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-                              </Button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {roles.length === 0 && (
-                    <div className="px-6 py-10 text-center text-sm text-slate-400">
-                      No roles defined yet. Add your first role above.
-                    </div>
-                  )}
-                </div>
-              </Card>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      paginatedRoles.map((role) => {
+                        const assignedMembers = members.filter((m) => m.role === role.name);
+                        const memberCount = assignedMembers.length;
+
+                        return (
+                          <TableRow
+                            key={role.id}
+                            className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                          >
+                            {/* Role Column */}
+                            <TableCell className="pl-6 py-4">
+                              <div className="flex items-center gap-3.5">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25 shadow-sm">
+                                  {getInitials(role.name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-white text-sm">
+                                    {role.name}
+                                  </p>
+                                  <p className="truncate text-xs text-slate-400 mt-0.5">
+                                    {memberCount > 0
+                                      ? `Held by ${assignedMembers
+                                          .slice(0, 2)
+                                          .map((m) => m.name)
+                                          .join(", ")}${memberCount > 2 ? ` +${memberCount - 2} more` : ""}`
+                                      : "Available for assignment"}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+
+                            {/* Badge Column */}
+                            <TableCell className="py-4">
+                              <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">
+                                {role.name}
+                              </span>
+                            </TableCell>
+
+                            {/* Assigned Members Column */}
+                            <TableCell className="py-4">
+                              {memberCount > 0 ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-300">
+                                  <Users className="h-3 w-3" />
+                                  {memberCount} {memberCount === 1 ? "member" : "members"}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                  <UserRound className="h-3 w-3" />
+                                  No members
+                                </span>
+                              )}
+                            </TableCell>
+
+                            {/* Order Column */}
+                            <TableCell className="py-4 font-mono text-sm font-medium text-slate-300">
+                              {role.sortOrder}
+                            </TableCell>
+
+                            {/* Status Column */}
+                            <TableCell className="py-4">
+                              {memberCount > 0 ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                  Active
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                  Unassigned
+                                </span>
+                              )}
+                            </TableCell>
+
+                            {/* Actions Column */}
+                            <TableCell className="pr-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRoleDraft({ id: role.id, name: role.name });
+                                    setRoleFormError("");
+                                  }}
+                                  title={`Edit ${role.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteRole(role)}
+                                  title={`Delete ${role.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRoleFilter(role.name);
+                                    selectSection("team");
+                                  }}
+                                  title={`View team members with role ${role.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                >
+                                  <span className="font-bold tracking-widest text-xs">•••</span>
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={rolePage}
+                  totalPages={totalRolePages}
+                  totalItems={filteredRoles.length}
+                  pageSize={rolePageSize}
+                  onPageChange={setRolePage}
+                  entityName="roles"
+                />
+              </div>
             </div>
           )}
 
           {/* SECTION: TEAMS */}
           {section === "teams" && (
-            <div className="space-y-6">
-              {/* Add Team Card */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold text-white">Add Team</CardTitle>
-                  <CardDescription className="text-slate-400">Organise team members into functional squads or departments.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      placeholder="Team name (e.g. Design & Creative, Full-Stack Engineering)"
-                      value={newTeamName}
-                      onChange={(e) => setNewTeamName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addOrgTeam();
-                        }
-                      }}
-                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
-                    />
-                    <Button onClick={addOrgTeam} disabled={!newTeamName.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
-                      <Plus className="h-4 w-4 mr-1.5" /> Add team
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+            <div className="space-y-4">
+              {/* Team Modal (Create / Edit) */}
+              {teamDraft && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+                  <div className="relative my-8 w-full max-w-lg rounded-2xl border border-slate-800 bg-[#111726] p-6 shadow-2xl sm:p-8 text-slate-200">
+                    <div className="mb-6 flex items-center justify-between border-b border-slate-800/80 pb-4">
+                      <div>
+                        <h2 className="text-lg font-bold text-white">
+                          {teamDraft.id ? "Edit Team" : "Add New Team"}
+                        </h2>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          {teamDraft.id
+                            ? "Rename this functional squad across the directory."
+                            : "Organise team members into functional squads or departments."}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTeamDraft(null)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                        aria-label="Close modal"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
 
-              {/* Teams List */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
-                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Available Teams ({orgTeams.length})
-                  </span>
-                </div>
-                <div className="divide-y divide-slate-800/70">
-                  {orgTeams.map((team) => {
-                    const memberCount = members.filter((m) => m.teamId === team.id).length;
-                    const isEditing = editingTeamId === team.id;
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                          Team Name *
+                        </label>
+                        <Input
+                          placeholder="e.g. Design & Creative, Full-Stack Engineering"
+                          value={teamDraft.name}
+                          autoFocus
+                          onChange={(e) => setTeamDraft({ ...teamDraft, name: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void saveOrgTeam();
+                            }
+                            if (e.key === "Escape") {
+                              setTeamDraft(null);
+                            }
+                          }}
+                          className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
+                        />
+                      </div>
+                    </div>
 
-                    return (
-                      <div key={team.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-slate-800/30 transition-colors">
-                        {isEditing ? (
-                          <div className="flex items-center gap-2 flex-1 max-w-md">
-                            <Input
-                              value={editingTeamName}
-                              onChange={(e) => setEditingTeamName(e.target.value)}
-                              className="h-9 text-sm border-slate-700 bg-[#0B101B] text-white"
-                              autoFocus
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") renameOrgTeam(team);
-                                if (e.key === "Escape") setEditingTeamId(null);
-                              }}
-                            />
-                            <Button size="sm" className="h-9 px-3 bg-indigo-600 hover:bg-indigo-500 text-white" onClick={() => renameOrgTeam(team)}>
-                              Save
-                            </Button>
-                            <Button size="sm" variant="outline" className="h-9 px-3 border-slate-700 hover:bg-slate-800 text-slate-300" onClick={() => setEditingTeamId(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
+                    {teamFormError && (
+                      <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{teamFormError}</span>
+                      </div>
+                    )}
+
+                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-800/80 pt-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => setTeamDraft(null)}
+                        className="border-slate-700 bg-transparent text-slate-300 hover:bg-slate-800 hover:text-white"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={() => void saveOrgTeam()}
+                        disabled={savingTeam || !teamDraft.name.trim()}
+                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                      >
+                        {savingTeam ? (
                           <>
-                            <div className="flex items-center gap-3">
-                              <span className="inline-flex items-center rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-400">
-                                {team.name}
-                              </span>
-                              <span className="text-xs text-slate-400">
-                                {memberCount} {memberCount === 1 ? "member" : "members"}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…
+                          </>
+                        ) : teamDraft.id ? (
+                          "Save Team"
+                        ) : (
+                          "Create Team"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={teamQuery}
+                onSearchChange={setTeamQuery}
+                searchPlaceholder="Search teams by name..."
+                filters={
+                  <>
+                    <Select
+                      value={teamUsageFilter}
+                      onValueChange={(v) => setTeamUsageFilter(v as "all" | "assigned" | "unassigned")}
+                    >
+                      <SelectTrigger className="h-10 w-[140px] sm:w-[160px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="assigned">Assigned</SelectItem>
+                        <SelectItem value="unassigned">Unassigned</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={String(orgTeamPageSize)}
+                      onValueChange={(v) => {
+                        setOrgTeamPageSize(Number(v));
+                        setOrgTeamPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
+
+              {/* Teams Table Card */}
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                <Table>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[36%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Team
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Badge
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Assigned Members
+                      </TableHead>
+                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Order
+                      </TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Actions
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedOrgTeams.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <Layers3 className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">
+                              {orgTeams.length === 0 ? "No teams defined yet" : "No teams match your criteria"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {orgTeams.length === 0
+                                ? "Click Add Team in the top right to create your first squad."
+                                : "Try clearing your search query or filters."}
+                            </p>
+                            {(teamQuery || teamUsageFilter !== "all") && (
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                className="h-8 px-2.5 text-xs text-slate-400 hover:text-white hover:bg-slate-800"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
                                 onClick={() => {
-                                  setEditingTeamId(team.id);
-                                  setEditingTeamName(team.name);
+                                  setTeamQuery("");
+                                  setTeamUsageFilter("all");
                                 }}
                               >
-                                <Pencil className="h-3.5 w-3.5 mr-1" /> Rename
+                                Clear all filters
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                                onClick={() => deleteOrgTeam(team)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
-                              </Button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {orgTeams.length === 0 && (
-                    <div className="px-6 py-10 text-center text-sm text-slate-400">
-                      No teams defined yet. Add your first team above.
-                    </div>
-                  )}
-                </div>
-              </Card>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      paginatedOrgTeams.map((team) => {
+                        const assignedMembers = members.filter((m) => m.teamId === team.id);
+                        const memberCount = assignedMembers.length;
+
+                        return (
+                          <TableRow
+                            key={team.id}
+                            className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                          >
+                            {/* Team Column */}
+                            <TableCell className="pl-6 py-4">
+                              <div className="flex items-center gap-3.5">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-xs font-bold text-purple-400 ring-1 ring-purple-500/25 shadow-sm">
+                                  {getInitials(team.name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-white text-sm">
+                                    {team.name}
+                                  </p>
+                                  <p className="truncate text-xs text-slate-400 mt-0.5">
+                                    {memberCount > 0
+                                      ? `${assignedMembers
+                                          .slice(0, 2)
+                                          .map((m) => m.name)
+                                          .join(", ")}${memberCount > 2 ? ` +${memberCount - 2} more` : ""}`
+                                      : "No members assigned yet"}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+
+                            {/* Badge Column */}
+                            <TableCell className="py-4">
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-300">
+                                <Users className="h-3 w-3" />
+                                {team.name}
+                              </span>
+                            </TableCell>
+
+                            {/* Assigned Members Column */}
+                            <TableCell className="py-4">
+                              {memberCount > 0 ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">
+                                  <Users className="h-3 w-3" />
+                                  {memberCount} {memberCount === 1 ? "member" : "members"}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                  <UserRound className="h-3 w-3" />
+                                  No members
+                                </span>
+                              )}
+                            </TableCell>
+
+                            {/* Order Column */}
+                            <TableCell className="py-4 font-mono text-sm font-medium text-slate-300">
+                              {team.sortOrder}
+                            </TableCell>
+
+                            {/* Status Column */}
+                            <TableCell className="py-4">
+                              {memberCount > 0 ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                  Active
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                  Unassigned
+                                </span>
+                              )}
+                            </TableCell>
+
+                            {/* Actions Column */}
+                            <TableCell className="pr-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTeamDraft({ id: team.id, name: team.name });
+                                    setTeamFormError("");
+                                  }}
+                                  title={`Edit ${team.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteOrgTeam(team)}
+                                  title={`Delete ${team.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTeamFilter(team.id);
+                                    selectSection("team");
+                                  }}
+                                  title={`View team members in ${team.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                >
+                                  <span className="font-bold tracking-widest text-xs">•••</span>
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={orgTeamPage}
+                  totalPages={totalOrgTeamPages}
+                  totalItems={filteredOrgTeams.length}
+                  pageSize={orgTeamPageSize}
+                  onPageChange={setOrgTeamPage}
+                  entityName="teams"
+                />
+              </div>
             </div>
           )}
 
@@ -2853,126 +3568,235 @@ export default function AdminPage() {
                 </div>
               )}
 
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={projectQuery}
+                onSearchChange={setProjectQuery}
+                searchPlaceholder="Search projects, descriptions, or skills..."
+                filters={
+                  <>
+                    <Select
+                      value={projectTypeFilter}
+                      onValueChange={(v) => setProjectTypeFilter(v as "all" | "App" | "Web" | "live" | "draft")}
+                    >
+                      <SelectTrigger className="h-10 w-[140px] sm:w-[160px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="All projects" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="all">All projects</SelectItem>
+                        <SelectItem value="App">App</SelectItem>
+                        <SelectItem value="Web">Web</SelectItem>
+                        <SelectItem value="live">Live Deployments</SelectItem>
+                        <SelectItem value="draft">Draft / No Link</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={String(projectPageSize)}
+                      onValueChange={(v) => {
+                        setProjectPageSize(Number(v));
+                        setProjectPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
+
               {/* Projects Table Card */}
               <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
                 <Table>
                   <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
                     <TableRow className="border-slate-800/80 hover:bg-transparent">
-                      <TableHead className="w-[35%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Project</TableHead>
+                      <TableHead className="w-[34%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Project</TableHead>
                       <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Types</TableHead>
                       <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Links</TableHead>
                       <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">Order</TableHead>
-                      <TableHead className="w-[140px] pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
+                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {projects.map((project) => (
-                      <TableRow key={project.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                        <TableCell className="pl-6 py-4">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 font-bold text-white shadow-xs">
-                              🚀
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-foreground text-sm">{project.name}</p>
-                              {project.description && (
-                                <p className="truncate text-xs text-muted-foreground max-w-sm">{project.description}</p>
-                              )}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <div className="flex flex-wrap gap-1">
-                            {project.projectTypes.map((type) => (
-                              <span
-                                key={type}
-                                className="inline-flex rounded-full border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-600 dark:text-sky-400"
-                              >
-                                {type}
-                              </span>
-                            ))}
-                            {project.projectTypes.length === 0 && (
-                              <span className="text-xs text-muted-foreground/60">No types</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <div className="flex flex-col gap-1 text-xs">
-                            {project.appLink && (
-                              <a
-                                href={project.appLink}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 text-primary hover:underline truncate max-w-xs"
-                              >
-                                <span className="rounded bg-muted px-1 py-0.5 text-[9px] font-bold uppercase text-muted-foreground">App</span>
-                                <span className="truncate">{project.appLink}</span>
-                              </a>
-                            )}
-                            {project.webLink && (
-                              <a
-                                href={project.webLink}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 text-primary hover:underline truncate max-w-xs"
-                              >
-                                <span className="rounded bg-muted px-1 py-0.5 text-[9px] font-bold uppercase text-muted-foreground">Web</span>
-                                <span className="truncate">{project.webLink}</span>
-                              </a>
-                            )}
-                            {!project.appLink && !project.webLink && (
-                              <span className="text-xs text-muted-foreground/60">No links</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-muted/60 px-1.5 font-mono text-xs font-medium text-foreground">
-                            {project.sortOrder}
-                          </span>
-                        </TableCell>
-                        <TableCell className="pr-5 py-3.5 text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                              onClick={() => {
-                                setNewSkill("");
-                                setProjectDraft({
-                                  id: project.id,
-                                  name: project.name,
-                                  description: project.description,
-                                  appLink: project.appLink,
-                                  webLink: project.webLink,
-                                  projectTypes: project.projectTypes,
-                                  skills: project.skills,
-                                  sortOrder: project.sortOrder,
-                                });
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              onClick={() => deleteProject(project)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {projects.length === 0 && (
+                    {paginatedProjects.length === 0 ? (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="h-32 text-center text-sm text-muted-foreground">
-                          No featured projects added yet. Click &ldquo;+ Add project&rdquo; to create one.
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <FolderKanban className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">
+                              {projects.length === 0 ? "No featured projects yet" : "No projects match your criteria"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {projects.length === 0
+                                ? "Click Add Project in the top right to create your first showcase."
+                                : "Try clearing your search query or filters."}
+                            </p>
+                            {(projectQuery || projectTypeFilter !== "all") && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
+                                onClick={() => {
+                                  setProjectQuery("");
+                                  setProjectTypeFilter("all");
+                                }}
+                              >
+                                Clear all filters
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
+                    ) : (
+                      paginatedProjects.map((project) => {
+                        const hasLive = Boolean(project.appLink || project.webLink);
+                        return (
+                          <TableRow key={project.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                            <TableCell className="pl-6 py-4">
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25 shadow-sm">
+                                  {getInitials(project.name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-white text-sm">{project.name}</p>
+                                  <p className="truncate text-xs text-slate-400 mt-0.5 max-w-sm">
+                                    {project.description || "Portfolio project"}
+                                  </p>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-4">
+                              <div className="flex flex-wrap gap-1.5">
+                                {project.projectTypes.map((type) => (
+                                  <span
+                                    key={type}
+                                    className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400"
+                                  >
+                                    {type}
+                                  </span>
+                                ))}
+                                {project.projectTypes.length === 0 && (
+                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                    Untyped
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-4">
+                              <div className="flex flex-col gap-1 text-xs">
+                                {project.appLink && (
+                                  <a
+                                    href={project.appLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 hover:underline truncate max-w-[220px]"
+                                  >
+                                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">App</span>
+                                    <span className="truncate">{project.appLink}</span>
+                                  </a>
+                                )}
+                                {project.webLink && (
+                                  <a
+                                    href={project.webLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 hover:underline truncate max-w-[220px]"
+                                  >
+                                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">Web</span>
+                                    <span className="truncate">{project.webLink}</span>
+                                  </a>
+                                )}
+                                {!project.appLink && !project.webLink && (
+                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400 w-fit">
+                                    No links
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="py-4 font-mono text-sm font-medium text-slate-300">
+                              {project.sortOrder}
+                            </TableCell>
+                            <TableCell className="py-4">
+                              {hasLive ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                  Live
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                  Draft
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="pr-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setNewSkill("");
+                                    setProjectDraft({
+                                      id: project.id,
+                                      name: project.name,
+                                      description: project.description,
+                                      appLink: project.appLink,
+                                      webLink: project.webLink,
+                                      projectTypes: project.projectTypes,
+                                      skills: project.skills,
+                                      sortOrder: project.sortOrder,
+                                    });
+                                  }}
+                                  title={`Edit ${project.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteProject(project)}
+                                  title={`Remove ${project.name}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const target = project.webLink || project.appLink;
+                                    if (target) window.open(target, "_blank", "noopener");
+                                  }}
+                                  disabled={!hasLive}
+                                  title={hasLive ? "Open live link" : "No live link"}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition-colors"
+                                >
+                                  <span className="font-bold tracking-widest text-xs">•••</span>
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
                     )}
                   </TableBody>
                 </Table>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={projectPage}
+                  totalPages={totalProjectPages}
+                  totalItems={filteredProjects.length}
+                  pageSize={projectPageSize}
+                  onPageChange={setProjectPage}
+                  entityName="projects"
+                />
               </div>
             </div>
           )}
@@ -3265,43 +4089,56 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* Filters */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="relative flex-1 sm:max-w-sm">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by ID, recipient or programme…"
-                    value={certificateQuery}
-                    onChange={(event) => setCertificateQuery(event.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-                <Select value={certificateStatusFilter} onValueChange={setCertificateStatusFilter}>
-                  <SelectTrigger className="w-full sm:w-[190px]">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All statuses</SelectItem>
-                    <SelectItem value="issued">Issued only</SelectItem>
-                    <SelectItem value="revoked">
-                      Revoked only{revokedCertificateCount ? ` (${revokedCertificateCount})` : ""}
-                    </SelectItem>
-                    <SelectItem value="deleted">
-                      Deleted only{deletedCertificateCount ? ` (${deletedCertificateCount})` : ""}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <div className="text-xs text-muted-foreground sm:ml-auto">
-                  Showing {filteredCertificates.length} of {certificates.length}
-                </div>
-              </div>
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={certificateQuery}
+                onSearchChange={setCertificateQuery}
+                searchPlaceholder="Search by ID, recipient, or programme..."
+                filters={
+                  <>
+                    <Select value={certificateStatusFilter} onValueChange={setCertificateStatusFilter}>
+                      <SelectTrigger className="h-10 w-[150px] sm:w-[175px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="issued">Issued only</SelectItem>
+                        <SelectItem value="revoked">
+                          Revoked only{revokedCertificateCount ? ` (${revokedCertificateCount})` : ""}
+                        </SelectItem>
+                        <SelectItem value="deleted">
+                          Deleted only{deletedCertificateCount ? ` (${deletedCertificateCount})` : ""}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={String(certPageSize)}
+                      onValueChange={(v) => {
+                        setCertPageSize(Number(v));
+                        setCertPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
 
               {/* Certificates Table Card */}
               <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
                 <Table>
                   <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
                     <TableRow className="border-slate-800/80 hover:bg-transparent">
-                      <TableHead className="w-full pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Certificate</TableHead>
+                      <TableHead className="w-[32%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Certificate</TableHead>
                       <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Recipient</TableHead>
                       <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Issued</TableHead>
                       <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
@@ -3310,234 +4147,257 @@ export default function AdminPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredCertificates.map((certificate) => (
-                      <TableRow key={certificate.id} className="border-border hover:bg-muted/30 transition-colors">
-                        <TableCell className="pl-5 py-3.5 max-w-0">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-xs ${
-                                certificate.status === "revoked"
-                                  ? "bg-gradient-to-br from-rose-600 to-red-700"
-                                  : "bg-gradient-to-br from-blue-600 to-indigo-600"
-                              }`}
-                            >
-                              <Award className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="truncate font-mono text-xs font-semibold text-foreground">
-                                {certificate.id}
-                              </p>
-                              <p className="truncate text-xs text-muted-foreground">
-                                {certificate.title}
-                                {certificate.programme ? ` · ${certificate.programme}` : ""}
-                              </p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          <p className="text-sm font-medium text-foreground">{certificate.recipient}</p>
-                          {certificate.role && (
-                            <p className="text-xs text-muted-foreground">{certificate.role}</p>
-                          )}
-                        </TableCell>
-                        <TableCell className="py-3.5 whitespace-nowrap">
-                          <span className="text-xs text-foreground">
-                            {formatCertificateDate(certificate.issuedOn)}
-                          </span>
-                          {(certificate.startDate || certificate.endDate) && (
-                            <p className="text-[11px] text-muted-foreground">
-                              {formatCertificatePeriod(certificate.startDate, certificate.endDate)}
-                            </p>
-                          )}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          {certificate.deletedAt ? (
-                            <div className="space-y-1">
-                              <Badge
-                                variant="outline"
-                                className="border-border bg-muted text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
-                              >
-                                Deleted
-                              </Badge>
-                              <p className="text-[11px] text-muted-foreground">
-                                {formatCertificateDate(certificate.deletedAt.slice(0, 10))}
-                              </p>
-                            </div>
-                          ) : certificate.status === "revoked" ? (
-                            <div className="space-y-1">
-                              <Badge
-                                variant="outline"
-                                className="border-destructive/30 bg-destructive/10 text-[10px] font-semibold uppercase tracking-wide text-destructive"
-                              >
-                                Revoked
-                              </Badge>
-                              {certificate.revokedOn && (
-                                <p className="text-[11px] text-muted-foreground">
-                                  {formatCertificateDate(certificate.revokedOn)}
-                                </p>
-                              )}
-                            </div>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="border-emerald-500/30 bg-emerald-500/10 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400"
-                            >
-                              Issued
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="py-3.5">
-                          {certificate.hasPdf ? (
-                            <div className="space-y-0.5">
-                              <a
-                                href={`/api/certificates/${encodeURIComponent(certificate.id)}/pdf`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
-                                title="Download the stored PDF"
-                              >
-                                <FileText className="h-3 w-3" /> {formatFileSize(certificate.pdfSize)}
-                              </a>
-                              {certificate.pdfUploadedAt && (
-                                <p className="text-[10px] text-muted-foreground">
-                                  {formatCertificateDate(certificate.pdfUploadedAt.slice(0, 10))}
-                                </p>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-muted-foreground/60">None</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="pr-5 py-3.5 text-right">
-                          <div className="flex justify-end gap-1 whitespace-nowrap">
-                            {!certificate.deletedAt && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                                title="Open the public verification page"
-                                aria-label={`Open the verification page for ${certificate.id}`}
-                                onClick={() =>
-                                  window.open(
-                                    `/verify/${encodeURIComponent(certificate.id)}`,
-                                    "_blank",
-                                    "noopener",
-                                  )
-                                }
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                              title="Edit this record"
-                              aria-label={`Edit ${certificate.id}`}
-                              onClick={() => {
-                                setCertificateError("");
-                                setCertificateDraft({
-                                  id: certificate.id,
-                                  type: certificate.type,
-                                  recipientName: certificate.recipient,
-                                  programme: certificate.programme ?? "",
-                                  role: certificate.role ?? "",
-                                  startDate: certificate.startDate ?? "",
-                                  endDate: certificate.endDate ?? "",
-                                  issuedOn: certificate.issuedOn,
-                                  summary: certificate.summary ?? "",
-                                });
-                              }}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                              title={certificate.hasPdf ? "Replace the stored PDF" : "Attach the generated PDF"}
-                              aria-label={`${certificate.hasPdf ? "Replace" : "Attach"} PDF for ${certificate.id}`}
-                              onClick={() => uploadCertificatePdf(certificate)}
-                            >
-                              <Upload className="h-3.5 w-3.5" />
-                            </Button>
-                            {certificate.hasPdf && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                title="Remove the stored PDF"
-                                aria-label={`Remove PDF for ${certificate.id}`}
-                                onClick={() => deleteCertificatePdf(certificate)}
-                              >
-                                <FileX className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                            {certificate.deletedAt ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2 text-xs text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400"
-                                title="Restore this certificate"
-                                aria-label={`Restore ${certificate.id}`}
-                                onClick={() => restoreCertificate(certificate)}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                              </Button>
-                            ) : (
-                              <>
-                                {certificate.status === "revoked" ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 px-2.5 text-xs text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600 dark:text-emerald-400"
-                                    title="Make this certificate valid again"
-                                    onClick={() => reinstateCertificate(certificate)}
-                                  >
-                                    <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reinstate
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 px-2 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                    title="Revoke this certificate"
-                                    aria-label={`Revoke ${certificate.id}`}
-                                    onClick={() => {
-                                      setRevokeReason("");
-                                      setRevokeTarget(certificate);
-                                    }}
-                                  >
-                                    <Ban className="h-3.5 w-3.5" />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-8 px-2 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                  title="Delete this record (recoverable)"
-                                  aria-label={`Delete ${certificate.id}`}
-                                  onClick={() => deleteCertificate(certificate)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredCertificates.length === 0 && (
+                    {paginatedCertificates.length === 0 ? (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="h-32 text-center text-sm text-muted-foreground">
-                          {certificates.length === 0
-                            ? "No certificates recorded yet. Click “+ Issue certificate” to add one."
-                            : "No certificates match this search."}
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <Award className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">
+                              {certificates.length === 0
+                                ? "No certificates recorded yet"
+                                : "No certificates match your criteria"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {certificates.length === 0
+                                ? "Click Issue Certificate in the top right to create one."
+                                : "Try clearing your search query or filters."}
+                            </p>
+                            {(certificateQuery || certificateStatusFilter !== "all") && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
+                                onClick={() => {
+                                  setCertificateQuery("");
+                                  setCertificateStatusFilter("all");
+                                }}
+                              >
+                                Clear all filters
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
+                    ) : (
+                      paginatedCertificates.map((certificate) => (
+                        <TableRow key={certificate.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                          <TableCell className="pl-6 py-4">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div
+                                className={cn(
+                                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm",
+                                  certificate.status === "revoked"
+                                    ? "bg-rose-500/15 text-rose-400 ring-rose-500/25"
+                                    : "bg-indigo-500/15 text-indigo-400 ring-indigo-500/25",
+                                )}
+                              >
+                                <Award className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-mono text-xs font-semibold text-white">
+                                  {certificate.id}
+                                </p>
+                                <p className="truncate text-xs text-slate-400 mt-0.5">
+                                  {certificate.title}
+                                  {certificate.programme ? ` · ${certificate.programme}` : ""}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <p className="text-sm font-medium text-white">{certificate.recipient}</p>
+                            {certificate.role && (
+                              <p className="text-xs text-slate-400">{certificate.role}</p>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-4 whitespace-nowrap">
+                            <span className="text-xs text-slate-200">
+                              {formatCertificateDate(certificate.issuedOn)}
+                            </span>
+                            {(certificate.startDate || certificate.endDate) && (
+                              <p className="text-[11px] text-slate-400">
+                                {formatCertificatePeriod(certificate.startDate, certificate.endDate)}
+                              </p>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-4">
+                            {certificate.deletedAt ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-slate-500" />
+                                  Deleted
+                                </span>
+                                <p className="text-[11px] text-slate-500">
+                                  {formatCertificateDate(certificate.deletedAt.slice(0, 10))}
+                                </p>
+                              </div>
+                            ) : certificate.status === "revoked" ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
+                                  <span className="h-2 w-2 rounded-full bg-rose-400 shadow-sm shadow-rose-400/50" />
+                                  Revoked
+                                </span>
+                                {certificate.revokedOn && (
+                                  <p className="text-[11px] text-slate-400">
+                                    {formatCertificateDate(certificate.revokedOn)}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                Issued
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-4">
+                            {certificate.hasPdf ? (
+                              <div className="space-y-0.5">
+                                <a
+                                  href={`/api/certificates/${encodeURIComponent(certificate.id)}/pdf`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300 hover:underline"
+                                  title="Download the stored PDF"
+                                >
+                                  <FileText className="h-3.5 w-3.5" /> {formatFileSize(certificate.pdfSize)}
+                                </a>
+                                {certificate.pdfUploadedAt && (
+                                  <p className="text-[10px] text-slate-400">
+                                    {formatCertificateDate(certificate.pdfUploadedAt.slice(0, 10))}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-2.5 py-0.5 text-[11px] text-slate-400">
+                                None
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="pr-6 py-4 text-right">
+                            <div className="flex justify-end gap-1 whitespace-nowrap">
+                              {!certificate.deletedAt && (
+                                <button
+                                  type="button"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                  title="Open the public verification page"
+                                  aria-label={`Open the verification page for ${certificate.id}`}
+                                  onClick={() =>
+                                    window.open(
+                                      `/verify/${encodeURIComponent(certificate.id)}`,
+                                      "_blank",
+                                      "noopener",
+                                    )
+                                  }
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                title="Edit this record"
+                                aria-label={`Edit ${certificate.id}`}
+                                onClick={() => {
+                                  setCertificateError("");
+                                  setCertificateDraft({
+                                    id: certificate.id,
+                                    type: certificate.type,
+                                    recipientName: certificate.recipient,
+                                    programme: certificate.programme ?? "",
+                                    role: certificate.role ?? "",
+                                    startDate: certificate.startDate ?? "",
+                                    endDate: certificate.endDate ?? "",
+                                    issuedOn: certificate.issuedOn,
+                                    summary: certificate.summary ?? "",
+                                  });
+                                }}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                title={certificate.hasPdf ? "Replace the stored PDF" : "Attach the generated PDF"}
+                                aria-label={`${certificate.hasPdf ? "Replace" : "Attach"} PDF for ${certificate.id}`}
+                                onClick={() => uploadCertificatePdf(certificate)}
+                              >
+                                <Upload className="h-4 w-4" />
+                              </button>
+                              {certificate.hasPdf && (
+                                <button
+                                  type="button"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                  title="Remove the stored PDF"
+                                  aria-label={`Remove PDF for ${certificate.id}`}
+                                  onClick={() => deleteCertificatePdf(certificate)}
+                                >
+                                  <FileX className="h-4 w-4" />
+                                </button>
+                              )}
+                              {certificate.deletedAt ? (
+                                <button
+                                  type="button"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                                  title="Restore this certificate"
+                                  aria-label={`Restore ${certificate.id}`}
+                                  onClick={() => restoreCertificate(certificate)}
+                                >
+                                  <RotateCcw className="h-4 w-4" />
+                                </button>
+                              ) : (
+                                <>
+                                  {certificate.status === "revoked" ? (
+                                    <button
+                                      type="button"
+                                      className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                                      title="Make this certificate valid again"
+                                      onClick={() => reinstateCertificate(certificate)}
+                                    >
+                                      <RotateCcw className="h-3.5 w-3.5" /> Reinstate
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-colors"
+                                      title="Revoke this certificate"
+                                      aria-label={`Revoke ${certificate.id}`}
+                                      onClick={() => {
+                                        setRevokeReason("");
+                                        setRevokeTarget(certificate);
+                                      }}
+                                    >
+                                      <Ban className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                    title="Delete this record (recoverable)"
+                                    aria-label={`Delete ${certificate.id}`}
+                                    onClick={() => deleteCertificate(certificate)}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
                     )}
                   </TableBody>
                 </Table>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={certPage}
+                  totalPages={totalCertPages}
+                  totalItems={filteredCertificates.length}
+                  pageSize={certPageSize}
+                  onPageChange={setCertPage}
+                  entityName="certificates"
+                />
               </div>
 
               {revokedCertificateCount > 0 && (
@@ -5038,209 +5898,504 @@ export default function AdminPage() {
           {section === "social" && <SocialPanel />}
 
           {section === "admins" && (
-            <div className="space-y-6">
-              {/* Add Admin Card */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base font-bold text-white">Grant Administrator Privileges</CardTitle>
-                  <CardDescription className="text-slate-400">
-                    Administrators have full capabilities to add, edit and delete team members, roles, teams, and site settings.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <Input
-                      type="email"
-                      placeholder="admin.colleague@kavisolutions.in"
-                      value={newAdminEmail}
-                      onChange={(e) => setNewAdminEmail(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addAdmin();
-                        }
-                      }}
-                      className="max-w-md border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
-                    />
-                    <Button onClick={addAdmin} disabled={!newAdminEmail.trim()} className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25">
-                      <Plus className="h-4 w-4 mr-1.5" /> Grant Access
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Admins Table */}
-              <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
-                <div className="border-b border-slate-800/80 px-6 py-4 bg-slate-900/40">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Current Administrators ({admins.length})
-                  </span>
-                </div>
-                <div className="divide-y divide-slate-800/70">
-                  {admins.map((admin) => (
-                    <div key={admin.email} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-slate-800/30 transition-colors">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                          <ShieldCheck className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-white">{admin.email}</p>
-                          <p className="text-xs text-slate-400">
-                            {admin.source === "env" ? "Configured in server environment" : "Added via administration console"}
-                          </p>
-                        </div>
+            <div className="space-y-4">
+              {/* Grant Admin Modal */}
+              {adminDraft && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+                  <div className="relative my-8 w-full max-w-lg rounded-2xl border border-slate-800 bg-[#111726] p-6 shadow-2xl sm:p-8 text-slate-200">
+                    <div className="mb-6 flex items-center justify-between border-b border-slate-800/80 pb-4">
+                      <div>
+                        <h2 className="text-lg font-bold text-white">Grant Administrator Privileges</h2>
+                        <p className="text-xs text-slate-400 mt-0.5">
+                          Administrators have full capabilities to manage team members, roles, teams, and site settings.
+                        </p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setAdminDraft(null)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+                        aria-label="Close modal"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
 
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={`text-xs ${admin.source === "env" ? "border-cyan-500/30 text-cyan-400 bg-cyan-500/10" : "border-slate-700 text-slate-400 bg-slate-800/50"}`}>
-                          {admin.source === "env" ? "System" : "Database"}
-                        </Badge>
-                        {admin.source === "db" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                            onClick={() => removeAdmin(admin.email)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-                          </Button>
-                        )}
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                          Administrator Email *
+                        </label>
+                        <Input
+                          type="email"
+                          placeholder="admin.colleague@kavisolutions.in"
+                          value={adminDraft.email}
+                          autoFocus
+                          onChange={(e) => setAdminDraft({ email: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void addAdmin();
+                            }
+                            if (e.key === "Escape") {
+                              setAdminDraft(null);
+                            }
+                          }}
+                          className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
+                        />
                       </div>
                     </div>
-                  ))}
+
+                    {adminFormError && (
+                      <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{adminFormError}</span>
+                      </div>
+                    )}
+
+                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-800/80 pt-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => setAdminDraft(null)}
+                        className="border-slate-700 bg-transparent text-slate-300 hover:bg-slate-800 hover:text-white"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={() => void addAdmin()}
+                        disabled={savingAdmin || !adminDraft.email.trim()}
+                        className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                      >
+                        {savingAdmin ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Granting…
+                          </>
+                        ) : (
+                          "Grant Access"
+                        )}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </Card>
+              )}
+
+              {/* Search & Filter Toolbar */}
+              <AdminToolbar
+                searchQuery={adminQuery}
+                onSearchChange={setAdminQuery}
+                searchPlaceholder="Search administrators by email..."
+                filters={
+                  <>
+                    <Select
+                      value={adminSourceFilter}
+                      onValueChange={(v) => setAdminSourceFilter(v as "all" | "env" | "db")}
+                    >
+                      <SelectTrigger className="h-10 w-[150px] sm:w-[170px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="All sources" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="all">All sources</SelectItem>
+                        <SelectItem value="env">System (Env)</SelectItem>
+                        <SelectItem value="db">Database</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={String(adminPageSize)}
+                      onValueChange={(v) => {
+                        setAdminPageSize(Number(v));
+                        setAdminPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                        <SelectValue placeholder="10" />
+                      </SelectTrigger>
+                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                        <SelectItem value="5">5</SelectItem>
+                        <SelectItem value="10">10</SelectItem>
+                        <SelectItem value="20">20</SelectItem>
+                        <SelectItem value="50">50</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                }
+              />
+
+              {/* Admins Table Card */}
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                <Table>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[42%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Administrator
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Source
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Access Level
+                      </TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-28 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Actions
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedAdmins.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={5} className="h-36 text-center text-sm text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <ShieldCheck className="h-6 w-6 text-slate-500" />
+                            <p className="font-medium text-white">No administrators match your criteria</p>
+                            <p className="text-xs text-slate-500">Try clearing your search query or filters.</p>
+                            {(adminQuery || adminSourceFilter !== "all") && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
+                                onClick={() => {
+                                  setAdminQuery("");
+                                  setAdminSourceFilter("all");
+                                }}
+                              >
+                                Clear all filters
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      paginatedAdmins.map((admin) => (
+                        <TableRow
+                          key={admin.email}
+                          className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                        >
+                          <TableCell className="pl-6 py-4">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/25 shadow-sm">
+                                <ShieldCheck className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-white text-sm">{admin.email}</p>
+                                <p className="truncate text-xs text-slate-400 mt-0.5">
+                                  {admin.source === "env"
+                                    ? "Configured in server environment"
+                                    : "Added via administration console"}
+                                </p>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <span
+                              className={cn(
+                                "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium",
+                                admin.source === "env"
+                                  ? "border-cyan-500/30 bg-cyan-500/15 text-cyan-400"
+                                  : "border-purple-500/30 bg-purple-500/15 text-purple-300",
+                              )}
+                            >
+                              {admin.source === "env" ? "System (Env)" : "Database"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400">
+                              Full Admin
+                            </span>
+                          </TableCell>
+                          <TableCell className="py-4">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                              Active
+                            </span>
+                          </TableCell>
+                          <TableCell className="pr-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {admin.source === "db" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => removeAdmin(admin.email)}
+                                  title={`Revoke admin access for ${admin.email}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              ) : (
+                                <span
+                                  className="inline-flex items-center rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500"
+                                  title="Managed via environment variables"
+                                >
+                                  Protected
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+
+                {/* Pagination Footer */}
+                <AdminPagination
+                  currentPage={adminPage}
+                  totalPages={totalAdminPages}
+                  totalItems={filteredAdmins.length}
+                  pageSize={adminPageSize}
+                  onPageChange={setAdminPage}
+                  entityName="administrators"
+                />
+              </div>
             </div>
           )}
 
           {/* SECTION: SETTINGS */}
           {section === "settings" && (
-            <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-white">Workspace & Directory Settings</CardTitle>
-                <CardDescription className="text-slate-400">
-                  Configure public metadata, destination email addresses and which pages are live on the Kavi Solutions website.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5 max-w-2xl">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
-                    Team Page Tagline
-                  </label>
-                  <Input
-                    value={tagline}
-                    onChange={(e) => setTagline(e.target.value)}
-                    placeholder="e.g. The people behind the magic"
-                    className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-400">Displayed right under the team hero section title.</p>
-                </div>
+            <div className="space-y-6">
+              {/* Toolbar for Live Pages */}
+              <AdminToolbar
+                searchQuery={settingsPageQuery}
+                onSearchChange={setSettingsPageQuery}
+                searchPlaceholder="Filter public pages by name, route, or description..."
+                filters={
+                  <Select
+                    value={settingsPageStatusFilter}
+                    onValueChange={(v) => setSettingsPageStatusFilter(v as "all" | "published" | "hidden")}
+                  >
+                    <SelectTrigger className="h-10 w-[150px] sm:w-[170px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                      <SelectValue placeholder="All pages" />
+                    </SelectTrigger>
+                    <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                      <SelectItem value="all">All pages</SelectItem>
+                      <SelectItem value="published">Published only</SelectItem>
+                      <SelectItem value="hidden">Hidden only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                }
+              />
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
-                    Team Page Description
-                  </label>
-                  <textarea
-                    className="flex min-h-[90px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="A small, senior team obsessed with craft. We sweat the details so you don't have to."
-                  />
-                </div>
+              {/* Live Pages Visibility Table */}
+              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                <Table>
+                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                    <TableRow className="border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[45%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Public Page
+                      </TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Route
+                      </TableHead>
+                      <TableHead className="w-32 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-36 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                        Visibility
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPageSwitches.length === 0 ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={4} className="h-32 text-center text-sm text-slate-400">
+                          No pages match your filter.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredPageSwitches.map((item) => {
+                        const enabled = pageVisibility?.[item.key] ?? false;
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
-                    Support email
-                  </label>
-                  <Input
-                    type="email"
-                    value={supportEmail}
-                    onChange={(e) => setSupportEmail(e.target.value)}
-                    placeholder="support@kavisolutions.in"
-                    className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    Shown on public pages and used as the recipient for every enquiry form. Changes
-                    take effect immediately — no rebuild or redeploy needed.
-                  </p>
-                </div>
+                        return (
+                          <TableRow
+                            key={item.key}
+                            className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                          >
+                            <TableCell className="pl-6 py-4">
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                <div
+                                  className={cn(
+                                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm",
+                                    enabled
+                                      ? "bg-emerald-500/15 text-emerald-400 ring-emerald-500/25"
+                                      : "bg-slate-800/80 text-slate-400 ring-slate-700/60",
+                                  )}
+                                >
+                                  <Globe className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-white text-sm">{item.label}</p>
+                                  <p className="truncate text-xs text-slate-400 mt-0.5">{item.blurb}</p>
+                                </div>
+                              </div>
+                            </TableCell>
 
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-200">
-                    Survey Opportunities
-                  </label>
-                  <textarea
-                    className="flex min-h-[110px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 font-mono text-xs"
-                    rows={4}
-                    value={surveyOpportunities}
-                    onChange={(e) => setSurveyOpportunities(e.target.value)}
-                    placeholder={"IFMR | Research institution · exploratory\nGHMC | Greater Hyderabad Municipal Corporation"}
-                  />
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    One per line as <span className="font-mono text-indigo-300">Name | short note</span>. Shown as
-                    opportunities under discussion, never as confirmed clients.
-                  </p>
-                </div>
+                            <TableCell className="py-4">
+                              <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 font-mono text-xs font-medium text-blue-400">
+                                {item.href}
+                              </span>
+                            </TableCell>
 
-                <div className="space-y-3 border-t border-slate-800/80 pt-5">
-                  <div>
-                    <p className="text-xs font-semibold text-slate-200">Live pages</p>
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      A hidden page returns a 404 and is kept out of search results. Changes apply
-                      immediately — no redeploy needed.
+                            <TableCell className="py-4">
+                              {enabled ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                  Published
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                  Hidden
+                                </span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="pr-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-3">
+                                {enabled && (
+                                  <a
+                                    href={item.href}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    title={`Open ${item.label}`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                  >
+                                    <ExternalLink className="h-4 w-4" />
+                                  </a>
+                                )}
+                                <Switch
+                                  checked={enabled}
+                                  disabled={savingPages || pageVisibility === null}
+                                  onCheckedChange={(next) => void togglePage(item.key, next)}
+                                  aria-label={`${enabled ? "Unpublish" : "Publish"} the ${item.label} page`}
+                                />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 bg-[#0C121E]/40 px-6 py-3.5 text-xs text-slate-400">
+                  <span>
+                    Showing <strong className="text-slate-200">{filteredPageSwitches.length}</strong> of{" "}
+                    <strong className="text-slate-200">{PAGE_SWITCHES.length}</strong> pages
+                  </span>
+                  <span>Changes apply immediately — hidden routes return 404.</span>
+                </div>
+              </div>
+
+              {/* Workspace & Directory Configuration Split Grid */}
+              <div className="grid gap-6 lg:grid-cols-2">
+                {/* Left Card: Directory Metadata & Contact */}
+                <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                  <div className="border-b border-slate-800/80 bg-[#0C121E]/60 px-6 py-4">
+                    <h3 className="text-sm font-bold text-white">Directory Metadata &amp; Support</h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Public team page copy and destination address for all enquiry forms.
                     </p>
                   </div>
+                  <div className="p-6 space-y-5">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                        Team Page Tagline
+                      </label>
+                      <Input
+                        value={tagline}
+                        onChange={(e) => setTagline(e.target.value)}
+                        placeholder="e.g. The people behind the magic"
+                        className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
+                      />
+                      <p className="mt-1.5 text-[11px] text-slate-400">
+                        Displayed right under the team hero section title.
+                      </p>
+                    </div>
 
-                  {PAGE_SWITCHES.map((item) => {
-                    const enabled = pageVisibility?.[item.key] ?? false;
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                        Team Page Description
+                      </label>
+                      <textarea
+                        className="flex min-h-[100px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        rows={3}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="A small, senior team obsessed with craft. We sweat the details so you don't have to."
+                      />
+                    </div>
 
-                    return (
-                      <div
-                        key={item.key}
-                        className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0B101B]/60 px-4 py-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-200">{item.label}</p>
-                          <p className="text-[11px] text-slate-400">{item.blurb}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          {enabled && (
-                            <a
-                              href={item.href}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[11px] text-slate-400 hover:text-white underline"
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                        Support Email
+                      </label>
+                      <Input
+                        type="email"
+                        value={supportEmail}
+                        onChange={(e) => setSupportEmail(e.target.value)}
+                        placeholder="support@kavisolutions.in"
+                        className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
+                      />
+                      <p className="mt-1.5 text-[11px] text-slate-400">
+                        Shown on public pages and used as the recipient for every enquiry form.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Card: Survey Opportunities Pipeline */}
+                <div className="flex flex-col rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+                  <div className="border-b border-slate-800/80 bg-[#0C121E]/60 px-6 py-4">
+                    <h3 className="text-sm font-bold text-white">Survey Opportunities Pipeline</h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Internal exploratory discussions tracked alongside survey operations.
+                    </p>
+                  </div>
+                  <div className="flex-1 p-6 space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                        Opportunities List (<span className="font-mono text-indigo-400">Name | short note</span>)
+                      </label>
+                      <textarea
+                        className="flex min-h-[160px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2.5 text-xs font-mono text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        rows={6}
+                        value={surveyOpportunities}
+                        onChange={(e) => setSurveyOpportunities(e.target.value)}
+                        placeholder={"IFMR | Research institution · exploratory\nGHMC | Greater Hyderabad Municipal Corporation"}
+                      />
+                      <p className="mt-1.5 text-[11px] text-slate-400">
+                        One entry per line. Shown as exploratory opportunities, never as confirmed clients.
+                      </p>
+                    </div>
+
+                    {parseSurveyLeads(surveyOpportunities).length > 0 && (
+                      <div className="space-y-2 border-t border-slate-800/80 pt-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          Parsed Preview ({parseSurveyLeads(surveyOpportunities).length})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {parseSurveyLeads(surveyOpportunities).slice(0, 6).map((item) => (
+                            <span
+                              key={`${item.name}-${item.note}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-300"
                             >
-                              View
-                            </a>
-                          )}
-                          <span
-                            className={`w-[62px] text-right text-[11px] font-medium ${
-                              enabled ? "text-indigo-400" : "text-slate-500"
-                            }`}
-                          >
-                            {enabled ? "Published" : "Hidden"}
-                          </span>
-                          <Switch
-                            checked={enabled}
-                            disabled={savingPages || pageVisibility === null}
-                            onCheckedChange={(next) => void togglePage(item.key, next)}
-                            aria-label={`${enabled ? "Unpublish" : "Publish"} the ${item.label} page`}
-                          />
+                              {item.name}
+                            </span>
+                          ))}
                         </div>
                       </div>
-                    );
-                  })}
+                    )}
+                  </div>
+                  <div className="flex items-center justify-end gap-3 border-t border-slate-800/80 bg-[#0C121E]/40 px-6 py-4">
+                    <Button
+                      onClick={saveSettings}
+                      className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25"
+                    >
+                      <Save className="h-4 w-4" /> Save Changes
+                    </Button>
+                  </div>
                 </div>
-
-                <div className="pt-2">
-                  <Button onClick={saveSettings} className="h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-lg shadow-indigo-600/25">
-                    Save Changes
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           )}
 
           {/* Photo Lightbox Preview */}

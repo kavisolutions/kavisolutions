@@ -508,12 +508,17 @@ HEADER: H1 "Settings", description "Update company profile and public page metad
 
 CARD 1 — COMPANY PROFILE: tagline input, description textarea, contact email input, primary "Save settings". Helper: "Used in the public team page and as the recipient for enquiries."
 
-CARD 2 — LIVE PAGES: three rows, each with page name, route, one-line blurb, and a toggle:
-1. Financial Services — /financial — "Tax filing, planning, accounting and cash flow support." — Off
-2. Government Technology — /government — "Modernisation, security and digital service delivery for public platforms." — Off
-3. Kavi Farms — /farms — "Farm products, village experiences and weekend tourism packages." — Off
-
-Survey & Research is served by the standalone survey service and has no toggle here.
+CARD 2 — LIVE PAGES: one row per public service, each with page name, route, one-line blurb, and a toggle:
+1. Web Systems — /web
+2. Mobile Platforms — /mobile
+3. Product Design — /product
+4. Growth Systems — /marketing
+5. Applied AI & Deep Tech — /ai-blockchain
+6. Government Technology — /government
+7. Survey & Research — /survey
+8. Financial Services — /financial
+9. Kavi Farms — /farms
+10. Kavi Gurukulam — /gurukulam
 
 Helper: "A hidden page returns 404 and has no navigation link. Changes take effect on the next request."
 

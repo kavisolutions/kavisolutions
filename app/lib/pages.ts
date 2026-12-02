@@ -1,5 +1,11 @@
 import { cache } from "react";
 
+import {
+  normalizePageVisibility,
+  type GatedPage,
+  type PageVisibility,
+} from "./public-pages";
+
 /* Server-only helper for the public page switches.
  *
  * The switches live in the admin panel (`app_settings`), not in environment
@@ -8,9 +14,7 @@ import { cache } from "react";
  * that calls this, otherwise Next.js would bake the answer into a static page
  * at build time and a toggle would appear to do nothing. */
 
-export type GatedPage = "survey" | "financial" | "government" | "farms";
-
-export type PageVisibility = Record<GatedPage, boolean>;
+export type { GatedPage, PageVisibility };
 
 export const apiBaseUrl = (): string =>
   (
@@ -24,30 +28,21 @@ const backendUrl = apiBaseUrl;
 /* Wrapped in React's cache so a route that calls this from both
    `generateMetadata` and the page component fetches it once per request. */
 export const pageVisibility = cache(async (): Promise<PageVisibility> => {
-  const hidden: PageVisibility = {
-    survey: false,
-    financial: false,
-    government: false,
-    farms: false,
-  };
   const base = backendUrl();
-  if (!base) return hidden;
+  if (!base) return normalizePageVisibility(null);
 
   try {
     const res = await fetch(`${base}/api/pages`, { cache: "no-store" });
-    if (!res.ok) return hidden;
+    if (!res.ok) return normalizePageVisibility(null);
 
-    const data = (await res.json()) as { pages?: Partial<PageVisibility> };
-    return {
-      survey: data.pages?.survey === true,
-      financial: data.pages?.financial === true,
-      government: data.pages?.government === true,
-      farms: data.pages?.farms === true,
-    };
+    const data = (await res.json().catch(() => null)) as {
+      pages?: unknown;
+    } | null;
+    return normalizePageVisibility(data?.pages);
   } catch {
     /* Fail closed: an unreachable API must hide the page rather than publish
        work nobody approved. */
-    return hidden;
+    return normalizePageVisibility(null);
   }
 });
 

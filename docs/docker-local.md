@@ -96,9 +96,10 @@ Expected:
 {"status":"ok","timestamp":"..."}
 ```
 
-`/api/pages` should return all page switches (`survey`, `financial`,
-`government`, `farms`). The `survey` switch is legacy: the survey frontend is
-not gated by it and is served from its own container.
+`/api/pages` should return all public service switches (`web`, `mobile`,
+`product`, `marketing`, `aiBlockchain`, `survey`, `financial`, `government`,
+`farms`, `gurukulam`). The survey frontend is a separate container but reads the
+shared `survey` switch from this API.
 
 Run the application checks inside the images if needed:
 
@@ -131,9 +132,16 @@ test:
 docker compose exec postgres psql -U kavi -d kavi_solutions -c "
   insert into app_settings(key, value, updated_at)
   values
+    ('page_web_enabled', 'true', now()),
+    ('page_mobile_enabled', 'true', now()),
+    ('page_product_enabled', 'true', now()),
+    ('page_marketing_enabled', 'true', now()),
+    ('page_ai_blockchain_enabled', 'true', now()),
+    ('page_survey_enabled', 'true', now()),
     ('page_financial_enabled', 'true', now()),
     ('page_government_enabled', 'true', now()),
-    ('page_farms_enabled', 'true', now())
+    ('page_farms_enabled', 'true', now()),
+    ('page_gurukulam_enabled', 'true', now())
   on conflict (key) do update set value = 'true', updated_at = now();
 "
 ```

@@ -258,7 +258,7 @@ admin_core:
   path: "/admin?section=<key>"
   sections:
     team: "team members, photos, login creation, public directory data"
-    roles: "org role titles (catalog only; not used by AuthGuard)"
+    roles: "team role titles in team_roles (catalog only; access roles stay in roles)"
     teams: "org departments"
     projects: "featured projects"
     certificates: "issue/verify/revoke/reinstate/delete/restore, PDF attach"
@@ -410,14 +410,26 @@ google_linking: "accountLinking.trustedProviders = [google]"
 mechanism: "app_settings / pages table; server-side isPageEnabled(); React cache"
 unpublished_behaviour: "404 + noindex,nofollow; fails closed if API unreachable"
 switches:
+  - page: "/web"
+    admin_path: "/admin?section=settings -> Live pages"
+  - page: "/mobile"
+    admin_path: "/admin?section=settings -> Live pages"
+  - page: "/product"
+    admin_path: "/admin?section=settings -> Live pages"
+  - page: "/marketing"
+    admin_path: "/admin?section=settings -> Live pages"
+  - page: "/ai-blockchain"
+    admin_path: "/admin?section=settings -> Live pages"
   - page: "/financial"
     admin_path: "/admin?section=settings -> Live pages"
   - page: "/government"
     admin_path: "/admin?section=settings -> Live pages"
   - page: "/farms"
     admin_path: "/admin?section=settings -> Live pages"
+  - page: "/gurukulam"
+    admin_path: "/admin?section=settings -> Live pages"
   - page: "/survey"
-    admin_path: "page visibility tracked; frontend is separate service"
+    admin_path: "shared switch; survey frontend is a separate service"
 ```
 
 ## 11. Scheduled work
@@ -584,7 +596,6 @@ invariants:
   - "Page switches take effect next request; no rebuild."
 known_inconsistencies:
   - "OPS-RUNBOOK mentions nginx location /avatars/ -> MinIO; not present in current deploy/nginx.conf."
-  - "api/scripts/seed.ts, seed-demo.ts and roles.service.ts still insert string IDs into roles.id, now serial integer after migration 0018; likely stale."
   - "Comment in api/src/modules/survey/survey.controller.ts says survey frontend uses main API; deployed survey frontend actually uses :3201 (deploy.sh + ecosystem config are authoritative)."
   - "README rotation example uses gh repo kavisolutions/kavisolutions; verify actual GitHub repo name before rotating."
 ```

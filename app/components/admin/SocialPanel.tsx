@@ -6,10 +6,12 @@ import {
   AlertCircle,
   CalendarDays,
   CheckCircle2,
+  Eye,
   Image as ImageIcon,
   Link2,
   Loader2,
   Play,
+  Radio,
   RefreshCw,
   RotateCcw,
   Send,
@@ -19,6 +21,11 @@ import {
   UploadCloud,
 } from "lucide-react";
 
+import {
+  AdminKpiRow,
+  AdminPagination,
+  type AdminKpiItem,
+} from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -308,26 +315,66 @@ export default function SocialPanel() {
   const plannedCount = counts.planned ?? 0;
   const configured = agent?.configured === true;
   const reachable = agent?.reachable === true;
+  const [postPage, setPostPage] = useState(1);
+  const postPageSize = 10;
+  const totalPostPages = Math.max(1, Math.ceil(posts.length / postPageSize));
+  const paginatedPosts = useMemo(() => {
+    const start = (postPage - 1) * postPageSize;
+    return posts.slice(start, start + postPageSize);
+  }, [posts, postPage]);
+
+  const socialKpis: AdminKpiItem[] = [
+    {
+      label: "Sidecar Status",
+      value: reachable ? "Reachable" : "Offline",
+      note: agent?.media?.schedulerEnabled
+        ? `Daily at ${agent.media.schedule} (${agent.timezone})`
+        : "Scheduler disabled",
+      icon: Radio,
+      color: reachable ? "emerald" : "rose",
+    },
+    {
+      label: "Planned Media",
+      value: plannedCount,
+      note: "Images scheduled",
+      icon: CalendarDays,
+      color: "purple",
+    },
+    {
+      label: "Vision Engine",
+      value: agent?.media?.visionProvider ? String(agent.media.visionProvider).toUpperCase() : "None",
+      note: agent?.drive?.configured ? "Drive connected" : "Drive not configured",
+      icon: Eye,
+      color: "amber",
+    },
+    {
+      label: "Publishing Mode",
+      value: agent?.media?.autoPublish ? "Auto" : "Telegram",
+      note: agent?.telegram ? "Telegram linked" : "Manual trigger",
+      icon: Send,
+      color: "cyan",
+    },
+  ];
 
   if (!configured) {
     return (
-      <Card>
+      <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
         <CardHeader>
-          <CardTitle className="text-lg font-bold">Connect the social agent</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-lg font-bold text-white">Connect the social agent</CardTitle>
+          <CardDescription className="text-slate-400">
             The sidecar is not configured on this API instance. Add these to the backend
             environment, then restart:
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-4 text-xs">
+          <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B101B]/80 p-4 text-xs text-slate-300">
 {`SOCIAL_AGENT_URL=http://127.0.0.1:3300
 SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
           </pre>
-          <p className="text-muted-foreground">
+          <p className="text-slate-400">
             Then set up Google Drive access and the image scheduler in
-            <code className="mx-1 rounded bg-muted px-1 py-0.5 text-[11px]">social-agent/.env</code>.
-            See <code className="rounded bg-muted px-1 py-0.5 text-[11px]">docs/social-agent.md</code>.
+            <code className="mx-1 rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-indigo-300">social-agent/.env</code>.
+            See <code className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-indigo-300">docs/social-agent.md</code>.
           </p>
         </CardContent>
       </Card>
@@ -337,63 +384,21 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
   return (
     <div className="space-y-6">
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-400">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-400">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {/* Status strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Sidecar</p>
-            <p className="mt-1 flex items-center gap-2 text-sm font-bold">
-              <span className={`h-2 w-2 rounded-full ${reachable ? "bg-emerald-500" : "bg-destructive"}`} />
-              {reachable ? "Reachable" : "Unreachable"}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.media?.schedulerEnabled
-                ? `Daily at ${agent.media.schedule} (${agent.timezone})`
-                : "Scheduler disabled"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Planned</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">{plannedCount}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">images waiting for their date</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Vision</p>
-            <p className="mt-1 text-sm font-bold capitalize">{agent?.media?.visionProvider ?? "none"}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.drive?.configured ? "Drive configured" : "Drive not configured"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Publishing</p>
-            <p className="mt-1 text-sm font-bold">
-              {agent?.media?.autoPublish ? "Auto-publish" : "Telegram approval"}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.telegram ? "Telegram connected" : "Telegram not configured"}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <AdminKpiRow items={socialKpis} />
 
       {!reachable && (
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -402,17 +407,17 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
         </div>
       )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <Link2 className="h-4 w-4 text-primary" /> Connected accounts
+      <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+        <CardHeader className="pb-3 border-b border-slate-800/80 bg-slate-900/40">
+          <CardTitle className="flex items-center gap-2 text-base font-bold text-white">
+            <Link2 className="h-4 w-4 text-indigo-400" /> Connected accounts
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-slate-400">
             OAuth links go through the sidecar. Re-authorize LinkedIn before its 60-day token
             expires.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
+        <CardContent className="flex flex-wrap items-center gap-2 pt-4">
           {(agent?.accounts ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">No platform connected yet.</p>
           ) : (
@@ -446,38 +451,39 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Drive import */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <Link2 className="h-4 w-4 text-primary" /> Import from Google Drive
+        <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+          <CardHeader className="border-b border-slate-800/80 bg-slate-900/40">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-white">
+              <Link2 className="h-4 w-4 text-indigo-400" /> Import from Google Drive
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-slate-400">
               Paste the folder link. Images are downloaded once and stored by date; the folder is
               not read again at post time. Filenames like <code>2026-01-15.jpg</code> set the date —
               otherwise dates run one per day from the start date.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 pt-4">
             <Input
               placeholder="https://drive.google.com/drive/folders/..."
               value={driveUrl}
               onChange={(event) => setDriveUrl(event.target.value)}
               disabled={startingImport || (job?.status !== undefined && job.status !== "done" && job.status !== "failed")}
+              className="border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
             />
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-xs font-semibold text-slate-200">
                 Start date
                 <Input
                   type="date"
-                  className="mt-1"
+                  className="mt-1 border-slate-700/80 bg-[#0B101B]/80 text-white"
                   value={startDate}
                   onChange={(event) => setStartDate(event.target.value)}
                 />
               </label>
-              <label className="text-xs font-semibold text-foreground">
+              <label className="text-xs font-semibold text-slate-200">
                 Topic hint (optional)
                 <Input
-                  className="mt-1"
+                  className="mt-1 border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500"
                   placeholder="e.g. Diwali at the studio"
                   value={topicHint}
                   onChange={(event) => setTopicHint(event.target.value)}
@@ -485,11 +491,11 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
               </label>
             </div>
             <div className="flex items-center gap-2">
-              <Button onClick={startImport} disabled={startingImport || !driveUrl.trim()} className="font-semibold">
+              <Button onClick={startImport} disabled={startingImport || !driveUrl.trim()} className="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
                 {startingImport ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
                 {startingImport ? "Starting..." : "Import folder"}
               </Button>
-              <Button variant="outline" onClick={() => void load()} disabled={loading}>
+              <Button variant="outline" onClick={() => void load()} disabled={loading} className="rounded-xl border-slate-700 bg-slate-800/60 text-slate-200 hover:text-white">
                 <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
               </Button>
             </div>
@@ -497,27 +503,27 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
         </Card>
 
         {/* Manual upload */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <ImageIcon className="h-4 w-4 text-primary" /> Add images manually
+        <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+          <CardHeader className="border-b border-slate-800/80 bg-slate-900/40">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-white">
+              <ImageIcon className="h-4 w-4 text-indigo-400" /> Add images manually
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-slate-400">
               Upload one or more images. They take the next free dates starting from the start date
               above, so an upload never overwrites an existing day.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 pt-4">
             <input
               ref={fileInput}
               type="file"
               accept="image/*"
               multiple
-              className="block w-full cursor-pointer rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-foreground"
+              className="block w-full cursor-pointer rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-sm text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               onChange={(event) => void uploadFiles(event.target.files)}
               disabled={uploading}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-slate-400">
               {uploading ? "Uploading..." : "JPEG, PNG, WebP or TIFF. Max 15MB each."}
             </p>
           </CardContent>
@@ -525,36 +531,36 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
       </div>
 
       {job && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
+        <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
+          <CardHeader className="pb-3 border-b border-slate-800/80 bg-slate-900/40">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-white">
               {job.status === "done" ? (
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               ) : job.status === "failed" ? (
-                <AlertCircle className="h-4 w-4 text-destructive" />
+                <AlertCircle className="h-4 w-4 text-rose-400" />
               ) : (
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-400" />
               )}
               Import job
             </CardTitle>
-            <CardDescription>{job.message}</CardDescription>
+            <CardDescription className="text-slate-400">{job.message}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 pt-4 text-sm">
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline">Total {job.total || "?"}</Badge>
               <Badge variant="outline">Processed {job.processed}</Badge>
-              <Badge variant="outline" className="border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Badge variant="outline" className="border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
                 Imported {job.imported}
               </Badge>
               <Badge variant="outline">Updated {job.updated}</Badge>
               {job.failed > 0 && (
-                <Badge variant="outline" className="border-destructive/25 bg-destructive/10 text-destructive">
+                <Badge variant="outline" className="border-rose-500/25 bg-rose-500/10 text-rose-400">
                   Failed {job.failed}
                 </Badge>
               )}
             </div>
             {job.errors.length > 0 && (
-              <ul className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-[11px] text-muted-foreground">
+              <ul className="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B101B]/80 p-3 text-[11px] text-slate-400">
                 {job.errors.slice(0, 12).map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -565,13 +571,13 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
       )}
 
       {/* Month list */}
-      <Card>
-        <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm overflow-hidden">
+        <CardHeader className="gap-3 border-b border-slate-800/80 bg-slate-900/40 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <CalendarDays className="h-4 w-4 text-primary" /> Calendar
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-white">
+              <CalendarDays className="h-4 w-4 text-indigo-400" /> Calendar
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-slate-400">
               One image per day. “Draft now” writes the caption from the photo and sends it to
               Telegram for approval.
             </CardDescription>
@@ -581,13 +587,13 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
               type="month"
               value={month}
               onChange={(event) => setMonth(event.target.value || currentMonth())}
-              className="h-9 w-[150px]"
+              className="h-9 w-[150px] border-slate-700/80 bg-[#0B101B]/80 text-white"
             />
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-[140px]">
+              <SelectTrigger className="h-9 w-[140px] border-slate-700/80 bg-[#0B101B]/80 text-white">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="border-slate-800 bg-[#111726] text-white">
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="planned">Planned</SelectItem>
                 <SelectItem value="drafted">Draft ready</SelectItem>
@@ -600,7 +606,7 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
             <Button
               variant="outline"
               size="sm"
-              className="font-semibold"
+              className="rounded-xl border-slate-700 bg-slate-800/60 font-semibold text-slate-200 hover:text-white"
               onClick={() =>
                 void run(0, () => api("/api/admin/social/media/run-due", { method: "POST", body: "{}" }), "Due images processed")
               }
@@ -611,7 +617,7 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading calendar...
@@ -785,68 +791,79 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
       </Card>
 
       {/* Recent posts */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <Send className="h-4 w-4 text-primary" /> Recent drafts
-          </CardTitle>
-          <CardDescription>
+      <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+        <div className="flex flex-col gap-1 border-b border-slate-800/80 bg-slate-900/40 px-6 py-4">
+          <div className="flex items-center gap-2 text-base font-bold text-white">
+            <Send className="h-4 w-4 text-indigo-400" /> Recent drafts
+          </div>
+          <p className="text-xs text-slate-400">
             The last 50 drafts created by the scheduler, Telegram or this panel.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
+        </div>
+        <div>
           {posts.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No posts drafted yet.</p>
+            <p className="py-12 text-center text-sm text-slate-400">No posts drafted yet.</p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[60px]">ID</TableHead>
-                  <TableHead>Caption</TableHead>
-                  <TableHead className="w-[150px]">Targets</TableHead>
-                  <TableHead className="w-[110px]">Status</TableHead>
-                  <TableHead className="w-[120px]">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {posts.slice(0, 15).map((post) => (
-                  <TableRow key={post.id}>
-                    <TableCell className="font-mono text-xs">#{post.id}</TableCell>
-                    <TableCell>
-                      <p className="line-clamp-2 max-w-xl text-xs text-muted-foreground" title={post.caption}>
-                        {post.caption}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{post.targets}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={STATUS_TONES[post.status] ?? ""}>
-                        {STATUS_LABELS[post.status] ?? post.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="font-semibold"
-                        disabled={busyId === -post.id || post.status === "published"}
-                        onClick={() =>
-                          void run(
-                            -post.id,
-                            () => api(`/api/admin/social/publish/${post.id}`, { method: "POST", body: "{}" }),
-                            `Post #${post.id} published`,
-                          )
-                        }
-                      >
-                        Publish
-                      </Button>
-                    </TableCell>
+            <>
+              <Table>
+                <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
+                  <TableRow className="border-slate-800/80 hover:bg-transparent">
+                    <TableHead className="w-[80px] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">ID</TableHead>
+                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Caption</TableHead>
+                    <TableHead className="w-[150px] py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Targets</TableHead>
+                    <TableHead className="w-[130px] py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
+                    <TableHead className="w-[120px] pr-6 py-4 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Action</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {paginatedPosts.map((post) => (
+                    <TableRow key={post.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                      <TableCell className="pl-6 py-4 font-mono text-xs text-slate-300">#{post.id}</TableCell>
+                      <TableCell className="py-4">
+                        <p className="line-clamp-2 max-w-xl text-xs text-slate-300" title={post.caption}>
+                          {post.caption}
+                        </p>
+                      </TableCell>
+                      <TableCell className="py-4 text-xs text-slate-400">{post.targets}</TableCell>
+                      <TableCell className="py-4">
+                        <Badge variant="outline" className={STATUS_TONES[post.status] ?? ""}>
+                          {STATUS_LABELS[post.status] ?? post.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="pr-6 py-4 text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-lg border-slate-700 bg-slate-800/60 text-xs font-semibold text-slate-200 hover:bg-indigo-600 hover:border-indigo-500 hover:text-white"
+                          disabled={busyId === -post.id || post.status === "published"}
+                          onClick={() =>
+                            void run(
+                              -post.id,
+                              () => api(`/api/admin/social/publish/${post.id}`, { method: "POST", body: "{}" }),
+                              `Post #${post.id} published`,
+                            )
+                          }
+                        >
+                          Publish
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              <AdminPagination
+                currentPage={postPage}
+                totalPages={totalPostPages}
+                totalItems={posts.length}
+                pageSize={postPageSize}
+                onPageChange={setPostPage}
+                entityName="posts"
+              />
+            </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
