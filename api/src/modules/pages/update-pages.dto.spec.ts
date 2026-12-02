@@ -15,7 +15,16 @@ describe("UpdatePagesDto", () => {
 
   it("accepts multiple switches", async () => {
     await expect(
-      errorsFor({ survey: false, financial: true, government: false, farms: true }),
+      errorsFor({
+        survey: false,
+        financial: true,
+        government: false,
+        farms: true,
+        web: true,
+        product: false,
+        aiBlockchain: true,
+        gurukulam: false,
+      }),
     ).resolves.toHaveLength(0);
   });
 

@@ -9,10 +9,16 @@ import { appSettings } from "@/db/drizzle/schema";
    variables. Flipping one used to mean a frontend rebuild and restart, which
    is not something an editor should have to ask a developer for. */
 export const PAGE_SETTING_KEYS = {
+  web: "page_web_enabled",
+  mobile: "page_mobile_enabled",
+  product: "page_product_enabled",
+  marketing: "page_marketing_enabled",
+  aiBlockchain: "page_ai_blockchain_enabled",
+  government: "page_government_enabled",
   survey: "page_survey_enabled",
   financial: "page_financial_enabled",
-  government: "page_government_enabled",
   farms: "page_farms_enabled",
+  gurukulam: "page_gurukulam_enabled",
 } as const;
 
 export type PageKey = keyof typeof PAGE_SETTING_KEYS;
@@ -37,10 +43,16 @@ export class PagesService {
        row, a typo or a half-finished write never publishes a page. */
     return {
       pages: {
+        web: map.get(PAGE_SETTING_KEYS.web) === "true",
+        mobile: map.get(PAGE_SETTING_KEYS.mobile) === "true",
+        product: map.get(PAGE_SETTING_KEYS.product) === "true",
+        marketing: map.get(PAGE_SETTING_KEYS.marketing) === "true",
+        aiBlockchain: map.get(PAGE_SETTING_KEYS.aiBlockchain) === "true",
+        government: map.get(PAGE_SETTING_KEYS.government) === "true",
         survey: map.get(PAGE_SETTING_KEYS.survey) === "true",
         financial: map.get(PAGE_SETTING_KEYS.financial) === "true",
-        government: map.get(PAGE_SETTING_KEYS.government) === "true",
         farms: map.get(PAGE_SETTING_KEYS.farms) === "true",
+        gurukulam: map.get(PAGE_SETTING_KEYS.gurukulam) === "true",
       },
     };
   }

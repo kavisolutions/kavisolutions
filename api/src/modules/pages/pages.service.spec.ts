@@ -34,13 +34,27 @@ const build = (seed: Row[] = []) => {
   return { service: new PagesService(db as unknown as Database), store };
 };
 
+const visibility = (
+  overrides: Partial<Record<keyof typeof PAGE_SETTING_KEYS, boolean>> = {},
+) => ({
+  web: false,
+  mobile: false,
+  product: false,
+  marketing: false,
+  aiBlockchain: false,
+  government: false,
+  survey: false,
+  financial: false,
+  farms: false,
+  gurukulam: false,
+  ...overrides,
+});
+
 describe("PagesService", () => {
   it("treats missing settings as hidden", async () => {
     const { service } = build();
 
-    await expect(service.get()).resolves.toEqual({
-      pages: { survey: false, financial: false, government: false, farms: false },
-    });
+    await expect(service.get()).resolves.toEqual({ pages: visibility() });
   });
 
   it("reads the stored switches", async () => {
@@ -50,7 +64,7 @@ describe("PagesService", () => {
     ]);
 
     await expect(service.get()).resolves.toEqual({
-      pages: { survey: true, financial: false, government: false, farms: false },
+      pages: visibility({ survey: true }),
     });
   });
 
@@ -70,7 +84,7 @@ describe("PagesService", () => {
     ]);
 
     await expect(service.update({ survey: true })).resolves.toEqual({
-      pages: { survey: true, financial: true, government: false, farms: false },
+      pages: visibility({ survey: true, financial: true }),
     });
     expect(store.get(PAGE_SETTING_KEYS.financial)).toBe("true");
   });
@@ -79,7 +93,7 @@ describe("PagesService", () => {
     const { service } = build([{ key: PAGE_SETTING_KEYS.survey, value: "true" }]);
 
     await expect(service.update({ survey: false })).resolves.toEqual({
-      pages: { survey: false, financial: false, government: false, farms: false },
+      pages: visibility(),
     });
   });
 

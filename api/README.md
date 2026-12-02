@@ -47,7 +47,7 @@ All prefixed with `/api`. Auth routes are Better Auth: `/api/auth/*`.
 | PATCH | `/team/:id` | owner or admin | update profile |
 | DELETE | `/team/:id` | admin | remove member |
 | GET | `/me` | optional | current user + member + org options |
-| GET/POST | `/roles` | admin | list / create |
+| GET/POST | `/roles` | admin | list / create team role titles (`team_roles`) |
 | PATCH/DELETE | `/roles/:id` | admin | rename (updates members) / delete |
 | GET/POST | `/teams` | admin | list / create |
 | PATCH/DELETE | `/teams/:id` | admin | rename / delete |
@@ -85,7 +85,7 @@ All prefixed with `/api`. Auth routes are Better Auth: `/api/auth/*`.
 | DELETE | `/surveyors/:id` | admin | remove a profile |
 | POST | `/surveyors/:id/resend` | admin | re-send the notification email |
 | GET | `/pages` | public, uncached | which public pages are switched on |
-| PATCH | `/pages` | admin | publish/unpublish `financial`, `government` and `farms` |
+| PATCH | `/pages` | admin | publish/unpublish any public service page (`web`, `mobile`, `product`, `marketing`, `aiBlockchain`, `government`, `survey`, `financial`, `farms`, `gurukulam`) |
 | GET | `/fellowship-programme/public/faqs` | public | published field questions |
 | POST | `/fellowship-programme/public/inquiries` | public, throttled | fellowship enquiry queue |
 | POST | `/fellowship-programme/public/gurukulam-interests` | public, throttled | Gurukulam / returner lead |

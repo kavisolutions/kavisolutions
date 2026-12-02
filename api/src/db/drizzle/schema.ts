@@ -114,8 +114,8 @@ export const roles = pgTable(
   (table) => [uniqueIndex("roles_code_unique").on(table.code)],
 );
 
-// Access-control catalog. `roles` above is reused as the role list (it also
-// holds the legacy team/org categories), so no second role table is needed.
+// Access-control catalog. Team job titles live in `team_roles` below so the
+// public team directory and the access-control role matrix stay separate.
 export const permissions = pgTable(
   "permissions",
   {
@@ -158,6 +158,20 @@ export const teams = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex("teams_name_unique").on(table.name)],
+);
+
+/* Job titles used by the public team directory. `team.role` keeps the title
+   on each member; this table is the editable catalog used by the admin role
+   filter and the Roles screen. */
+export const teamRoles = pgTable(
+  "team_roles",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("team_roles_name_unique").on(table.name)],
 );
 
 export const team = pgTable(
@@ -1270,7 +1284,7 @@ export type UserRow = typeof user.$inferSelect;
 export type SessionRow = typeof session.$inferSelect;
 export type TeamRow = typeof team.$inferSelect;
 export type TeamInsert = typeof team.$inferInsert;
-export type OrgRoleRow = typeof roles.$inferSelect;
+export type OrgRoleRow = typeof teamRoles.$inferSelect;
 export type OrgTeamRow = typeof teams.$inferSelect;
 export type AdminRow = typeof admins.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;

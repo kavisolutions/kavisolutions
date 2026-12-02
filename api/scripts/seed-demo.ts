@@ -10,6 +10,7 @@ import {
   roles,
   surveyors,
   team,
+  teamRoles,
   teams,
 } from "@/db/drizzle/schema";
 
@@ -431,10 +432,16 @@ async function main(): Promise<void> {
     },
     { key: "contact_email", value: "support@kavisolutions.in" },
     { key: "support_email", value: "support@kavisolutions.in" },
+    { key: "page_web_enabled", value: "true" },
+    { key: "page_mobile_enabled", value: "true" },
+    { key: "page_product_enabled", value: "true" },
+    { key: "page_marketing_enabled", value: "true" },
+    { key: "page_ai_blockchain_enabled", value: "true" },
     { key: "page_survey_enabled", value: "true" },
     { key: "page_financial_enabled", value: "true" },
     { key: "page_government_enabled", value: "true" },
     { key: "page_farms_enabled", value: "true" },
+    { key: "page_gurukulam_enabled", value: "true" },
   ];
 
   for (const setting of settings) {
@@ -461,6 +468,15 @@ async function main(): Promise<void> {
         set: values,
       });
   }
+
+  await db
+    .insert(teamRoles)
+    .values(
+      Array.from(new Set(demoTeamMembers.map((member) => member.role))).map(
+        (name, index) => ({ name, sortOrder: index + 1 }),
+      ),
+    )
+    .onConflictDoNothing();
 
   for (const project of portfolioProjects) {
     const values = { ...project, updatedAt: now };

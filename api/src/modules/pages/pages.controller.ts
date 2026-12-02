@@ -10,9 +10,10 @@ import { PagesService } from "@/modules/pages/pages.service";
 export class PagesController {
   constructor(private readonly service: PagesService) {}
 
-  /* Read by the Next.js server components that gate /survey and /financial.
-     Public on purpose: it reports only whether a page is published, never any
-     of its content. No caching — a toggle has to take effect immediately. */
+  /* Read by the Next.js server components and navigation that gate the public
+     service pages. Public on purpose: it reports only whether a page is
+     published, never any of its content. No caching — a toggle has to take
+     effect immediately. */
   @Get()
   @Public()
   async get() {
