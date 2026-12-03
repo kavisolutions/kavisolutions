@@ -234,6 +234,15 @@ export function TeamSection(props: TeamSectionProps) {
   const [photoError, setPhotoError] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
   const errors = [photoError, formError].filter(Boolean);
+  const filtersActive =
+    memberQuery.trim().length > 0 || roleFilter !== "all" || teamFilter !== "all";
+
+  const clearFilters = () => {
+    setMemberQuery("");
+    setRoleFilter("all");
+    setTeamFilter("all");
+    setMemberPage(1);
+  };
 
   useEffect(() => {
     setPhotoError("");
@@ -638,6 +647,17 @@ export function TeamSection(props: TeamSectionProps) {
                         <SelectItem value="50">50</SelectItem>
                       </SelectContent>
                     </Select>
+
+                    <Button
+                      variant="outline"
+                      onClick={clearFilters}
+                      disabled={!filtersActive}
+                      title="Clear search, role and team filters"
+                      className="h-10 rounded-xl border-slate-800 bg-transparent px-3 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40"
+                    >
+                      <X className="mr-1.5 h-3.5 w-3.5" />
+                      Clear filters
+                    </Button>
                   </>
                 }
               />
@@ -675,16 +695,12 @@ export function TeamSection(props: TeamSectionProps) {
                             <Search className="h-6 w-6 text-slate-500" />
                             <p className="font-medium text-white">No team members match your criteria</p>
                             <p className="text-xs text-slate-500">Try clearing your search query or filters.</p>
-                            {(memberQuery || roleFilter !== "all" || teamFilter !== "all") && (
+                            {filtersActive && (
                               <Button
                                 variant="outline"
                                 size="sm"
                                 className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
-                                onClick={() => {
-                                  setMemberQuery("");
-                                  setRoleFilter("all");
-                                  setTeamFilter("all");
-                                }}
+                                onClick={clearFilters}
                               >
                                 Clear all filters
                               </Button>
