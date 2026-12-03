@@ -90,6 +90,7 @@ import {
   Layers,
   ShieldCheck,
   Settings2,
+  Building2,
   FolderKanban,
   Plus,
   ExternalLink,
@@ -1930,6 +1931,7 @@ export default function AdminPage() {
             }),
             { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
             { key: "social", label: "Social agent", icon: Sparkles },
+            { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme" },
             ...WORKSPACE_SECTIONS.filter((key) => key === "admins" || key === "settings").map((key) => {
               const item = sectionByKey(key);
               return { key, label: item.label, icon: item.icon, count: sectionCount(key) };

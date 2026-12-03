@@ -53,6 +53,7 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates" },
     { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
+    { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme" },
     { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings" },
   ],
@@ -120,12 +121,6 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
     { key: "service-survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
     { key: "service-fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship" },
     { key: "service-gurukulam", label: "Gurukulam", icon: BookOpen, href: "/admin/programme" },
-    {
-      key: "service-programme",
-      label: "Programme operations",
-      icon: Building2,
-      href: "/admin/programme",
-    },
   ],
 };
 
