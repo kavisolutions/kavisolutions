@@ -805,13 +805,6 @@ export function TeamSection(props: TeamSectionProps) {
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
-                              <button
-                                type="button"
-                                title="More actions"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                              >
-                                <span className="font-bold tracking-widest text-xs">•••</span>
-                              </button>
                             </div>
                           </TableCell>
                         </TableRow>
