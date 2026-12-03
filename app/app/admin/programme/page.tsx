@@ -226,7 +226,7 @@ export default function ProgrammeAdminPage() {
       breadcrumb="Services > Programme Operations"
       groups={NAV_GROUPS}
       activeKey={tab}
-      activeServiceKey="programme"
+      activeServiceKey="service-programme"
       onNavigate={(key) => setTab(key as TabKey)}
       liveHref="/"
       actions={

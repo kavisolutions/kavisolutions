@@ -967,7 +967,12 @@ export default function AdminPage() {
   }, []);
 
   const selectSection = (key: string) => {
-    const target = SETTINGS_SERVICE_KEYS.has(key) ? "settings" : key;
+    const target =
+      key === "service-social"
+        ? "social"
+        : SETTINGS_SERVICE_KEYS.has(key)
+          ? "settings"
+          : key;
     if (!sections.some((item) => item.key === target)) return;
     const sectionKey = target as SectionKey;
     setSection(sectionKey);
@@ -1944,7 +1949,7 @@ export default function AdminPage() {
           items: ADMIN_SERVICES_GROUP.items.map((item) =>
             /* Social agent and marketing-only services are inline sections on
                this page, not separate routes. */
-            item.key === "social" || SETTINGS_SERVICE_KEYS.has(item.key)
+            item.key === "service-social" || SETTINGS_SERVICE_KEYS.has(item.key)
               ? { ...item, href: undefined }
               : item,
           ),

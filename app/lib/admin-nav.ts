@@ -109,17 +109,17 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
       icon: Sprout,
       href: "/admin/leads?service=farms",
     },
-    { key: "survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
-    { key: "fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship" },
-    { key: "gurukulam", label: "Gurukulam", icon: BookOpen, href: "/admin/programme" },
+    { key: "service-survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
+    { key: "service-fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship" },
+    { key: "service-gurukulam", label: "Gurukulam", icon: BookOpen, href: "/admin/programme" },
     {
-      key: "programme",
+      key: "service-programme",
       label: "Programme operations",
       icon: Building2,
       href: "/admin/programme",
     },
-    { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-    { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
+    { key: "service-leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
+    { key: "service-social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
   ],
 };
 

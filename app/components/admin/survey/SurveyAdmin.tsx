@@ -1265,7 +1265,7 @@ export default function SurveyAdmin() {
         ADMIN_SERVICES_GROUP,
       ]}
       activeKey={tab}
-      activeServiceKey="survey"
+      activeServiceKey="service-survey"
       onNavigate={selectTab}
       liveHref="/survey"
       notice={notice}

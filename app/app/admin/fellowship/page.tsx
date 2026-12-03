@@ -563,7 +563,7 @@ export default function FellowshipApplicationsAdmin() {
       breadcrumb="Services > Fellowship Programme"
       groups={NAV_GROUPS}
       activeKey={tab}
-      activeServiceKey="fellowship"
+      activeServiceKey="service-fellowship"
       onNavigate={(key) => {
         setTab(
           key as
