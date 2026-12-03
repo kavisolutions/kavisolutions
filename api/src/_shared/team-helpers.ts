@@ -11,6 +11,7 @@ export type TeamWithTeamName = typeof team.$inferSelect & {
 
 export type TeamMemberDto = {
   id: string;
+  createdAt: string;
   name: string;
   role: string;
   initials: string;
@@ -25,13 +26,14 @@ export type TeamMemberDto = {
   email: string | null;
 };
 
-export type OrgOption = { id: string; name: string; sortOrder: number };
+export type OrgOption = { id: string; name: string; sortOrder: number; createdAt: string };
 
 export const toTeamMember = (
   row: TeamWithTeamName,
   includeEmail = false,
 ): TeamMemberDto => ({
   id: row.id,
+  createdAt: row.createdAt.toISOString(),
   name: row.name,
   role: row.role,
   initials: row.initials,
@@ -88,10 +90,20 @@ export const readOrgOptions = async (
   return {
     roles: roleRows
       // Role ids are serial numbers in the DB; the admin UI still uses string ids.
-      .map((row) => ({ id: String(row.id), name: row.name, sortOrder: row.sortOrder }))
+      .map((row) => ({
+        id: String(row.id),
+        name: row.name,
+        sortOrder: row.sortOrder,
+        createdAt: row.createdAt.toISOString(),
+      }))
       .sort(byOrder),
     teams: teamRows
-      .map((row) => ({ id: row.id, name: row.name, sortOrder: row.sortOrder }))
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        sortOrder: row.sortOrder,
+        createdAt: row.createdAt.toISOString(),
+      }))
       .sort(byOrder),
   };
 };

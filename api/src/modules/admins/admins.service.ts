@@ -21,10 +21,14 @@ export class AdminsService {
     const dbEmails = new Set(rows.map((row) => row.email.toLowerCase()));
 
     const entries = [
-      ...envEmails.map((email) => ({ email, source: "env" as const })),
+      ...envEmails.map((email) => ({ email, source: "env" as const, createdAt: null })),
       ...rows
         .filter((row) => !envEmails.includes(row.email.toLowerCase()))
-        .map((row) => ({ email: row.email.toLowerCase(), source: "db" as const })),
+        .map((row) => ({
+          email: row.email.toLowerCase(),
+          source: "db" as const,
+          createdAt: row.createdAt.toISOString(),
+        })),
     ];
 
     return { admins: entries, envEmails, dbEmails: Array.from(dbEmails) };

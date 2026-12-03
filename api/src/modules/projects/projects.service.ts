@@ -16,6 +16,7 @@ import { CreateProjectDto, UpdateProjectDto } from "@/modules/projects/dto/proje
 
 export type ProjectDto = {
   id: string;
+  createdAt: string;
   name: string;
   description: string;
   appLink: string;
@@ -28,6 +29,7 @@ export type ProjectDto = {
 
 const toProject = (row: ProjectRow): ProjectDto => ({
   id: row.id,
+  createdAt: row.createdAt.toISOString(),
   name: row.name,
   description: row.description ?? "",
   appLink: row.appLink ?? "",
