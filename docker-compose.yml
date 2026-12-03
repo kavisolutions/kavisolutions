@@ -221,12 +221,14 @@ services:
       args:
         BACKEND_URL: http://api:3200
         SURVEY_SERVICE_URL: http://survey:3004
+        MINIO_PUBLIC_URL: http://minio:9000
     container_name: kavi-solutions-web
     environment:
       NODE_ENV: production
       PORT: "3000"
       BACKEND_URL: http://api:3200
       SURVEY_SERVICE_URL: http://survey:3004
+      MINIO_PUBLIC_URL: http://minio:9000
     ports:
       - "${WEB_PORT:-2600}:3000"
     depends_on:
