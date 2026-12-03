@@ -581,11 +581,11 @@ export default function AdminPage() {
     );
 
     return [
-      { label: "Total Roles", value: total, trend: totalTrend, icon: Shield, color: "purple" },
-      { label: "Assigned Roles", value: assigned, trend: assignedTrend, icon: CheckCircle2, color: "emerald" },
-      { label: "Unassigned Roles", value: unassigned, trend: subtractTrend(totalTrend, assignedTrend), icon: UserRound, color: "amber" },
+      { label: "Total Job Titles", value: total, trend: totalTrend, icon: Shield, color: "purple" },
+      { label: "Assigned Job Titles", value: assigned, trend: assignedTrend, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned Job Titles", value: unassigned, trend: subtractTrend(totalTrend, assignedTrend), icon: UserRound, color: "amber" },
       {
-        label: "Role Holders",
+        label: "Job Title Holders",
         value: activeHolders,
         trend: monthlyCumulativeTrend(
           members.filter((member) => Boolean(member.role)).map((member) => member.createdAt),
@@ -1815,7 +1815,7 @@ export default function AdminPage() {
     if (!roleDraft || savingRole) return;
     const trimmed = roleDraft.name.trim();
     if (!trimmed) {
-      setRoleFormError("Role title is required");
+      setRoleFormError("Job title is required");
       return;
     }
 
@@ -1833,12 +1833,12 @@ export default function AdminPage() {
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      setRoleFormError(data?.error || (isEdit ? "Failed to rename role" : "Failed to add role"));
+      setRoleFormError(data?.error || (isEdit ? "Failed to rename job title" : "Failed to add job title"));
       setSavingRole(false);
       return;
     }
 
-    setNotice(isEdit ? "Role updated successfully" : "New role created successfully");
+    setNotice(isEdit ? "Job title updated successfully" : "New job title created successfully");
     setRoleDraft(null);
     setSavingRole(false);
     await loadAll();
@@ -1846,9 +1846,9 @@ export default function AdminPage() {
 
   const deleteRole = async (role: OrgRole) => {
     const confirmed = await confirmDialog({
-      title: "Delete role?",
-      description: `Delete role "${role.name}"? Members with this role will be set to unassigned.`,
-      confirmLabel: "Delete role",
+      title: "Delete job title?",
+      description: `Delete job title "${role.name}"? Members with this title will be set to unassigned.`,
+      confirmLabel: "Delete job title",
       tone: "danger",
     });
     if (!confirmed) return;
@@ -1858,11 +1858,11 @@ export default function AdminPage() {
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-      setActionError(data?.error || "Failed to delete role");
+      setActionError(data?.error || "Failed to delete job title");
       return;
     }
 
-    setNotice("Role deleted");
+    setNotice("Job title deleted");
     await loadAll();
   };
 
@@ -2201,7 +2201,7 @@ export default function AdminPage() {
                 }}
                 className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-indigo-600/25 transition-all"
               >
-                <Plus className="h-4 w-4" /> Add Role
+                <Plus className="h-4 w-4" /> Add Job Title
               </Button>
             </>
           )}
