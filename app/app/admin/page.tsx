@@ -239,16 +239,6 @@ const WORKSPACE_SECTIONS: SectionKey[] = [
 
 const SURVEY_SECTIONS: SectionKey[] = ["survey", "surveyors", "enquiries"];
 
-/* Marketing-only services have no dedicated admin screen. Their sidebar links
-   open Settings → Live pages, where the public route is published/hidden. */
-const SETTINGS_SERVICE_KEYS = new Set([
-  "service-web",
-  "service-mobile",
-  "service-product",
-  "service-marketing",
-  "service-ai",
-]);
-
 /* Internal leads are stored as one `Name | short note` per line in Settings.
    Mirror the API parser so the admin list reflects saved edits immediately. */
 const sectionByKey = (key: SectionKey) =>
@@ -967,12 +957,7 @@ export default function AdminPage() {
   }, []);
 
   const selectSection = (key: string) => {
-    const target =
-      key === "service-social"
-        ? "social"
-        : SETTINGS_SERVICE_KEYS.has(key)
-          ? "settings"
-          : key;
+    const target = key === "service-social" ? "social" : key;
     if (!sections.some((item) => item.key === target)) return;
     const sectionKey = target as SectionKey;
     setSection(sectionKey);
@@ -1947,11 +1932,8 @@ export default function AdminPage() {
         {
           label: "Services",
           items: ADMIN_SERVICES_GROUP.items.map((item) =>
-            /* Social agent and marketing-only services are inline sections on
-               this page, not separate routes. */
-            item.key === "service-social" || SETTINGS_SERVICE_KEYS.has(item.key)
-              ? { ...item, href: undefined }
-              : item,
+            /* Social agent is an inline section on this page, not a route. */
+            item.key === "service-social" ? { ...item, href: undefined } : item,
           ),
         },
       ]}
