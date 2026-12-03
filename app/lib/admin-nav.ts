@@ -48,17 +48,17 @@ import { LEAD_SERVICES, LEAD_SERVICE_LABELS, type LeadService } from "@/lib/lead
 export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
   label: "Workspace",
   items: [
+    { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
+    { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins", permission: "access.admins.manage" },
+    { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
+    { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams", permission: "workspace.teams" },
     { key: "team", label: "Team members", icon: Users, href: "/admin?section=team", permission: "workspace.team" },
     { key: "roles", label: "Job titles", icon: BriefcaseBusiness, href: "/admin?section=roles", permission: "workspace.role_titles" },
-    { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams", permission: "workspace.teams" },
     { key: "projects", label: "Projects", icon: FolderKanban, href: "/admin?section=projects", permission: "workspace.projects" },
     { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates", permission: "workspace.certificates" },
     { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads", permission: "workspace.leads" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social", permission: "workspace.social" },
     { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
-    { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
-    { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins", permission: "access.admins.manage" },
-    { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings", permission: "workspace.settings" },
   ],
 };

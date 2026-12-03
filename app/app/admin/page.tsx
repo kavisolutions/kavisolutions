@@ -240,9 +240,9 @@ const sections = [
 type SectionKey = (typeof sections)[number]["key"];
 
 const WORKSPACE_SECTIONS: SectionKey[] = [
+  "teams",
   "team",
   "roles",
-  "teams",
   "projects",
   "certificates",
   "admins",
@@ -2089,6 +2089,12 @@ export default function AdminPage() {
         {
           label: "Workspace",
           items: [
+            { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
+            (() => {
+              const item = sectionByKey("admins");
+              return { key: "admins", label: item.label, icon: item.icon, count: sectionCount("admins"), permission: item.permission };
+            })(),
+            { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
             ...WORKSPACE_SECTIONS.filter((key) => key !== "admins" && key !== "settings").map((key) => {
               const item = sectionByKey(key);
               return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
@@ -2096,12 +2102,10 @@ export default function AdminPage() {
             { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads", permission: "workspace.leads" },
             { key: "social", label: "Social agent", icon: Sparkles, permission: "workspace.social" },
             { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
-            { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
-            { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
-            ...WORKSPACE_SECTIONS.filter((key) => key === "admins" || key === "settings").map((key) => {
-              const item = sectionByKey(key);
-              return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
-            }),
+            (() => {
+              const item = sectionByKey("settings");
+              return { key: "settings", label: item.label, icon: item.icon, count: sectionCount("settings"), permission: item.permission };
+            })(),
           ],
         },
         {
