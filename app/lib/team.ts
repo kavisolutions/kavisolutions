@@ -22,12 +22,14 @@ export type OrgRole = {
   id: string
   name: string
   sortOrder: number
+  createdAt?: string
 }
 
 export type OrgTeam = {
   id: string
   name: string
   sortOrder: number
+  createdAt?: string
 }
 
 export const slugify = (value: string) =>
@@ -59,6 +61,7 @@ export type TeamMemberRow = {
 
 export type TeamMember = {
   id: string
+  createdAt?: string
   name: string
   role: string
   initials: string
@@ -112,6 +115,7 @@ export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valu
 
 export const toTeamMember = (row: TeamMemberRow): TeamMember => ({
   id: row.id,
+  createdAt: row.created_at,
   name: row.name,
   role: row.role,
   initials: row.initials,
@@ -141,7 +145,8 @@ export type ProjectRow = {
 }
 
 export type Project = {
-  id: string;
+  id: string
+  createdAt?: string;
   name: string;
   description: string;
   appLink: string;

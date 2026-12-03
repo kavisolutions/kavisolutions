@@ -15,6 +15,13 @@ import { CertificatesSection } from "@/components/admin/core/CertificatesSection
 import { TeamSection } from "@/components/admin/core/TeamSection";
 import { SettingsSection } from "@/components/admin/core/SettingsSection";
 import { parseSurveyLeads, type AdminEntry } from "@/lib/admin";
+import {
+  cumulativeUniqueSkillTrend,
+  flatTrend,
+  monthlyCumulativeTrend,
+  ratioTrend,
+  subtractTrend,
+} from "@/lib/admin-trends";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { apiErrorMessage } from "@/lib/api-error";
@@ -559,15 +566,29 @@ export default function AdminPage() {
   // Roles KPI Items
   const rolesKpiItems: AdminKpiItem[] = useMemo(() => {
     const total = roles.length;
-    const assigned = roles.filter((r) => members.some((m) => m.role === r.name)).length;
+    const assignedRoles = roles.filter((r) => members.some((m) => m.role === r.name));
+    const assigned = assignedRoles.length;
     const unassigned = Math.max(0, total - assigned);
     const activeHolders = members.filter((m) => Boolean(m.role)).length;
 
+    const totalTrend = monthlyCumulativeTrend(roles.map((role) => role.createdAt));
+    const assignedTrend = monthlyCumulativeTrend(
+      assignedRoles.map((role) => role.createdAt),
+    );
+
     return [
-      { label: "Total Roles", value: total, icon: Shield, color: "purple" },
-      { label: "Assigned Roles", value: assigned, icon: CheckCircle2, color: "emerald" },
-      { label: "Unassigned Roles", value: unassigned, icon: UserRound, color: "amber" },
-      { label: "Role Holders", value: activeHolders, icon: Users, color: "cyan" },
+      { label: "Total Roles", value: total, trend: totalTrend, icon: Shield, color: "purple" },
+      { label: "Assigned Roles", value: assigned, trend: assignedTrend, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned Roles", value: unassigned, trend: subtractTrend(totalTrend, assignedTrend), icon: UserRound, color: "amber" },
+      {
+        label: "Role Holders",
+        value: activeHolders,
+        trend: monthlyCumulativeTrend(
+          members.filter((member) => Boolean(member.role)).map((member) => member.createdAt),
+        ),
+        icon: Users,
+        color: "cyan",
+      },
     ];
   }, [roles, members]);
 
@@ -578,41 +599,113 @@ export default function AdminPage() {
     const unassigned = Math.max(0, members.length - assigned);
     const avgSize = total > 0 ? (assigned / total).toFixed(1) : "0";
 
+    const assignedTrend = monthlyCumulativeTrend(
+      members.filter((member) => Boolean(member.teamId)).map((member) => member.createdAt),
+    );
+    const totalMembersTrend = teamTrends?.members ?? [];
+
     return [
-      { label: "Total Teams", value: total, icon: Layers3, color: "purple" },
-      { label: "Assigned Members", value: assigned, icon: CheckCircle2, color: "emerald" },
-      { label: "Unassigned", value: unassigned, icon: UserRound, color: "amber" },
-      { label: "Avg Pod Size", value: avgSize, icon: Users, color: "cyan" },
+      { label: "Total Teams", value: total, trend: teamTrends?.teams, icon: Layers3, color: "purple" },
+      { label: "Assigned Members", value: assigned, trend: assignedTrend, icon: CheckCircle2, color: "emerald" },
+      {
+        label: "Unassigned",
+        value: unassigned,
+        trend: subtractTrend(totalMembersTrend, assignedTrend),
+        icon: UserRound,
+        color: "amber",
+      },
+      {
+        label: "Avg Pod Size",
+        value: avgSize,
+        trend: ratioTrend(assignedTrend, teamTrends?.teams ?? []),
+        icon: Users,
+        color: "cyan",
+      },
     ];
-  }, [orgTeams, members]);
+  }, [orgTeams, members, teamTrends]);
 
   // Projects KPI Items
   const projectsKpiItems: AdminKpiItem[] = useMemo(() => {
     const total = projects.length;
-    const liveCount = projects.filter((p) => p.appLink || p.webLink).length;
+    const liveProjects = projects.filter((p) => p.appLink || p.webLink);
     const techSkills = new Set(projects.flatMap((p) => p.skills || [])).size;
-    const appTypes = projects.filter((p) => p.projectTypes?.includes("App")).length;
+    const appProjects = projects.filter((p) => p.projectTypes?.includes("App"));
 
     return [
-      { label: "Total Projects", value: total, icon: FolderKanban, color: "purple" },
-      { label: "Live Deployments", value: liveCount, icon: CheckCircle2, color: "emerald" },
-      { label: "Tech Stacks", value: techSkills, icon: Sparkles, color: "amber" },
-      { label: "App Platforms", value: appTypes, icon: Layers, color: "cyan" },
+      {
+        label: "Total Projects",
+        value: total,
+        trend: monthlyCumulativeTrend(projects.map((project) => project.createdAt)),
+        icon: FolderKanban,
+        color: "purple",
+      },
+      {
+        label: "Live Deployments",
+        value: liveProjects.length,
+        trend: monthlyCumulativeTrend(liveProjects.map((project) => project.createdAt)),
+        icon: CheckCircle2,
+        color: "emerald",
+      },
+      {
+        label: "Tech Stacks",
+        value: techSkills,
+        trend: cumulativeUniqueSkillTrend(projects),
+        icon: Sparkles,
+        color: "amber",
+      },
+      {
+        label: "App Platforms",
+        value: appProjects.length,
+        trend: monthlyCumulativeTrend(appProjects.map((project) => project.createdAt)),
+        icon: Layers,
+        color: "cyan",
+      },
     ];
   }, [projects]);
 
   // Certificates KPI Items
   const certKpiItems: AdminKpiItem[] = useMemo(() => {
-    const total = certificates.length;
-    const active = certificates.filter((c) => c.status === "issued").length;
-    const revoked = certificates.filter((c) => c.status === "revoked").length;
-    const withPdf = certificates.filter((c) => c.hasPdf).length;
+    const activeCertificates = certificates.filter((c) => c.status === "issued");
+    const revokedCertificates = certificates.filter((c) => c.status === "revoked");
+    const pdfCertificates = certificates.filter((c) => c.hasPdf);
 
     return [
-      { label: "Total Issued", value: total, icon: Award, color: "purple" },
-      { label: "Active Stamped", value: active, icon: CheckCircle2, color: "emerald" },
-      { label: "Revoked", value: revoked, icon: Ban, color: "rose" },
-      { label: "PDF Verified", value: withPdf, icon: FileText, color: "cyan" },
+      {
+        label: "Total Issued",
+        value: certificates.length,
+        trend: monthlyCumulativeTrend(certificates.map((certificate) => certificate.createdAt)),
+        icon: Award,
+        color: "purple",
+      },
+      {
+        label: "Active Stamped",
+        value: activeCertificates.length,
+        trend: monthlyCumulativeTrend(
+          activeCertificates.map((certificate) => certificate.createdAt),
+        ),
+        icon: CheckCircle2,
+        color: "emerald",
+      },
+      {
+        label: "Revoked",
+        value: revokedCertificates.length,
+        trend: monthlyCumulativeTrend(
+          revokedCertificates.map(
+            (certificate) => certificate.revokedOn ?? certificate.createdAt,
+          ),
+        ),
+        icon: Ban,
+        color: "rose",
+      },
+      {
+        label: "PDF Verified",
+        value: pdfCertificates.length,
+        trend: monthlyCumulativeTrend(
+          pdfCertificates.map((certificate) => certificate.createdAt),
+        ),
+        icon: FileText,
+        color: "cyan",
+      },
     ];
   }, [certificates]);
 
@@ -637,14 +730,35 @@ export default function AdminPage() {
 
   // Admins KPI Items
   const adminsKpiItems: AdminKpiItem[] = useMemo(() => {
-    const total = admins.length;
-    const envAdmins = admins.filter((a) => a.source === "env").length;
-    const dbAdmins = admins.filter((a) => a.source === "db").length;
+    const envAdmins = admins.filter((a) => a.source === "env");
+    const dbAdmins = admins.filter((a) => a.source === "db");
+    const envBaseline = envAdmins.map(() => new Date(0).toISOString());
 
     return [
-      { label: "Total Admins", value: total, icon: ShieldCheck, color: "purple" },
-      { label: "Env Allowlist", value: envAdmins, icon: CheckCircle2, color: "emerald" },
-      { label: "Database Admins", value: dbAdmins, icon: Layers, color: "amber" },
+      {
+        label: "Total Admins",
+        value: admins.length,
+        trend: monthlyCumulativeTrend([
+          ...envBaseline,
+          ...dbAdmins.map((admin) => admin.createdAt),
+        ]),
+        icon: ShieldCheck,
+        color: "purple",
+      },
+      {
+        label: "Env Allowlist",
+        value: envAdmins.length,
+        trend: flatTrend(envAdmins.length),
+        icon: CheckCircle2,
+        color: "emerald",
+      },
+      {
+        label: "Database Admins",
+        value: dbAdmins.length,
+        trend: monthlyCumulativeTrend(dbAdmins.map((admin) => admin.createdAt)),
+        icon: Layers,
+        color: "amber",
+      },
       { label: "Access Security", value: "Strict", icon: Shield, color: "cyan" },
     ];
   }, [admins]);
