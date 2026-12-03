@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Eye,
@@ -186,7 +186,14 @@ export function TeamSection(props: TeamSectionProps) {
     setPreview,
   } = props;
   const [photoError, setPhotoError] = useState("");
+  const errorRef = useRef<HTMLDivElement>(null);
   const errors = [photoError, formError].filter(Boolean);
+
+  useEffect(() => {
+    if (errors.length === 0) return;
+    errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    errorRef.current?.focus({ preventScroll: true });
+  }, [photoError, formError]);
 
   return (
             <div className="space-y-4">
@@ -480,7 +487,13 @@ export function TeamSection(props: TeamSectionProps) {
                       )}
 
                       {errors.length > 0 && (
-                        <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-400">
+                        <div
+                          ref={errorRef}
+                          tabIndex={-1}
+                          role="alert"
+                          aria-live="assertive"
+                          className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-400 outline-none"
+                        >
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                           <div className="space-y-1">
                             {errors.map((error) => (
