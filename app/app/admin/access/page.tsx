@@ -144,10 +144,10 @@ export default function AccessRolesPage() {
       requiredPermission="access.roles.manage"
     >
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <Card className="h-fit rounded-2xl border-slate-800 bg-[#111726]">
-          <CardHeader className="border-b border-slate-800/80">
-            <CardTitle className="flex items-center gap-2 text-sm text-white">
-              <ShieldCheck className="h-4 w-4 text-indigo-400" />
+        <Card className="h-fit rounded-2xl border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]">
+          <CardHeader className="border-b border-slate-200 dark:border-slate-800/80">
+            <CardTitle className="flex items-center gap-2 text-sm text-slate-900 dark:text-white">
+              <ShieldCheck className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
               Roles
             </CardTitle>
           </CardHeader>
@@ -168,7 +168,7 @@ export default function AccessRolesPage() {
                       "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors",
                       selected === role.code
                         ? "bg-indigo-600 text-white"
-                        : "text-slate-300 hover:bg-slate-800",
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
                     )}
                     style={{ paddingLeft: `${12 + depth * 16}px` }}
                   >
@@ -177,7 +177,7 @@ export default function AccessRolesPage() {
                       <span
                         className={cn(
                           "block truncate font-mono text-[10px]",
-                          selected === role.code ? "text-indigo-100" : "text-slate-500",
+                          selected === role.code ? "text-indigo-100" : "text-slate-500 dark:text-slate-500",
                         )}
                       >
                         {role.code}
@@ -188,7 +188,7 @@ export default function AccessRolesPage() {
                         "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                         selected === role.code
                           ? "bg-white/20 text-white"
-                          : "bg-slate-800 text-slate-400",
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
                       )}
                     >
                       {role.effectivePermissions.length}
@@ -200,13 +200,13 @@ export default function AccessRolesPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-slate-800 bg-[#111726]">
-          <CardHeader className="border-b border-slate-800/80">
-            <CardTitle className="text-sm text-white">
+        <Card className="rounded-2xl border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]">
+          <CardHeader className="border-b border-slate-200 dark:border-slate-800/80">
+            <CardTitle className="text-sm text-slate-900 dark:text-white">
               {active ? `${active.name} permissions` : "Permissions"}
             </CardTitle>
             {active && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Direct grants: {active.permissions.length} · effective with inherited:{" "}
                 {active.effectivePermissions.length}
               </p>
@@ -214,7 +214,7 @@ export default function AccessRolesPage() {
           </CardHeader>
           <CardContent className="space-y-6 p-5">
             {error && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                 {error}
               </div>
             )}
@@ -224,7 +224,7 @@ export default function AccessRolesPage() {
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : !active ? (
-              <p className="text-sm text-slate-500">Select a role to see its permissions.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Select a role to see its permissions.</p>
             ) : (
               (Object.keys(grouped) as Array<keyof typeof grouped>).map((group) => (
                 <div key={group} className="space-y-2">
@@ -246,10 +246,10 @@ export default function AccessRolesPage() {
                           className={cn(
                             "flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-60",
                             direct
-                              ? "border-indigo-500/40 bg-indigo-500/10"
+                              ? "border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/10"
                               : inherited
-                                ? "border-emerald-500/25 bg-emerald-500/5"
-                                : "border-slate-800 bg-[#0B101B] hover:border-slate-700",
+                                ? "border-emerald-500/30 bg-emerald-50 dark:border-emerald-500/25 dark:bg-emerald-500/5"
+                                : "border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B101B] dark:hover:border-slate-700",
                           )}
                           title={
                             inherited
@@ -263,8 +263,8 @@ export default function AccessRolesPage() {
                               direct
                                 ? "border-indigo-400 bg-indigo-500 text-white"
                                 : inherited
-                                  ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
-                                  : "border-slate-600",
+                                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-600 dark:text-emerald-300"
+                                  : "border-slate-300 dark:border-slate-600",
                             )}
                           >
                             {busy ? (
@@ -274,7 +274,7 @@ export default function AccessRolesPage() {
                             ) : null}
                           </span>
                           <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-slate-200">
+                            <span className="block text-xs font-semibold text-slate-900 dark:text-slate-200">
                               {permission.name}
                             </span>
                             <span className="mt-0.5 block font-mono text-[10px] text-slate-500">
@@ -291,12 +291,12 @@ export default function AccessRolesPage() {
             )}
 
             {active && (
-              <div className="flex justify-end border-t border-slate-800/80 pt-4">
+              <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800/80">
                 <Button
                   variant="outline"
                   onClick={() => void load()}
                   disabled={Boolean(saving)}
-                  className="h-9 rounded-xl border-slate-700 bg-transparent text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
+                  className="h-9 rounded-xl border-slate-200 bg-transparent text-xs text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                 >
                   Refresh
                 </Button>
