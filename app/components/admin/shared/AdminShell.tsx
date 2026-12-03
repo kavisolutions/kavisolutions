@@ -88,10 +88,15 @@ export function AdminShell({
   const { session } = useAuth();
   const user = session?.user;
   const [searchVal, setSearchVal] = useState(globalSearchQuery);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [title]);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.image]);
 
   const activeBreadcrumb = breadcrumb || pill || "Workspace > Administration";
 
@@ -278,19 +283,26 @@ export function AdminShell({
             </button>
 
             {/* User Profile Avatar */}
-            <div className="flex items-center gap-2 pl-1">
-              {user?.image ? (
+            <Link
+              href="/admin/profile"
+              title="View / edit admin profile"
+              className="flex items-center gap-2 pl-1 transition-opacity hover:opacity-85"
+            >
+              {user?.image && !avatarFailed ? (
                 <img
                   src={user.image}
                   alt={user.name || "User"}
+                  onError={() => setAvatarFailed(true)}
                   className="h-9 w-9 rounded-full object-cover ring-2 ring-indigo-500/30"
                 />
               ) : (
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-xs font-bold text-white ring-2 ring-indigo-500/30">
-                  {user?.name ? user.name.slice(0, 2).toUpperCase() : "AD"}
+                  {user?.name
+                    ? user.name.slice(0, 2).toUpperCase()
+                    : user?.email?.slice(0, 2).toUpperCase() || "AD"}
                 </div>
               )}
-            </div>
+            </Link>
           </div>
         </header>
 
