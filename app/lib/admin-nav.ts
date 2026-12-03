@@ -62,6 +62,12 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
   label: "Services",
   items: [
     {
+      key: "service-admin",
+      label: "Admin management",
+      icon: Settings2,
+      href: "/admin",
+    },
+    {
       key: "service-web",
       label: "Web Development",
       icon: Globe,
