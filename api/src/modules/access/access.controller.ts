@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Post,
   Put,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
@@ -51,6 +52,15 @@ export class AccessController {
     return { roles, permissions };
   }
 
+  @Post("roles")
+  @AdminOnly()
+  @RequirePermission("access.roles.manage")
+  async createRole(
+    @Body() body: { name?: string; code?: string; parentCode?: string | null },
+  ) {
+    return this.access.createRole(body ?? {});
+  }
+
   @Put("roles/:code/permissions")
   @AdminOnly()
   @RequirePermission("access.roles.manage")
@@ -87,6 +97,16 @@ export class AccessController {
   @RequirePermission("access.admins.manage")
   async adminAccess(@Param("email") email: string) {
     return this.access.userAccessByEmail(email);
+  }
+
+  @Put("users/by-email/:email/role")
+  @AdminOnly()
+  @RequirePermission("access.admins.manage")
+  async setUserRoleByEmail(
+    @Param("email") email: string,
+    @Body() body: { roleCode?: string },
+  ) {
+    return this.access.setUserRole(email, String(body?.roleCode ?? ""));
   }
 
   @Put("users/:userId/permissions")

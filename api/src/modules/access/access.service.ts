@@ -1,5 +1,5 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { asc, eq, isNotNull, sql } from "drizzle-orm";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 
 import { env } from "@/config/env";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
@@ -13,7 +13,8 @@ import {
   user,
 } from "@/db/drizzle/schema";
 import type { SessionUser } from "@/auth/auth.types";
-import { parseAdminEmails } from "@/_shared/text";
+import { parseAdminEmails, sanitizeText } from "@/_shared/text";
+import { isUniqueViolation } from "@/_shared/team-helpers";
 
 export type AccessRoleDto = {
   id: number;
@@ -192,6 +193,59 @@ export class AccessService {
     return permissionRows;
   }
 
+  async createRole(input: {
+    name?: unknown;
+    code?: unknown;
+    parentCode?: unknown;
+  }): Promise<{ role: AccessRoleDto }> {
+    const name = sanitizeText(input.name, 80);
+    if (!name) throw new BadRequestException("Role name is required");
+
+    const derived = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    const code = (sanitizeText(input.code, 50) || derived).toLowerCase();
+    if (!/^[a-z][a-z0-9_]{1,48}$/.test(code)) {
+      throw new BadRequestException(
+        "Role code must start with a letter and contain only lowercase letters, numbers, and underscores",
+      );
+    }
+
+    const parentCode = sanitizeText(input.parentCode, 50).toLowerCase();
+    let parentId: number | null = null;
+    if (parentCode) {
+      const [parent] = await this.db
+        .select({ id: roles.id })
+        .from(roles)
+        .where(eq(roles.code, parentCode))
+        .limit(1);
+      if (!parent) throw new BadRequestException("Parent role was not found");
+      parentId = parent.id;
+    }
+
+    const [maxRow] = await this.db
+      .select({ sortOrder: roles.sortOrder })
+      .from(roles)
+      .orderBy(desc(roles.sortOrder))
+      .limit(1);
+    const sortOrder = (maxRow?.sortOrder ?? 0) + 1;
+
+    try {
+      await this.db.insert(roles).values({ code, name, parentId, sortOrder });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new BadRequestException("A role with that code or name already exists");
+      }
+      throw error;
+    }
+
+    const created = (await this.rolesWithPermissions()).find((role) => role.code === code);
+    if (!created) throw new NotFoundException("Role was not created");
+    return { role: created };
+  }
+
   async hasPortalAccess(user: SessionUser): Promise<boolean> {
     const access = await this.accessForUser(user, false);
     return access.permissions.includes("admin.portal");
@@ -366,7 +420,10 @@ export class AccessService {
     );
   }
 
-  async setUserRole(email: string, roleCode: string): Promise<{ ok: true }> {
+  async setUserRole(
+    email: string,
+    roleCode: string,
+  ): Promise<{ ok: true; userId: string }> {
     const normalized = email.trim().toLowerCase();
     const [role] = await this.db
       .select({ id: roles.id })
@@ -383,12 +440,12 @@ export class AccessService {
 
     if (!existing) {
       throw new NotFoundException(
-        "No login account exists for this email yet. Create the user before assigning an access role.",
+        "No login account exists for this email yet. Create the team member login first, then assign the role.",
       );
     }
 
     await this.db.update(user).set({ role: roleCode }).where(eq(user.id, existing.id));
-    return { ok: true };
+    return { ok: true, userId: existing.id };
   }
 
   async setExtraPermission(

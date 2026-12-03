@@ -35,7 +35,12 @@ export class AuthService {
       .where(eq(admins.email, email))
       .limit(1);
 
-    return Boolean(row);
+    if (!row) return false;
+
+    /* Legacy DB allowlist entries are full admins only while they do not
+       have a role-based admin account. Once a role grants admin.portal, the
+       role permissions govern the account instead. */
+    return !(await this.accessService.hasPortalAccess(user));
   }
 
   async isAdmin(user: SessionUser | null): Promise<boolean> {

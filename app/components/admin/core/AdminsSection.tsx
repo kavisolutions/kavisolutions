@@ -85,6 +85,11 @@ export function AdminsSection({ admins, onReload, notify, fail }: AdminsSectionP
   const [overrideEffect, setOverrideEffect] = useState<"grant" | "revoke">("grant");
   const [savingAccess, setSavingAccess] = useState(false);
   const [accessError, setAccessError] = useState("");
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignEmail, setAssignEmail] = useState("");
+  const [assignRole, setAssignRole] = useState("developer");
+  const [assignError, setAssignError] = useState("");
+  const [assigning, setAssigning] = useState(false);
 
   const loadAccess = useCallback(async (): Promise<Record<string, AccessAdmin>> => {
     const [adminsRes, rolesRes] = await Promise.all([
@@ -251,6 +256,48 @@ export function AdminsSection({ admins, onReload, notify, fail }: AdminsSectionP
     }
   };
 
+  const openAssign = () => {
+    setAssignEmail("");
+    setAssignRole(
+      accessRoles.find((role) => role.code === "developer")?.code ??
+        accessRoles.find((role) => role.effectivePermissions.includes("admin.portal"))?.code ??
+        accessRoles[0]?.code ??
+        "",
+    );
+    setAssignError("");
+    setAssignOpen(true);
+  };
+
+  const assignRoleByEmail = async () => {
+    const email = assignEmail.trim().toLowerCase();
+    if (!email || !assignRole || assigning) return;
+    setAssigning(true);
+    setAssignError("");
+    try {
+      const res = await fetch(
+        `/api/access/users/by-email/${encodeURIComponent(email)}/role`,
+        {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roleCode: assignRole }),
+        },
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAssignError(data?.error || "Could not assign the role.");
+        return;
+      }
+      notify("Access role assigned");
+      setAssignOpen(false);
+      await loadAccess();
+    } catch {
+      setAssignError("Could not reach the server. Try again.");
+    } finally {
+      setAssigning(false);
+    }
+  };
+
   const saveAccessRole = async () => {
     if (!accessTarget?.userId || !accessRoleDraft || savingAccess) return;
     setSavingAccess(true);
@@ -405,6 +452,106 @@ export function AdminsSection({ admins, onReload, notify, fail }: AdminsSectionP
                         ) : (
                           "Grant Access"
                         )}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Assign Role Modal */}
+              {assignOpen && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
+                  <div className="relative my-8 w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-700 shadow-2xl dark:border-slate-800 dark:bg-[#111726] dark:text-slate-200 sm:p-8">
+                    <div className="mb-6 flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800/80">
+                      <div>
+                        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
+                          <KeyRound className="h-4 w-4 text-indigo-500" />
+                          Assign access role
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          For an existing login user. Grants role-based admin access, not the
+                          full-admin allowlist.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAssignOpen(false)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                        aria-label="Close modal"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {assignError && (
+                      <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{assignError}</span>
+                      </div>
+                    )}
+
+                    <div className="space-y-4">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          User email *
+                        </label>
+                        <Input
+                          type="email"
+                          placeholder="developer@kavisolutions.in"
+                          value={assignEmail}
+                          autoFocus
+                          onChange={(event) => setAssignEmail(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void assignRoleByEmail();
+                            }
+                          }}
+                          className="border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700/80 dark:bg-[#0B101B]/80 dark:text-white dark:placeholder:text-slate-500"
+                        />
+                        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          The user must already have a login account. Create it from Team members
+                          when adding the member.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          Access role *
+                        </label>
+                        <Select value={assignRole} onValueChange={setAssignRole}>
+                          <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm text-slate-900 dark:border-slate-700/80 dark:bg-[#0B101B]/80 dark:text-white">
+                            <SelectValue placeholder="Select role" />
+                          </SelectTrigger>
+                          <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#111726] dark:text-white">
+                            {accessRoles
+                              .filter((role) =>
+                                role.effectivePermissions.includes("admin.portal"),
+                              )
+                              .map((role) => (
+                                <SelectItem key={role.code} value={role.code}>
+                                  {role.name} ({role.code})
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800/80">
+                      <Button
+                        variant="outline"
+                        onClick={() => setAssignOpen(false)}
+                        className="border-slate-200 bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={() => void assignRoleByEmail()}
+                        disabled={assigning || !assignEmail.trim() || !assignRole}
+                        className="bg-indigo-600 font-semibold text-white hover:bg-indigo-500"
+                      >
+                        {assigning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        Assign role
                       </Button>
                     </div>
                   </div>
@@ -582,6 +729,13 @@ export function AdminsSection({ admins, onReload, notify, fail }: AdminsSectionP
                   <Download className="h-4 w-4" />
                   Export
                 </button>
+                <Button
+                  variant="outline"
+                  onClick={openAssign}
+                  className="flex h-10 items-center gap-2 rounded-xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-[#131B2E] dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <KeyRound className="h-4 w-4" /> Assign role
+                </Button>
                 <Button
                   onClick={() => {
                     setAdminDraft({ email: "" });
