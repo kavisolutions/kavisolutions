@@ -117,3 +117,46 @@ export const isUniqueViolation = (error: unknown): boolean =>
   (error as { code?: string }).code === "23505";
 
 export const uuid = (): string => crypto.randomUUID();
+
+export type TeamTrends = {
+  members: number[];
+  assigned: number[];
+  unassigned: number[];
+  teams: number[];
+};
+
+/* Real cumulative trend from database timestamps. We only have creation
+   timestamps, so a member counts from the month they were added. Assigned uses
+   the member's current role/team state and their creation month; there is no
+   assignment-history table. */
+export const buildTeamTrends = (
+  members: TeamWithTeamName[],
+  teamCreatedAt: Date[],
+  months = 12,
+): TeamTrends => {
+  const now = new Date();
+  const ends = Array.from({ length: months }, (_, index) => {
+    const offset = months - 1 - index;
+    return new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset + 1, 0, 23, 59, 59, 999),
+    );
+  });
+
+  const cumulative = (dates: Date[]): number[] =>
+    ends.map((end) => dates.filter((date) => date.getTime() <= end.getTime()).length);
+
+  const memberDates = members.map((member) => member.createdAt);
+  const assignedDates = members
+    .filter((member) => Boolean(member.role || member.teamId))
+    .map((member) => member.createdAt);
+
+  const total = cumulative(memberDates);
+  const assigned = cumulative(assignedDates);
+
+  return {
+    members: total,
+    assigned,
+    unassigned: total.map((value, index) => value - assigned[index]),
+    teams: cumulative(teamCreatedAt),
+  };
+};

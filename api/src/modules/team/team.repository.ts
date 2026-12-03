@@ -24,6 +24,13 @@ export class TeamRepository {
     return findMemberById(this.db, id);
   }
 
+  async teamCreatedAt(): Promise<Date[]> {
+    const rows = await this.db
+      .select({ createdAt: teams.createdAt })
+      .from(teams);
+    return rows.map((row) => row.createdAt);
+  }
+
   async findByUserId(userId: string): Promise<TeamWithTeamName | null> {
     return findMemberByUserId(this.db, userId);
   }

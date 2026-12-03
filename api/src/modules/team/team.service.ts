@@ -18,6 +18,7 @@ import {
   sanitizeText,
 } from "@/_shared/text";
 import {
+  buildTeamTrends,
   readOrgOptions,
   readTeamSettings,
   toTeamMember,
@@ -36,10 +37,11 @@ export class TeamService {
   ) {}
 
   async list(user: SessionUser | null, isAdmin: boolean) {
-    const [rows, settings, options] = await Promise.all([
+    const [rows, settings, options, teamCreatedAt] = await Promise.all([
       this.repo.findAll(),
       readTeamSettings(this.db),
       readOrgOptions(this.db),
+      this.repo.teamCreatedAt(),
     ]);
 
     const own = user ? rows.find((row) => row.userId === user.id) ?? null : null;
@@ -48,6 +50,7 @@ export class TeamService {
       members: rows.map((row) => toTeamMember(row, isAdmin)),
       roles: options.roles,
       teams: options.teams,
+      trends: isAdmin ? buildTeamTrends(rows, teamCreatedAt) : null,
       settings: { tagline: settings.tagline, description: settings.description },
       isAdmin,
       member: own ? toTeamMember(own, true) : null,
