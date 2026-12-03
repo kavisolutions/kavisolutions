@@ -187,7 +187,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090E17] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#090E17] text-slate-900 dark:text-white">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -195,13 +195,13 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
 
   if (!session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090E17] px-4">
-        <Card className="w-full max-w-md border-slate-800 bg-[#111726] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#090E17] px-4">
+        <Card className="w-full max-w-md border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
           <CardHeader>
             <CardTitle>{service.label} admin</CardTitle>
           </CardHeader>
           <CardContent>
-            <Link href="/login?next=/admin" className="text-sm font-medium text-indigo-400 hover:underline">
+            <Link href="/login?next=/admin" className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
               Sign in to continue
             </Link>
           </CardContent>
@@ -223,6 +223,18 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
       ]}
       activeKey={tab}
       activeServiceKey={service.navKey}
+      requiredPermission={
+        {
+          web: "service.web",
+          mobile: "service.mobile",
+          product: "service.product",
+          marketing: "service.marketing",
+          "ai-blockchain": "service.ai_blockchain",
+          financial: "service.financial",
+          government: "service.government",
+          farms: "service.farms",
+        }[service.key]
+      }
       onNavigate={(key) => setTab(key as TabKey)}
       liveHref={service.liveHref}
       notice={notice}
@@ -232,7 +244,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
           <Button
             variant="outline"
             size="sm"
-            className="h-10 rounded-xl border-slate-700/60 bg-[#131B2E] text-slate-200 hover:bg-slate-800 hover:text-white"
+            className="h-10 rounded-xl border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
             onClick={() => void load()}
           >
             <RefreshCw className={cn("mr-2 h-4 w-4", loadingLeads && "animate-spin")} />
@@ -245,11 +257,11 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
         {tab === "overview" && (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-              <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+              <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-slate-200">Public page</CardTitle>
+                  <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Public page</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-400">
+                <CardContent className="space-y-3 text-sm text-slate-500 dark:text-slate-400">
                   <p>{service.description}</p>
                   <div className="flex items-center gap-2">
                     <Badge
@@ -257,8 +269,8 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                       className={cn(
                         "rounded-full",
                         pageEnabled
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                          : "border-amber-500/30 bg-amber-500/10 text-amber-300",
+                          ? "border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300",
                       )}
                     >
                       {pageEnabled === null ? "Loading" : pageEnabled ? "Published" : "Hidden"}
@@ -269,14 +281,14 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                     <Link
                       href={service.liveHref}
                       target="_blank"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
                       Open live page <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                     <button
                       type="button"
                       onClick={() => setTab("visibility")}
-                      className="text-xs font-semibold text-slate-300 hover:text-white"
+                      className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                     >
                       Manage visibility
                     </button>
@@ -284,21 +296,21 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+              <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-slate-200">Enquiries</CardTitle>
+                  <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Enquiries</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-400">
+                <CardContent className="space-y-3 text-sm text-slate-500 dark:text-slate-400">
                   {service.leadService ? (
                     <>
                       <p>
-                        <span className="text-2xl font-bold text-white">{activeLeads.length}</span>{" "}
+                        <span className="text-2xl font-bold text-slate-900 dark:text-white">{activeLeads.length}</span>{" "}
                         open leads in this service pipeline.
                       </p>
                       <button
                         type="button"
                         onClick={() => setTab("leads")}
-                        className="text-xs font-semibold text-indigo-400 hover:underline"
+                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         View enquiries
                       </button>
@@ -308,7 +320,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                       <p>This service uses the shared contact form, so it has no separate lead pipeline.</p>
                       <Link
                         href="/admin/leads?service=contact"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         Open contact leads <ArrowUpRight className="h-3.5 w-3.5" />
                       </Link>
@@ -317,18 +329,18 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+              <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm text-slate-200">Admin scope</CardTitle>
+                  <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Admin scope</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-400">
+                <CardContent className="space-y-3 text-sm text-slate-500 dark:text-slate-400">
                   <p>
                     The Workspace sidebar is scoped to this service. The Services list stays
                     available for switching to another admin area.
                   </p>
                   <Link
                     href="/admin"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                   >
                     Back to core workspace
                   </Link>
@@ -336,14 +348,14 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
               </Card>
             </div>
 
-            <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+            <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
               <CardHeader>
-                <CardTitle className="text-sm text-slate-200">Service page</CardTitle>
+                <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Service page</CardTitle>
               </CardHeader>
-              <CardContent className="text-sm text-slate-400">
+              <CardContent className="text-sm text-slate-500 dark:text-slate-400">
                 <p>
                   This admin screen is the service home for{" "}
-                  <span className="font-semibold text-white">{service.label}</span>. Use the
+                  <span className="font-semibold text-slate-900 dark:text-white">{service.label}</span>. Use the
                   Workspace items to review visibility and enquiries.
                 </p>
               </CardContent>
@@ -352,10 +364,10 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
         )}
 
         {tab === "leads" && (
-          <Card className="overflow-hidden rounded-2xl border-slate-800 bg-[#111726]">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-800">
+          <Card className="overflow-hidden rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-800">
               <div>
-                <CardTitle className="text-sm text-slate-200">
+                <CardTitle className="text-sm text-slate-900 dark:text-slate-200">
                   {service.leadService ? "Service enquiries" : "Service lead route"}
                 </CardTitle>
                 <p className="mt-1 text-xs text-slate-500">{service.label}</p>
@@ -363,7 +375,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
               {service.leadService && (
                 <Link
                   href={`/admin/leads?service=${service.leadService}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
                   Open full inbox <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
@@ -371,46 +383,46 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
             </CardHeader>
             <CardContent className="p-0">
               {!service.leadService ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  <Inbox className="mx-auto mb-3 h-7 w-7 text-slate-500" />
-                  <p className="font-medium text-white">No dedicated lead form for this service.</p>
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <Inbox className="mx-auto mb-3 h-7 w-7 text-slate-400 dark:text-slate-500" />
+                  <p className="font-medium text-slate-900 dark:text-white">No dedicated lead form for this service.</p>
                   <p className="mt-1 text-xs">
                     General project enquiries arrive through the shared contact form.
                   </p>
                   <Link
                     href="/admin/leads?service=contact"
-                    className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+                    className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                   >
                     Open contact leads <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               ) : loadingLeads ? (
-                <div className="flex h-40 items-center justify-center text-slate-400">
+                <div className="flex h-40 items-center justify-center text-slate-500 dark:text-slate-400">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading enquiries…
                 </div>
               ) : leads.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  <Mail className="mx-auto mb-3 h-7 w-7 text-slate-500" />
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <Mail className="mx-auto mb-3 h-7 w-7 text-slate-400 dark:text-slate-500" />
                   No enquiries yet for this service.
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-slate-800 hover:bg-transparent">
-                      <TableHead className="pl-6 text-slate-400">Contact</TableHead>
-                      <TableHead className="text-slate-400">Subject</TableHead>
-                      <TableHead className="text-slate-400">Status</TableHead>
-                      <TableHead className="pr-6 text-right text-slate-400">Received</TableHead>
+                    <TableRow className="border-slate-200 dark:border-slate-800 hover:bg-transparent">
+                      <TableHead className="pl-6 text-slate-500 dark:text-slate-400">Contact</TableHead>
+                      <TableHead className="text-slate-500 dark:text-slate-400">Subject</TableHead>
+                      <TableHead className="text-slate-500 dark:text-slate-400">Status</TableHead>
+                      <TableHead className="pr-6 text-right text-slate-500 dark:text-slate-400">Received</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {leads.slice(0, 20).map((lead) => (
-                      <TableRow key={lead.id} className="border-slate-800/70">
+                      <TableRow key={lead.id} className="border-slate-100 dark:border-slate-800/70">
                         <TableCell className="pl-6">
-                          <p className="font-medium text-white">{lead.name}</p>
-                          <p className="text-xs text-slate-400">{lead.email}</p>
+                          <p className="font-medium text-slate-900 dark:text-white">{lead.name}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{lead.email}</p>
                         </TableCell>
-                        <TableCell className="max-w-[320px] truncate text-slate-300">
+                        <TableCell className="max-w-[320px] truncate text-slate-700 dark:text-slate-300">
                           {lead.subject || lead.message}
                         </TableCell>
                         <TableCell>
@@ -423,7 +435,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                             {LEAD_STATUS_LABELS[lead.status]}
                           </span>
                         </TableCell>
-                        <TableCell className="pr-6 text-right text-slate-400">
+                        <TableCell className="pr-6 text-right text-slate-500 dark:text-slate-400">
                           {formatDate(lead.createdAt)}
                         </TableCell>
                       </TableRow>
@@ -436,9 +448,9 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
         )}
 
         {tab === "visibility" && (
-          <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+          <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
             <CardHeader>
-              <CardTitle className="text-sm text-slate-200">Public page visibility</CardTitle>
+              <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Public page visibility</CardTitle>
               <p className="text-xs text-slate-500">
                 Hiding this page makes {service.liveHref} return 404 and removes its navigation
                 links.
@@ -450,14 +462,14 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                   className={cn(
                     "flex h-10 w-10 items-center justify-center rounded-xl ring-1",
                     pageEnabled
-                      ? "bg-emerald-500/15 text-emerald-400 ring-emerald-500/25"
-                      : "bg-slate-800 text-slate-400 ring-slate-700",
+                      ? "bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20 dark:ring-emerald-500/25"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 ring-slate-200 dark:ring-slate-700",
                   )}
                 >
                   {pageEnabled ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     {pageEnabled === null ? "Loading…" : pageEnabled ? "Published" : "Hidden"}
                   </p>
                   <p className="text-xs text-slate-500">{service.liveHref}</p>

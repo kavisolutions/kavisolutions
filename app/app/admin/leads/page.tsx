@@ -42,6 +42,7 @@ import {
 } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -144,13 +145,6 @@ const buildQuery = (service: ServiceFilter, status: StatusFilter, search: string
 export default function LeadsAdminPage() {
   const { session, loading: authLoading } = useAuth();
 
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "dark";
-    const stored =
-      window.localStorage.getItem("kavi-theme") ||
-      window.localStorage.getItem("kavi-admin-theme");
-    return stored === "light" ? "light" : "dark";
-  });
   const [service, setService] = useState<ServiceFilter>(() => {
     if (typeof window === "undefined") return "all";
     const value = new URLSearchParams(window.location.search).get("service");
@@ -176,13 +170,6 @@ export default function LeadsAdminPage() {
     status: "new",
     notes: "",
   });
-
-  useEffect(() => {
-    window.localStorage.setItem("kavi-theme", theme);
-    window.localStorage.setItem("kavi-admin-theme", theme);
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.classList.toggle("dark", theme === "dark");
-  }, [theme]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -280,7 +267,13 @@ export default function LeadsAdminPage() {
   };
 
   const remove = async (lead: Lead) => {
-    if (!window.confirm(`Delete the lead from ${lead.name}? This cannot be undone.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete lead?",
+      description: `Delete the lead from ${lead.name}? This cannot be undone.`,
+      confirmLabel: "Delete lead",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setSaving(true);
     setError("");
 
@@ -391,11 +384,7 @@ export default function LeadsAdminPage() {
   const newLeadCount = counts.byStatus.new ?? leads.filter((lead) => lead.status === "new").length;
 
   return (
-    <div
-      id="admin-app"
-      data-theme={theme}
-      className={cn("admin-app min-h-screen bg-background text-foreground", theme === "dark" && "dark")}
-    >
+    <div id="admin-app" className="admin-app min-h-screen bg-background text-foreground">
       <AdminShell
         title="Lead Inbox"
         subtitle="Private client enquiries and submissions across all services"
@@ -415,6 +404,7 @@ export default function LeadsAdminPage() {
           ADMIN_SERVICES_GROUP,
         ]}
         activeKey={service}
+        requiredPermission="workspace.leads"
         onNavigate={(key) => changeService(key as ServiceFilter)}
         liveHref="/"
         notificationCount={newLeadCount}
@@ -428,7 +418,7 @@ export default function LeadsAdminPage() {
             <a
               href={`/api/leads/export.csv${exportQuery}`}
               download
-              className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+              className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-sm"
             >
               <Download className="h-4 w-4" />
               <span>Export</span>
@@ -437,7 +427,7 @@ export default function LeadsAdminPage() {
             <Button
               variant="outline"
               size="icon"
-              className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+              className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               title="Refresh leads"
               onClick={() => void load()}
             >
@@ -477,10 +467,10 @@ export default function LeadsAdminPage() {
             filters={
               <>
                 <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
-                  <SelectTrigger aria-label="Filter by status" className="h-10 w-[160px] sm:w-[180px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                  <SelectTrigger aria-label="Filter by status" className="h-10 w-[160px] sm:w-[180px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                  <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                     {STATUS_OPTIONS.map((option) => (
                       <SelectItem key={option.key} value={option.key}>
                         {option.label}
@@ -497,10 +487,10 @@ export default function LeadsAdminPage() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                  <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                     <SelectValue placeholder="10" />
                   </SelectTrigger>
-                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                  <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                     <SelectItem value="5">5</SelectItem>
                     <SelectItem value="10">10</SelectItem>
                     <SelectItem value="20">20</SelectItem>
@@ -512,28 +502,28 @@ export default function LeadsAdminPage() {
           />
 
           {/* Leads table */}
-          <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-xl shadow-black/20">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 shadow-sm dark:shadow-xl dark:shadow-black/20">
             <div className="p-0">
               {loading ? (
                 <div className="space-y-2 p-6">
                   {[0, 1, 2, 3, 4].map((row) => (
-                    <div key={row} className="h-12 animate-pulse rounded-xl bg-slate-800/50" />
+                    <div key={row} className="h-12 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800/50" />
                   ))}
                 </div>
               ) : leads.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
                   <div className="rounded-2xl bg-indigo-500/10 p-4 border border-indigo-500/20">
-                    <Inbox className="h-7 w-7 text-indigo-400" />
+                    <Inbox className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
                   </div>
-                  <h3 className="mt-4 text-sm font-semibold text-white">No leads here yet</h3>
-                  <p className="mt-1 max-w-sm text-xs text-slate-400">
+                  <h3 className="mt-4 text-sm font-semibold text-slate-900 dark:text-white">No leads here yet</h3>
+                  <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
                     Enquiries submitted from the public pages will appear in this inbox.
                   </p>
                   {(query || status !== "all") && (
                     <Button
                       variant="outline"
                       size="sm"
-                      className="mt-4 rounded-xl border-slate-700 bg-slate-800 text-slate-200 hover:text-white"
+                      className="mt-4 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
                       onClick={() => {
                         setQuery("");
                         setStatus("all");
@@ -547,7 +537,7 @@ export default function LeadsAdminPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[860px] text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-800/80 bg-[#0C121E]/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <tr className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-[#0C121E]/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="pl-6 pr-4 py-4">Contact</th>
                         {service === "all" && <th className="px-4 py-4">Service</th>}
                         <th className="px-4 py-4">Interest</th>
@@ -556,7 +546,7 @@ export default function LeadsAdminPage() {
                         <th className="pl-4 pr-6 py-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/50">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                       {paginatedLeads.map((lead) => {
                         const ServiceIcon = SERVICE_ICONS[lead.service] ?? Mail;
                         return (
@@ -570,16 +560,16 @@ export default function LeadsAdminPage() {
                                 openLead(lead);
                               }
                             }}
-                            className="cursor-pointer transition-colors hover:bg-slate-800/30 focus:bg-slate-800/30 focus:outline-none"
+                            className="cursor-pointer transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/30 focus:bg-slate-50/80 dark:focus:bg-slate-800/30 focus:outline-none"
                           >
                             <td className="pl-6 pr-4 py-4">
                               <div className="flex items-center gap-3.5">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/15 text-xs font-bold text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/20 dark:ring-indigo-500/25">
                                   {lead.name.slice(0, 2).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold leading-tight text-white">{lead.name}</p>
-                                  <p className="mt-0.5 truncate text-xs text-slate-400">
+                                  <p className="truncate font-semibold leading-tight text-slate-900 dark:text-white">{lead.name}</p>
+                                  <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                                     {lead.email || lead.phone || "—"}
                                   </p>
                                 </div>
@@ -587,18 +577,18 @@ export default function LeadsAdminPage() {
                             </td>
                             {service === "all" && (
                               <td className="px-4 py-4">
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/30 bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-300">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 dark:border-purple-500/30 bg-purple-50 dark:bg-purple-500/15 px-3 py-1 text-xs font-medium text-purple-700 dark:text-purple-300">
                                   <ServiceIcon className="h-3.5 w-3.5" />
                                   {LEAD_SERVICE_LABELS[lead.service] ?? lead.service}
                                 </span>
                               </td>
                             )}
                             <td className="px-4 py-4">
-                              <p className="max-w-[240px] truncate text-xs font-medium text-slate-200">
+                              <p className="max-w-[240px] truncate text-xs font-medium text-slate-700 dark:text-slate-200">
                                 {lead.subject || lead.kind || "General enquiry"}
                               </p>
                               {lead.organisation && (
-                                <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-slate-400">
+                                <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-slate-500 dark:text-slate-400">
                                   {lead.organisation}
                                 </p>
                               )}
@@ -615,13 +605,13 @@ export default function LeadsAdminPage() {
                               </Badge>
                             </td>
                             <td className="px-4 py-4">
-                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-400">
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                                 <CalendarDays className="h-3.5 w-3.5" />
                                 {formatDate(lead.createdAt)}
                               </span>
                             </td>
                             <td className="pl-4 pr-6 py-4 text-right">
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300">
                                 View
                                 <ArrowUpRight className="h-3.5 w-3.5" />
                               </span>
@@ -656,7 +646,7 @@ export default function LeadsAdminPage() {
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setSelectedId(null)}
           />
-          <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-slate-800 bg-[#111726] shadow-2xl text-slate-200">
+          <aside className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] shadow-2xl text-slate-900 dark:text-slate-200">
             <div className="flex items-center gap-3 border-b border-border px-5 py-4">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-blue-500/25 bg-blue-500/15 text-blue-400">
                 <Users className="h-5 w-5" />

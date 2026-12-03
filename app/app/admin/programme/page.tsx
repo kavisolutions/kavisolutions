@@ -226,6 +226,7 @@ export default function ProgrammeAdminPage() {
       breadcrumb="Services > Programme Operations"
       groups={NAV_GROUPS}
       activeKey={tab}
+      requiredPermission="workspace.programme"
       onNavigate={(key) => setTab(key as TabKey)}
       liveHref="/"
       actions={
@@ -234,7 +235,7 @@ export default function ProgrammeAdminPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] text-slate-200 hover:text-white hover:bg-slate-800"
+              className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Fellowship Admissions
             </Button>
@@ -242,7 +243,7 @@ export default function ProgrammeAdminPage() {
           <Button
             variant="outline"
             size="icon"
-            className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+            className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             onClick={() => void load()}
             disabled={loading}
             title="Refresh data"

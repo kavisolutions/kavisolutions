@@ -57,6 +57,7 @@ import {
   type SurveyorStatus,
 } from "@/lib/surveyors";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -208,9 +209,15 @@ function ObjectListEditor<T extends Record<string, unknown>>({
     notify(null);
   };
 
-  const remove = (index: number) => {
+  const remove = async (index: number) => {
     const title = fields[1] ? String(items[index]?.[fields[1].key] ?? "") : "";
-    if (!window.confirm(`Remove “${title || `${singular} ${index + 1}`}”?`)) return;
+    const confirmed = await confirmDialog({
+      title: `Remove ${singular.toLowerCase()}?`,
+      description: `Remove “${title || `${singular} ${index + 1}`}”?`,
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     stopEditing();
     onChange(items.filter((_, i) => i !== index));
   };
@@ -417,9 +424,15 @@ function VerticalsEditor({
     notify(null);
   };
 
-  const remove = (index: number) => {
+  const remove = async (index: number) => {
     const title = items[index]?.title || `Service ${index + 1}`;
-    if (!window.confirm(`Remove “${title}” from the survey services?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Remove survey service?",
+      description: `Remove “${title}” from the survey services?`,
+      confirmLabel: "Remove service",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     stopEditing();
     onChange(items.filter((_, i) => i !== index));
   };
@@ -1265,6 +1278,7 @@ export default function SurveyAdmin() {
         ADMIN_SERVICES_GROUP,
       ]}
       activeKey={tab}
+      requiredPermission="service.survey"
       activeServiceKey="service-survey"
       onNavigate={selectTab}
       liveHref="/survey"
@@ -1278,7 +1292,7 @@ export default function SurveyAdmin() {
       publishBusy={saving}
       actions={
         dirty ? (
-          <span className="hidden rounded bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-400 sm:inline">
+          <span className="hidden rounded bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-transparent px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 sm:inline">
             Unsaved Changes
           </span>
         ) : undefined
@@ -1300,13 +1314,13 @@ export default function SurveyAdmin() {
         ))}
       </div>
 
-      <section className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 p-6 shadow-sm">
         {renderTab()}
       </section>
 
       {CONTENT_TABS.includes(tab) && (
         <p className="mt-4 text-xs text-muted-foreground">
-          Changes go live on <Link href="/survey" className="underline hover:text-white">/survey</Link> only after you push changes.
+          Changes go live on <Link href="/survey" className="underline hover:text-slate-900 dark:hover:text-white">/survey</Link> only after you push changes.
         </p>
       )}
     </AdminShell>

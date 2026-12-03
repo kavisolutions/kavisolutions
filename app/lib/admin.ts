@@ -1,4 +1,8 @@
-export type AdminEntry = { email: string; source: "env" | "db"; createdAt?: string | null };
+export type AdminEntry = {
+  email: string;
+  source: "env" | "db" | "role";
+  createdAt?: string | null;
+};
 
 export const parseSurveyLeads = (value: string): { name: string; note: string }[] =>
   value

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/lib/access-context";
 import { authClient, useAuth } from "@/lib/auth-context";
 import GradientPicker from "@/components/GradientPicker";
 import SocialPanel from "@/components/admin/SocialPanel";
@@ -85,6 +86,7 @@ import {
 } from "@/components/admin/shared";
 import { ADMIN_SERVICES_GROUP } from "@/lib/admin-nav";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -96,6 +98,7 @@ import {
   Layers3,
   Layers,
   ShieldCheck,
+  KeyRound,
   Settings2,
   Building2,
   FolderKanban,
@@ -220,17 +223,17 @@ const friendlyCertificateError = (raw: string): string => {
 };
 
 const sections = [
-  { key: "team", label: "Team members", icon: Users, description: "Manage your public team directory and member profiles" },
-  { key: "roles", label: "Roles", icon: BriefcaseBusiness, description: "Define titles and job responsibilities" },
-  { key: "teams", label: "Teams", icon: Layers3, description: "Organize people into functional teams and departments" },
-  { key: "projects", label: "Projects", icon: FolderKanban, description: "Manage featured work, tech stacks, and live links" },
-  { key: "certificates", label: "Certificates", icon: Award, description: "Issue, revoke and reinstate verifiable certificates" },
-  { key: "survey", label: "Survey services", icon: BarChart3, description: "Manage the service cards shown on the survey and research page" },
-  { key: "surveyors", label: "Surveyors", icon: ClipboardList, description: "Review and verify the field surveyor network" },
-  { key: "enquiries", label: "Survey enquiries", icon: Inbox, description: "Client project enquiries from the survey page" },
-  { key: "social", label: "Social agent", icon: Sparkles, description: "Plan a year of images, generate captions and publish on schedule" },
-  { key: "admins", label: "Administrators", icon: ShieldCheck, description: "Control workspace access and administrative privileges" },
-  { key: "settings", label: "Settings", icon: Settings2, description: "Update company profile and public page metadata" },
+  { key: "team", label: "Team members", icon: Users, description: "Manage your public team directory and member profiles", permission: "workspace.team" },
+  { key: "roles", label: "Job titles", icon: BriefcaseBusiness, description: "Define titles and job responsibilities", permission: "workspace.role_titles" },
+  { key: "teams", label: "Teams", icon: Layers3, description: "Organize people into functional teams and departments", permission: "workspace.teams" },
+  { key: "projects", label: "Projects", icon: FolderKanban, description: "Manage featured work, tech stacks, and live links", permission: "workspace.projects" },
+  { key: "certificates", label: "Certificates", icon: Award, description: "Issue, revoke and reinstate verifiable certificates", permission: "workspace.certificates" },
+  { key: "survey", label: "Survey services", icon: BarChart3, description: "Manage the service cards shown on the survey and research page", permission: "service.survey" },
+  { key: "surveyors", label: "Surveyors", icon: ClipboardList, description: "Review and verify the field surveyor network", permission: "service.survey" },
+  { key: "enquiries", label: "Survey enquiries", icon: Inbox, description: "Client project enquiries from the survey page", permission: "service.survey" },
+  { key: "social", label: "Social agent", icon: Sparkles, description: "Plan a year of images, generate captions and publish on schedule", permission: "workspace.social" },
+  { key: "admins", label: "Administrators", icon: ShieldCheck, description: "Control workspace access and administrative privileges", permission: "access.admins.manage" },
+  { key: "settings", label: "Settings", icon: Settings2, description: "Update company profile and public page metadata", permission: "workspace.settings" },
 ] as const;
 
 type SectionKey = (typeof sections)[number]["key"];
@@ -263,16 +266,17 @@ const withCookies = (extra: RequestInit = {}): RequestInit => ({
 
 export default function AdminPage() {
   const { session, loading: authLoading } = useAuth();
+  const { can, loading: accessLoading, isAdmin: hasAdminAccess } = useAccess();
 
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [section, setSection] = useState<SectionKey>("team");
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    if (typeof window === "undefined") return "dark";
-    const stored =
-      window.localStorage.getItem("kavi-theme") ||
-      window.localStorage.getItem("kavi-admin-theme");
-    return stored === "light" ? "light" : "dark";
-  });
+
+  useEffect(() => {
+    if (accessLoading) return;
+    if (can(sectionByKey(section).permission)) return;
+    const next = sections.find((item) => can(item.permission));
+    if (next) setSection(next.key);
+  }, [accessLoading, section, can]);
 
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [teamTrends, setTeamTrends] = useState<TeamTrends | null>(null);
@@ -966,7 +970,7 @@ export default function AdminPage() {
       fetch("/api/locations", withCookies()),
     ]);
 
-    if ([teamRes, adminsRes].some((res) => res.status === 401 || res.status === 403)) {
+    if (teamRes.status === 401) {
       setIsAdmin(false);
       return;
     }
@@ -1014,7 +1018,7 @@ export default function AdminPage() {
 
   const initialize = useCallback(
     async (hasSession: boolean) => {
-      if (!hasSession) {
+      if (!hasSession || !hasAdminAccess) {
         setIsAdmin(false);
         return;
       }
@@ -1024,25 +1028,14 @@ export default function AdminPage() {
         setIsAdmin(false);
       }
     },
-    [loadAll],
+    [loadAll, hasAdminAccess],
   );
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || accessLoading) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader updates state after awaits
     void initialize(Boolean(session));
-  }, [authLoading, session, initialize]);
-
-  useEffect(() => {
-    window.localStorage.setItem("kavi-admin-theme", theme);
-    window.localStorage.setItem("kavi-theme", theme);
-    document.documentElement.dataset.theme = theme;
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, [theme]);
+  }, [authLoading, accessLoading, session, initialize]);
 
   useEffect(() => {
     if (!notice) return;
@@ -1165,7 +1158,13 @@ export default function AdminPage() {
   };
 
   const deleteProject = async (project: Project) => {
-    if (!window.confirm(`Delete project "${project.name}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete project?",
+      description: `Delete project "${project.name}"? This cannot be undone.`,
+      confirmLabel: "Delete project",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/projects?id=${project.id}`, { method: "DELETE", credentials: "include" });
@@ -1181,7 +1180,13 @@ export default function AdminPage() {
   };
 
   const deleteMember = async (member: TeamMember) => {
-    if (!window.confirm(`Remove ${member.name} from the team directory?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Remove team member?",
+      description: `Remove ${member.name} from the team directory?`,
+      confirmLabel: "Remove member",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/team/${member.id}`, { method: "DELETE", credentials: "include" });
@@ -1282,13 +1287,13 @@ export default function AdminPage() {
   };
 
   const reinstateCertificate = async (certificate: AdminCertificate) => {
-    if (
-      !window.confirm(
-        `Reinstate ${certificate.id}? Public verification will show it as valid again.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Reinstate certificate?",
+      description: `Reinstate ${certificate.id}? Public verification will show it as valid again.`,
+      confirmLabel: "Reinstate",
+      tone: "default",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch("/api/certificates/reinstate", {
@@ -1311,13 +1316,13 @@ export default function AdminPage() {
   };
 
   const deleteCertificate = async (certificate: AdminCertificate) => {
-    if (
-      !window.confirm(
-        `Delete ${certificate.id}? It will stop verifying immediately. The record is kept and can be restored from the Deleted filter.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Delete certificate?",
+      description: `Delete ${certificate.id}? It will stop verifying immediately. The record is kept and can be restored from the Deleted filter.`,
+      confirmLabel: "Delete certificate",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/certificates?id=${encodeURIComponent(certificate.id)}`, {
@@ -1401,13 +1406,13 @@ export default function AdminPage() {
   };
 
   const deleteCertificatePdf = async (certificate: AdminCertificate) => {
-    if (
-      !window.confirm(
-        `Remove the PDF attached to ${certificate.id}? The record stays and still verifies, but the document can no longer be downloaded.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Remove certificate PDF?",
+      description: `Remove the PDF attached to ${certificate.id}? The record stays and still verifies, but the document can no longer be downloaded.`,
+      confirmLabel: "Remove PDF",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/certificates/${encodeURIComponent(certificate.id)}/pdf`, {
@@ -1517,7 +1522,13 @@ export default function AdminPage() {
   const deleteSurveyVertical = async (index: number) => {
     const vertical = surveyContent.verticals[index];
     if (!vertical) return;
-    if (!window.confirm(`Remove "${vertical.title}" from the survey page?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Remove survey service?",
+      description: `Remove "${vertical.title}" from the survey page?`,
+      confirmLabel: "Remove service",
+      tone: "danger",
+    });
+    if (!confirmed) return;
 
     await persistSurveyContent(
       {
@@ -1672,13 +1683,13 @@ export default function AdminPage() {
   };
 
   const deleteSurveyor = async (surveyor: Surveyor) => {
-    if (
-      !window.confirm(
-        `Remove ${surveyor.name} from the surveyor network? This deletes the profile permanently.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Remove surveyor?",
+      description: `Remove ${surveyor.name} from the surveyor network? This deletes the profile permanently.`,
+      confirmLabel: "Remove surveyor",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/surveyors/${surveyor.id}`, {
@@ -1731,9 +1742,13 @@ export default function AdminPage() {
   };
 
   const deleteEnquiry = async (enquiry: SurveyEnquiry) => {
-    if (!window.confirm(`Delete the enquiry from ${enquiry.name}? This cannot be undone.`)) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Delete enquiry?",
+      description: `Delete the enquiry from ${enquiry.name}? This cannot be undone.`,
+      confirmLabel: "Delete enquiry",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/survey/enquiries/${enquiry.id}`, {
@@ -1830,7 +1845,13 @@ export default function AdminPage() {
   };
 
   const deleteRole = async (role: OrgRole) => {
-    if (!window.confirm(`Delete role "${role.name}"? Members with this role will be set to unassigned.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete role?",
+      description: `Delete role "${role.name}"? Members with this role will be set to unassigned.`,
+      confirmLabel: "Delete role",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/roles/${role.id}`, { method: "DELETE", credentials: "include" });
@@ -1879,7 +1900,13 @@ export default function AdminPage() {
   };
 
   const deleteOrgTeam = async (team: OrgTeam) => {
-    if (!window.confirm(`Delete team "${team.name}"? Members will be set to no team.`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete team?",
+      description: `Delete team "${team.name}"? Members will be set to no team.`,
+      confirmLabel: "Delete team",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError("");
 
     const res = await fetch(`/api/teams/${team.id}`, { method: "DELETE", credentials: "include" });
@@ -2063,14 +2090,15 @@ export default function AdminPage() {
           items: [
             ...WORKSPACE_SECTIONS.filter((key) => key !== "admins" && key !== "settings").map((key) => {
               const item = sectionByKey(key);
-              return { key, label: item.label, icon: item.icon, count: sectionCount(key) };
+              return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
             }),
-            { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-            { key: "social", label: "Social agent", icon: Sparkles },
-            { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme" },
+            { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads", permission: "workspace.leads" },
+            { key: "social", label: "Social agent", icon: Sparkles, permission: "workspace.social" },
+            { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
+            { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
             ...WORKSPACE_SECTIONS.filter((key) => key === "admins" || key === "settings").map((key) => {
               const item = sectionByKey(key);
-              return { key, label: item.label, icon: item.icon, count: sectionCount(key) };
+              return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
             }),
           ],
         },
@@ -2080,6 +2108,7 @@ export default function AdminPage() {
         },
       ]}
       activeKey={section}
+      requiredPermission={sectionByKey(section).permission}
       onNavigate={selectSection}
       liveHref="/team"
       actions={
@@ -2089,7 +2118,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={exportMembersCsv}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2112,7 +2141,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={exportProjectsCsv}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2136,7 +2165,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={downloadCertificatesCsv}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2159,7 +2188,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={exportRolesCsv}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2182,7 +2211,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={exportTeamsCsv}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2205,7 +2234,7 @@ export default function AdminPage() {
               <button
                 type="button"
                 onClick={exportSettingsJson}
-                className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+                className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-xs dark:shadow-sm"
               >
                 <Download className="h-4 w-4" />
                 <span>Export</span>
@@ -2223,7 +2252,7 @@ export default function AdminPage() {
           <Link
             href="/team"
             target="_blank"
-            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/60 bg-[#131B2E] text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Live team page"
           >
             <ExternalLink className="h-4 w-4" />

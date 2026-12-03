@@ -54,6 +54,7 @@ import {
 } from "@/components/admin/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { promptDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -379,9 +380,15 @@ export default function FellowshipApplicationsAdmin() {
 
   const removeApplication = async () => {
     if (!selected) return;
-    const confirmation = window.prompt(
-      `Type DELETE to permanently delete ${selected.name}'s application and related records.`,
-    );
+    const confirmation = await promptDialog({
+      title: "Delete application?",
+      description: `Permanently delete ${selected.name}'s application and related records. This cannot be undone.`,
+      label: "Type DELETE to confirm",
+      placeholder: "DELETE",
+      requiredValue: "DELETE",
+      confirmLabel: "Delete application",
+      tone: "danger",
+    });
     if (confirmation !== "DELETE") return;
     setSaving(true);
     setError("");
@@ -564,6 +571,7 @@ export default function FellowshipApplicationsAdmin() {
       groups={NAV_GROUPS}
       activeKey={tab}
       activeServiceKey="service-fellowship"
+      requiredPermission="service.fellowship"
       onNavigate={(key) => {
         setTab(
           key as
@@ -586,7 +594,7 @@ export default function FellowshipApplicationsAdmin() {
           <button
             type="button"
             onClick={exportApplicationsCsv}
-            className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] hover:bg-slate-800 text-sm font-medium text-slate-200 flex items-center gap-2 transition-all shadow-sm"
+            className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-all shadow-sm"
           >
             <Download className="h-4 w-4" />
             <span>Export</span>
@@ -599,7 +607,7 @@ export default function FellowshipApplicationsAdmin() {
             disabled={loading}
             title="Refresh applications"
             aria-label="Refresh applications"
-            className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+            className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
           >
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
           </Button>
@@ -630,14 +638,14 @@ export default function FellowshipApplicationsAdmin() {
 
       {tab === "applications" && (
         <div className="space-y-4">
-          <Card className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-            <CardHeader className="border-b border-slate-800/80 p-5">
+          <Card className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 shadow-sm">
+            <CardHeader className="border-b border-slate-200 dark:border-slate-800/80 p-5">
               <SectionHeader
                 icon={Settings2}
                 title="Cohort and policy terms"
                 description="These values appear in the public “Cohort terms” panel and guide."
               >
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                   {policyOpen ? "Hide" : "Edit terms"}
                   <Switch
                     checked={policyOpen}
@@ -670,7 +678,7 @@ export default function FellowshipApplicationsAdmin() {
                           setPolicyDraft({ ...policyDraft, [key]: event.target.value })
                         }
                         rows={3}
-                        className="w-full resize-y rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3 py-2 text-xs text-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                        className="w-full resize-y rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0B101B]/80 px-3 py-2 text-xs text-slate-900 dark:text-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                       />
                     </label>
                   ))}
@@ -681,7 +689,7 @@ export default function FellowshipApplicationsAdmin() {
                       onChange={(event) =>
                         setPolicyDraft({ ...policyDraft, nextIntake: event.target.value })
                       }
-                      className="rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-white"
+                      className="rounded-xl border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0B101B]/80 text-slate-900 dark:text-white"
                     />
                   </label>
                   <label className="block">
@@ -691,12 +699,12 @@ export default function FellowshipApplicationsAdmin() {
                       onChange={(event) =>
                         setPolicyDraft({ ...policyDraft, seats: event.target.value })
                       }
-                      className="rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-white"
+                      className="rounded-xl border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0B101B]/80 text-slate-900 dark:text-white"
                     />
                   </label>
                 </div>
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
-                  <span className="text-[11px] text-slate-400">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800/80 pt-4">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
                     {policy?.updatedAt
                       ? `Last updated ${new Date(policy.updatedAt).toLocaleString()}`
                       : "Using default terms"}
@@ -726,10 +734,10 @@ export default function FellowshipApplicationsAdmin() {
             filters={
               <>
                 <Select value={stageFilter} onValueChange={setStageFilter}>
-                  <SelectTrigger className="h-10 w-[150px] sm:w-[170px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                  <SelectTrigger className="h-10 w-[150px] sm:w-[170px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                     <SelectValue placeholder="All stages" />
                   </SelectTrigger>
-                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                  <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                     <SelectItem value="all">All stages</SelectItem>
                     {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
                       <SelectItem key={stage} value={stage}>
@@ -746,10 +754,10 @@ export default function FellowshipApplicationsAdmin() {
                     setAppPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                  <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                     <SelectValue placeholder="10" />
                   </SelectTrigger>
-                  <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                  <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                     <SelectItem value="5">5</SelectItem>
                     <SelectItem value="10">10</SelectItem>
                     <SelectItem value="20">20</SelectItem>
@@ -761,7 +769,7 @@ export default function FellowshipApplicationsAdmin() {
           />
 
           {checkedIDs.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 p-3">
               <Badge className="rounded-full bg-indigo-600 text-white">
                 {checkedIDs.length} selected
               </Badge>
@@ -771,10 +779,10 @@ export default function FellowshipApplicationsAdmin() {
                   setBulkStage(value as FellowshipApplicationStage)
                 }
               >
-                <SelectTrigger className="h-8 w-[160px] rounded-xl border-slate-700 bg-[#111726] text-xs text-white">
+                <SelectTrigger className="h-8 w-[160px] rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111726] text-xs text-slate-900 dark:text-white">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                   {FELLOWSHIP_APPLICATION_STAGES.map((stage) => (
                     <SelectItem key={stage} value={stage}>
                       {FELLOWSHIP_STAGE_LABELS[stage]}
@@ -799,7 +807,7 @@ export default function FellowshipApplicationsAdmin() {
                 title="Clear selection"
                 aria-label="Clear selection"
                 onClick={() => setCheckedIDs([])}
-                className="h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                className="h-8 w-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -807,26 +815,26 @@ export default function FellowshipApplicationsAdmin() {
           )}
 
           <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
-            <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 overflow-hidden shadow-sm dark:shadow-xl dark:shadow-black/20">
               <Table>
-                <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
-                  <TableRow className="border-slate-800/80 hover:bg-transparent">
+                <TableHeader className="bg-slate-50 dark:bg-[#0C121E]/60 border-b border-slate-200 dark:border-slate-800/80">
+                  <TableRow className="border-slate-200 dark:border-slate-800/80 hover:bg-transparent">
                     <TableHead className="w-10 pl-6 py-4">
                       <span className="sr-only">Select</span>
                     </TableHead>
-                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Applicant
                     </TableHead>
-                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">
+                    <TableHead className="py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Stage
                     </TableHead>
-                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-400 md:table-cell">
+                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 md:table-cell">
                       Track
                     </TableHead>
-                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-400 sm:table-cell">
+                    <TableHead className="hidden py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:table-cell">
                       Applied
                     </TableHead>
-                    <TableHead className="w-14 pr-6 py-4 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">
+                    <TableHead className="w-14 pr-6 py-4 text-right font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Action
                     </TableHead>
                   </TableRow>
@@ -842,7 +850,7 @@ export default function FellowshipApplicationsAdmin() {
                     <TableRow className="hover:bg-transparent">
                       <TableCell
                         colSpan={6}
-                        className="h-36 text-center text-sm text-slate-400"
+                        className="h-36 text-center text-sm text-slate-500 dark:text-slate-400"
                       >
                         No applications match this view.
                       </TableCell>
@@ -857,8 +865,8 @@ export default function FellowshipApplicationsAdmin() {
                           data-state={active ? "selected" : undefined}
                           onClick={() => select(application)}
                           className={cn(
-                            "cursor-pointer border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors",
-                            active && "bg-indigo-500/10",
+                            "cursor-pointer border-b border-slate-100 dark:border-slate-800/50 hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors",
+                            active && "bg-indigo-50 dark:bg-indigo-500/10",
                           )}
                         >
                           <TableCell
@@ -876,19 +884,19 @@ export default function FellowshipApplicationsAdmin() {
                                     : current.filter((id) => id !== application.id),
                                 )
                               }
-                              className="h-4 w-4 rounded border-slate-700 accent-indigo-600"
+                              className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 accent-indigo-600"
                             />
                           </TableCell>
                           <TableCell className="py-4">
                             <div className="flex items-center gap-3.5">
-                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 dark:bg-indigo-500/15 text-xs font-bold text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/20 dark:ring-indigo-500/25">
                                 {initials(application.name)}
                               </span>
                               <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-white">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                                   {application.name}
                                 </p>
-                                <p className="truncate font-mono text-[11px] text-slate-400 mt-0.5">
+                                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                   {application.reference} · {application.email}
                                 </p>
                               </div>
@@ -907,10 +915,10 @@ export default function FellowshipApplicationsAdmin() {
                               {FELLOWSHIP_STAGE_LABELS[application.stage]}
                             </Badge>
                           </TableCell>
-                          <TableCell className="hidden py-4 text-xs text-slate-300 md:table-cell">
+                          <TableCell className="hidden py-4 text-xs text-slate-600 dark:text-slate-300 md:table-cell">
                             {application.track}
                           </TableCell>
-                          <TableCell className="hidden py-4 text-xs text-slate-400 sm:table-cell">
+                          <TableCell className="hidden py-4 text-xs text-slate-500 dark:text-slate-400 sm:table-cell">
                             {new Date(application.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell className="pr-6 py-4 text-right">
@@ -922,7 +930,7 @@ export default function FellowshipApplicationsAdmin() {
                                 event.stopPropagation();
                                 select(application);
                               }}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
                             >
                               <ChevronRight className="h-4 w-4" />
                             </button>
@@ -944,8 +952,8 @@ export default function FellowshipApplicationsAdmin() {
               />
             </div>
 
-            <Card className="h-fit rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-xl shadow-black/20 lg:sticky lg:top-6">
-              <CardHeader className="border-b border-slate-800/80 bg-slate-900/40 p-5">
+            <Card className="h-fit rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 shadow-sm dark:shadow-xl dark:shadow-black/20 lg:sticky lg:top-6">
+              <CardHeader className="border-b border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/40 p-5">
                 <SectionHeader
                   icon={UserRound}
                   title={
@@ -955,7 +963,7 @@ export default function FellowshipApplicationsAdmin() {
               </CardHeader>
               <CardContent className="p-5">
                 {!selected || !draft ? (
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     Choose an application to see motivation, commitments and
                     update its stage.
                   </p>
