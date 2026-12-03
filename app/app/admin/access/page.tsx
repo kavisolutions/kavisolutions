@@ -37,18 +37,6 @@ const groupFor = (code: string): "Access" | "Workspace" | "Services" => {
   return "Services";
 };
 
-const roleDepth = (role: AccessRole, byCode: Map<string, AccessRole>): number => {
-  let depth = 0;
-  let current: AccessRole | undefined = role;
-  const seen = new Set<string>();
-  while (current?.parentCode && !seen.has(current.code)) {
-    seen.add(current.code);
-    current = byCode.get(current.parentCode);
-    if (current) depth += 1;
-  }
-  return depth;
-};
-
 export default function AccessRolesPage() {
   const [roles, setRoles] = useState<AccessRole[]>([]);
   const [permissions, setPermissions] = useState<AccessPermission[]>([]);
@@ -158,7 +146,6 @@ export default function AccessRolesPage() {
               </div>
             ) : (
               roles.map((role) => {
-                const depth = roleDepth(role, roleByCode);
                 return (
                   <button
                     key={role.code}
@@ -170,7 +157,6 @@ export default function AccessRolesPage() {
                         ? "bg-indigo-600 text-white"
                         : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
                     )}
-                    style={{ paddingLeft: `${12 + depth * 16}px` }}
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-semibold">{role.name}</span>
