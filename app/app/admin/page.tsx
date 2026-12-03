@@ -2228,16 +2228,6 @@ export default function AdminPage() {
           >
             <ExternalLink className="h-4 w-4" />
           </Link>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-slate-800"
-            title="Sign out"
-            aria-label="Sign out"
-            onClick={() => authClient.signOut()}
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
         </div>
       }
       kpiStrip={

@@ -1,22 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Bell,
   ChevronRight,
   ExternalLink,
   Layers3,
+  LogOut,
   Moon,
   Rocket,
-  Search,
   Sun,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
 import { useTheme } from "@/components/ThemeProvider";
-import { useAuth } from "@/lib/auth-context";
+import { authClient, useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 
 export type AdminNavItem = {
@@ -57,8 +58,6 @@ export type AdminShellProps = {
   liveHref?: string;
   notice?: string;
   error?: string;
-  globalSearchQuery?: string;
-  onGlobalSearchChange?: (query: string) => void;
 };
 
 export function AdminShell({
@@ -81,14 +80,14 @@ export function AdminShell({
   liveHref = "/",
   notice,
   error,
-  globalSearchQuery = "",
-  onGlobalSearchChange,
 }: AdminShellProps) {
   const { theme, setTheme } = useTheme();
   const { session } = useAuth();
   const user = session?.user;
-  const [searchVal, setSearchVal] = useState(globalSearchQuery);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -97,6 +96,32 @@ export function AdminShell({
   useEffect(() => {
     setAvatarFailed(false);
   }, [user?.image]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setProfileOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
+
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+    } finally {
+      window.location.href = "/login";
+    }
+  };
 
   const activeBreadcrumb = breadcrumb || pill || "Workspace > Administration";
 
@@ -237,24 +262,9 @@ export function AdminShell({
       {/* 2. MAIN LAYOUT AREA */}
       <div className="lg:pl-64 flex flex-col min-h-screen">
         {/* Top Header Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-800/60 bg-[#090E17]/95 px-6 backdrop-blur-md lg:px-10">
-          {/* Global Search Bar */}
-          <div className="relative w-full max-w-sm sm:max-w-md">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchVal}
-              onChange={(e) => {
-                setSearchVal(e.target.value);
-                onGlobalSearchChange?.(e.target.value);
-              }}
-              placeholder="Search anything... (⌘ + K)"
-              className="h-10 w-full rounded-xl border border-slate-800 bg-[#111726]/80 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 transition-all"
-            />
-          </div>
-
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-end border-b border-slate-800/60 bg-[#090E17]/95 px-6 backdrop-blur-md lg:px-10">
           {/* Right Action Icons: Theme Toggle, Notifications, User Profile */}
-          <div className="flex items-center gap-3 ml-4 shrink-0">
+          <div className="flex shrink-0 items-center gap-3">
             {/* Theme Toggle */}
             <button
               type="button"
@@ -282,27 +292,65 @@ export function AdminShell({
               )}
             </button>
 
-            {/* User Profile Avatar */}
-            <Link
-              href="/admin/profile"
-              title="View / edit admin profile"
-              className="flex items-center gap-2 pl-1 transition-opacity hover:opacity-85"
-            >
-              {user?.image && !avatarFailed ? (
-                <img
-                  src={user.image}
-                  alt={user.name || "User"}
-                  onError={() => setAvatarFailed(true)}
-                  className="h-9 w-9 rounded-full object-cover ring-2 ring-indigo-500/30"
-                />
-              ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-xs font-bold text-white ring-2 ring-indigo-500/30">
-                  {user?.name
-                    ? user.name.slice(0, 2).toUpperCase()
-                    : user?.email?.slice(0, 2).toUpperCase() || "AD"}
+            {/* User Profile Dropdown */}
+            <div ref={profileRef} className="relative pl-1">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={profileOpen}
+                title="Profile menu"
+                className="flex items-center gap-2 rounded-full transition-opacity hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-[#0C121E]"
+              >
+                {user?.image && !avatarFailed ? (
+                  <img
+                    src={user.image}
+                    alt={user.name || "User"}
+                    onError={() => setAvatarFailed(true)}
+                    className="h-9 w-9 rounded-full object-cover ring-2 ring-indigo-500/30"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-xs font-bold text-white ring-2 ring-indigo-500/30">
+                    {user?.name
+                      ? user.name.slice(0, 2).toUpperCase()
+                      : user?.email?.slice(0, 2).toUpperCase() || "AD"}
+                  </div>
+                )}
+              </button>
+
+              {profileOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+10px)] z-50 w-56 overflow-hidden rounded-2xl border border-slate-800 bg-[#111726] p-1.5 shadow-2xl shadow-black/50"
+                >
+                  <div className="border-b border-slate-800/80 px-3 py-2.5">
+                    <p className="truncate text-xs font-semibold text-white">
+                      {user?.name || "Administrator"}
+                    </p>
+                    <p className="truncate text-[10px] text-slate-500">{user?.email}</p>
+                  </div>
+                  <Link
+                    href="/admin/profile"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+                  >
+                    <UserRound className="h-4 w-4 text-slate-400" />
+                    View profile
+                  </Link>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void signOut()}
+                    disabled={signingOut}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-60"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    {signingOut ? "Logging out…" : "Log out"}
+                  </button>
                 </div>
               )}
-            </Link>
+            </div>
           </div>
         </header>
 
