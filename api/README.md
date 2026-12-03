@@ -119,8 +119,9 @@ session cookie (same origin). Sign-in: `POST /api/auth/sign-in/email`.
 ## MinIO
 
 `docker-compose.yml` starts MinIO and creates the `avatars` bucket with public read.
-In production point `S3_ENDPOINT` at your MinIO instance and set `S3_PUBLIC_URL` to the
-public URL served by Nginx (e.g. `https://cdn.kavisolutions.in/avatars`).
+Avatar uploads return same-origin `/avatars/<key>` URLs. Production Nginx must
+proxy `location /avatars/` to MinIO; local Next.js proxies it through
+`MINIO_PUBLIC_URL`. `S3_PUBLIC_URL` remains only as a legacy configuration key.
 
 Certificate PDFs use a second bucket, `S3_CERTIFICATES_BUCKET` (default
 `certificates`). It is created automatically and is **deliberately private**:

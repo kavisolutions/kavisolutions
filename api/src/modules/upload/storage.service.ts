@@ -76,8 +76,10 @@ export class StorageService implements OnModuleInit {
   }
 
   publicUrl(key: string): string {
-    const base = env.S3_PUBLIC_URL.replace(/\/+$/, "");
-    return `${base}/${key.replace(/^\/+/, "")}`;
+    /* Same-origin path. Production nginx proxies /avatars/ to MinIO; local
+       Next.js proxies it through the rewrite in app/next.config.ts. This keeps
+       browser-visible image URLs independent of the internal MinIO host. */
+    return `/avatars/${key.replace(/^\/+/, "")}`;
   }
 
   async upload(key: string, body: Buffer, contentType: string): Promise<string> {
