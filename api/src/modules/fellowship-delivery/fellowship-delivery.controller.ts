@@ -10,7 +10,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -30,6 +30,7 @@ export class FellowshipDeliveryController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(
     @Query("applicationId") applicationId?: string,
@@ -43,6 +44,7 @@ export class FellowshipDeliveryController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async create(
     @Body() body: CreateFellowshipDeliveryReviewDto,
@@ -62,6 +64,7 @@ export class FellowshipDeliveryController {
 
   @Patch(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async update(
     @Param("id") id: string,
@@ -82,6 +85,7 @@ export class FellowshipDeliveryController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async remove(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.service.remove(id);

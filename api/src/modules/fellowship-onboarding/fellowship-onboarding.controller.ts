@@ -14,7 +14,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -36,6 +36,7 @@ export class FellowshipOnboardingController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list() {
     return this.service.list();
@@ -43,6 +44,7 @@ export class FellowshipOnboardingController {
 
   @Get(":applicationId")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async get(@Param("applicationId") applicationId: string) {
     return this.service.get(applicationId);
@@ -50,6 +52,7 @@ export class FellowshipOnboardingController {
 
   @Put(":applicationId")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async upsert(
     @Param("applicationId") applicationId: string,
@@ -70,6 +73,7 @@ export class FellowshipOnboardingController {
 
   @Get(":applicationId/documents")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async listDocuments(@Param("applicationId") applicationId: string) {
     return this.documents.list(applicationId);
@@ -77,6 +81,7 @@ export class FellowshipOnboardingController {
 
   @Post(":applicationId/documents")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   @ApiConsumes("multipart/form-data")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024 } }))
@@ -106,6 +111,7 @@ export class FellowshipOnboardingController {
 
   @Patch("documents/:id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async updateDocument(
     @Param("id") id: string,
@@ -126,6 +132,7 @@ export class FellowshipOnboardingController {
 
   @Get("documents/:id/file")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async downloadDocument(@Param("id") id: string) {
     const { row, body } = await this.documents.download(id);
@@ -138,6 +145,7 @@ export class FellowshipOnboardingController {
 
   @Delete("documents/:id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async deleteDocument(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.documents.remove(id);

@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import {
   DraftMediaDto,
   ImportDriveMediaDto,
@@ -26,6 +26,7 @@ import { SocialService } from "@/modules/social/social.service";
 @ApiTags("social")
 @Controller("admin/social")
 @AdminOnly()
+@RequirePermission("workspace.social")
 @ApiBearerAuth()
 export class SocialController {
   constructor(private readonly service: SocialService) {}

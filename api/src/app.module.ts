@@ -7,6 +7,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "@/auth/auth.module";
 import { AuthController } from "@/auth/auth.controller";
 import { DrizzleModule } from "@/db/drizzle/drizzle.module";
+import { AccessModule } from "@/modules/access/access.module";
 import { AdminsModule } from "@/modules/admins/admins.module";
 import { CertificatesModule } from "@/modules/certificates/certificates.module";
 import { ContactModule } from "@/modules/contact/contact.module";
@@ -64,6 +65,7 @@ import { WhatsAppModule } from "@/modules/whatsapp/whatsapp.module";
     }),
     ScheduleModule.forRoot(),
     DrizzleModule,
+    AccessModule,
     AuthModule,
     HealthModule,
     TeamModule,

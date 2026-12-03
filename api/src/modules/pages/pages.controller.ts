@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Patch } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { UpdatePagesDto } from "@/modules/pages/dto/update-pages.dto";
 import { PagesService } from "@/modules/pages/pages.service";
 
@@ -22,6 +22,7 @@ export class PagesController {
 
   @Patch()
   @AdminOnly()
+  @RequirePermission("workspace.settings")
   @ApiBearerAuth()
   async update(@Body() body: UpdatePagesDto) {
     return this.service.update(body);

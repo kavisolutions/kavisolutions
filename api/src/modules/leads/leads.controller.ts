@@ -10,12 +10,13 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { UpdateLeadDto } from "@/modules/leads/dto/update-lead.dto";
 import { LeadsService } from "@/modules/leads/leads.service";
 
 @ApiTags("leads")
 @AdminOnly()
+@RequirePermission("workspace.leads")
 @ApiBearerAuth()
 @Controller("leads")
 export class LeadsController {

@@ -5,7 +5,7 @@ import type { Response } from "express";
 
 import { isCertificateId, normalizeCertificateId } from "@/_shared/certificates";
 import { sniffFileType } from "@/_shared/file-sniff";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import {
   CertificateIdDto,
   CreateCertificateDto,
@@ -45,6 +45,7 @@ export class CertificatesController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async list(@Query("includeDeleted") includeDeleted?: string) {
     return this.service.list({ includeDeleted: includeDeleted === "true" });
@@ -52,6 +53,7 @@ export class CertificatesController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async create(@Body() body: CreateCertificateDto) {
     return this.service.create(body);
@@ -59,6 +61,7 @@ export class CertificatesController {
 
   @Post("revoke")
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async revoke(@Body() body: RevokeCertificateDto) {
     return this.service.revoke(body);
@@ -66,6 +69,7 @@ export class CertificatesController {
 
   @Post("reinstate")
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async reinstate(@Body() body: ReinstateCertificateDto) {
     return this.service.reinstate(body);
@@ -74,6 +78,7 @@ export class CertificatesController {
   /* Soft delete — the record is hidden and stops verifying, but is recoverable. */
   @Delete()
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async remove(@Query() query: CertificateIdDto) {
     return this.service.remove(query);
@@ -81,6 +86,7 @@ export class CertificatesController {
 
   @Post("restore")
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async restore(@Body() body: CertificateIdDto) {
     return this.service.restore(body);
@@ -90,6 +96,7 @@ export class CertificatesController {
 
   @Post(":id/pdf")
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   @ApiConsumes("multipart/form-data")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_PDF_SIZE } }))
@@ -133,6 +140,7 @@ export class CertificatesController {
 
   @Delete(":id/pdf")
   @AdminOnly()
+  @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
   async deletePdf(@Param("id") id: string) {
     return this.service.removePdf(id);

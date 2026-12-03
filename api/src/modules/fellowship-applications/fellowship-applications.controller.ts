@@ -21,7 +21,7 @@ import {
   sendFellowshipStageUpdateEmail,
   sendFellowshipTemplateEmail,
 } from "@/_shared/mailer";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -158,6 +158,7 @@ export class FellowshipApplicationsController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(@Query("stage") stage?: string, @Query("search") search?: string) {
     return this.service.list({ stage, search });
@@ -165,6 +166,7 @@ export class FellowshipApplicationsController {
 
   @Get("export.csv")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   @Header("Content-Type", "text/csv; charset=utf-8")
   @Header("Content-Disposition", 'attachment; filename="fellowship-applications.csv"')
@@ -177,6 +179,7 @@ export class FellowshipApplicationsController {
 
   @Get("offers/due")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async dueOffers() {
     return this.service.dueOfferReminders(72);
@@ -184,6 +187,7 @@ export class FellowshipApplicationsController {
 
   @Post("offers/reminders/run")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async runOfferReminders(@CurrentUser() user: SessionUser | null) {
     const { applications } = await this.service.dueOfferReminders(72);
@@ -243,6 +247,7 @@ export class FellowshipApplicationsController {
 
   @Patch("bulk")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async bulk(
     @Body() body: BulkUpdateFellowshipApplicationsDto,
@@ -266,6 +271,7 @@ export class FellowshipApplicationsController {
 
   @Patch(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async update(
     @Param("id") id: string,
@@ -292,6 +298,7 @@ export class FellowshipApplicationsController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async remove(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.service.remove(id);

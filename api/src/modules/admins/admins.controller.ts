@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { AdminsService } from "@/modules/admins/admins.service";
 
 @ApiTags("admins")
 @Controller("admins")
 @AdminOnly()
+@RequirePermission("access.admins.manage")
 @ApiBearerAuth()
 export class AdminsController {
   constructor(private readonly service: AdminsService) {}

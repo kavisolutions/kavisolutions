@@ -1,7 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { FellowshipOperationsService } from "@/modules/fellowship-operations/fellowship-operations.service";
 
 @ApiTags("fellowship-operations")
@@ -11,6 +11,7 @@ export class FellowshipOperationsController {
 
   @Get("dashboard")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async dashboard() {
     return this.service.dashboard();
@@ -18,6 +19,7 @@ export class FellowshipOperationsController {
 
   @Get("cohorts")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async cohorts() {
     return this.service.cohorts();

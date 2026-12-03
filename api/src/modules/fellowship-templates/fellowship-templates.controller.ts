@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { UpsertFellowshipEmailTemplateDto } from "@/modules/fellowship-templates/dto/fellowship-template.dto";
 import { FellowshipTemplatesService } from "@/modules/fellowship-templates/fellowship-templates.service";
 
@@ -19,6 +19,7 @@ export class FellowshipTemplatesController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list() {
     return this.service.list();
@@ -26,6 +27,7 @@ export class FellowshipTemplatesController {
 
   @Put(":key")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async upsert(
     @Param("key") key: string,
@@ -36,6 +38,7 @@ export class FellowshipTemplatesController {
 
   @Delete(":key")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async remove(@Param("key") key: string) {
     return this.service.remove(key);

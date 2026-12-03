@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { RolesService } from "@/modules/roles/roles.service";
 
 /* Team role-title catalog. Access-control roles live in the separate `roles`
@@ -9,6 +9,7 @@ import { RolesService } from "@/modules/roles/roles.service";
 @ApiTags("roles")
 @Controller("roles")
 @AdminOnly()
+@RequirePermission("workspace.role_titles")
 @ApiBearerAuth()
 export class RolesController {
   constructor(private readonly service: RolesService) {}
