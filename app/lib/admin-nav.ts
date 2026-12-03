@@ -33,6 +33,7 @@ import {
   Sprout,
   Trophy,
   UserCheck,
+  UserCog,
   UserRound,
   Users,
   Wallet,
@@ -57,6 +58,7 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
     { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
     { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins", permission: "access.admins.manage" },
+    { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings", permission: "workspace.settings" },
   ],
 };

@@ -99,6 +99,7 @@ import {
   Layers,
   ShieldCheck,
   KeyRound,
+  UserCog,
   Settings2,
   Building2,
   FolderKanban,
@@ -2096,6 +2097,7 @@ export default function AdminPage() {
             { key: "social", label: "Social agent", icon: Sparkles, permission: "workspace.social" },
             { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
             { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
+            { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
             ...WORKSPACE_SECTIONS.filter((key) => key === "admins" || key === "settings").map((key) => {
               const item = sectionByKey(key);
               return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };

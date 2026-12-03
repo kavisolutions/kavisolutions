@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 
 import { env } from "@/config/env";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
@@ -193,6 +193,39 @@ export class AccessService {
     return permissionRows;
   }
 
+  async userAccessList() {
+    const rows = await this.db
+      .select({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        createdAt: user.createdAt,
+      })
+      .from(user)
+      .orderBy(asc(user.email));
+
+    return Promise.all(
+      rows.map(async (row) => {
+        const access = await this.accessForUser(
+          { id: row.id, email: row.email, name: row.name ?? undefined, role: row.role },
+          false,
+        );
+        return {
+          id: row.id,
+          email: row.email,
+          name: row.name,
+          roleCodes: access.roleCodes,
+          roles: access.roles,
+          permissions: access.permissions,
+          extras: access.extras,
+          isAdmin: access.isAdmin,
+          createdAt: row.createdAt.toISOString(),
+        };
+      }),
+    );
+  }
+
   async createRole(input: {
     name?: unknown;
     code?: unknown;
@@ -325,39 +358,16 @@ export class AccessService {
 
   async adminAccessList() {
     const envEmails = parseAdminEmails(env.ADMIN_EMAILS);
-    const [adminRows, roleRows, userRows] = await Promise.all([
-      this.db
-        .select({
-          email: admins.email,
-          userId: user.id,
-          name: user.name,
-          role: user.role,
-        })
-        .from(admins)
-        .leftJoin(user, eq(sql`lower(${user.email})`, admins.email))
-        .orderBy(asc(admins.email)),
-      this.rolesWithPermissions(),
-      this.db
-        .select({
-          email: user.email,
-          id: user.id,
-          name: user.name,
-          role: user.role,
-        })
-        .from(user)
-        .where(isNotNull(user.role))
-        .orderBy(asc(user.email)),
-    ]);
-
-    const accessRoleCodes = new Set(
-      roleRows
-        .filter((role) => role.effectivePermissions.includes("admin.portal"))
-        .map((role) => role.code),
-    );
-    const adminEmails = new Set(adminRows.map((row) => row.email));
-    const roleUsers = userRows.filter((row) =>
-      parseRoleCodes(row.role).some((code) => accessRoleCodes.has(code)),
-    );
+    const rows = await this.db
+      .select({
+        email: admins.email,
+        userId: user.id,
+        name: user.name,
+        role: user.role,
+      })
+      .from(admins)
+      .leftJoin(user, eq(sql`lower(${user.email})`, admins.email))
+      .orderBy(asc(admins.email));
 
     const entries = [
       ...envEmails.map((email) => ({
@@ -367,31 +377,16 @@ export class AccessService {
         name: null as string | null,
         roleCodes: [] as string[],
       })),
-      ...adminRows.map((row) => ({
-        email: row.email,
-        source: "db" as const,
-        userId: row.userId,
-        name: row.name,
-        roleCodes: parseRoleCodes(row.role),
-      })),
-      ...roleUsers
-        .filter(
-          (row) =>
-            !envEmails.includes(row.email.toLowerCase()) &&
-            !adminEmails.has(row.email.toLowerCase()),
-        )
+      ...rows
+        .filter((row) => !envEmails.includes(row.email))
         .map((row) => ({
           email: row.email,
-          source: "role" as const,
-          userId: row.id,
+          source: "db" as const,
+          userId: row.userId,
           name: row.name,
           roleCodes: parseRoleCodes(row.role),
         })),
-    ].filter(
-      (entry) =>
-        entry.source !== "env" ||
-        !roleUsers.some((row) => row.email.toLowerCase() === entry.email),
-    );
+    ];
 
     return Promise.all(
       entries.map(async (entry) => {

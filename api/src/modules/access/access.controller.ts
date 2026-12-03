@@ -75,6 +75,13 @@ export class AccessController {
     );
   }
 
+  @Get("users")
+  @AdminOnly()
+  @RequirePermission("access.users.manage")
+  async users() {
+    return { users: await this.access.userAccessList() };
+  }
+
   @Get("admins")
   @AdminOnly()
   @RequirePermission("access.admins.manage")
@@ -101,7 +108,7 @@ export class AccessController {
 
   @Put("users/by-email/:email/role")
   @AdminOnly()
-  @RequirePermission("access.admins.manage")
+  @RequirePermission("access.users.manage")
   async setUserRoleByEmail(
     @Param("email") email: string,
     @Body() body: { roleCode?: string },
@@ -111,7 +118,7 @@ export class AccessController {
 
   @Put("users/:userId/permissions")
   @AdminOnly()
-  @RequirePermission("access.admins.manage")
+  @RequirePermission("access.users.manage")
   async setExtraPermission(
     @Param("userId") userId: string,
     @Body() body: { permissionCode?: string; effect?: string | null },
@@ -133,7 +140,7 @@ export class AccessController {
 
   @Delete("users/:userId/permissions/:code")
   @AdminOnly()
-  @RequirePermission("access.admins.manage")
+  @RequirePermission("access.users.manage")
   async clearExtraPermission(
     @Param("userId") userId: string,
     @Param("code") code: string,

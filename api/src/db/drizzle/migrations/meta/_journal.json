@@ -197,6 +197,13 @@
       "when": 1796297814475,
       "tag": "0027_access_permissions_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796304093217,
+      "tag": "0028_access_users_permission",
+      "breakpoints": true
     }
   ]
 }
