@@ -957,9 +957,8 @@ export default function AdminPage() {
   }, []);
 
   const selectSection = (key: string) => {
-    const target = key === "service-social" ? "social" : key;
-    if (!sections.some((item) => item.key === target)) return;
-    const sectionKey = target as SectionKey;
+    if (!sections.some((item) => item.key === key)) return;
+    const sectionKey = key as SectionKey;
     setSection(sectionKey);
     const url = new URL(window.location.href);
     url.searchParams.set("section", sectionKey);
@@ -1924,17 +1923,22 @@ export default function AdminPage() {
       groups={[
         {
           label: "Workspace",
-          items: WORKSPACE_SECTIONS.map((key) => {
-            const item = sectionByKey(key);
-            return { key, label: item.label, icon: item.icon, count: sectionCount(key) };
-          }),
+          items: [
+            ...WORKSPACE_SECTIONS.filter((key) => key !== "admins" && key !== "settings").map((key) => {
+              const item = sectionByKey(key);
+              return { key, label: item.label, icon: item.icon, count: sectionCount(key) };
+            }),
+            { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
+            { key: "social", label: "Social agent", icon: Sparkles },
+            ...WORKSPACE_SECTIONS.filter((key) => key === "admins" || key === "settings").map((key) => {
+              const item = sectionByKey(key);
+              return { key, label: item.label, icon: item.icon, count: sectionCount(key) };
+            }),
+          ],
         },
         {
           label: "Services",
-          items: ADMIN_SERVICES_GROUP.items.map((item) =>
-            /* Social agent is an inline section on this page, not a route. */
-            item.key === "service-social" ? { ...item, href: undefined } : item,
-          ),
+          items: ADMIN_SERVICES_GROUP.items,
         },
       ]}
       activeKey={section}

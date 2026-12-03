@@ -51,6 +51,8 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams" },
     { key: "projects", label: "Projects", icon: FolderKanban, href: "/admin?section=projects" },
     { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates" },
+    { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
+    { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
     { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings" },
   ],
@@ -124,8 +126,6 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
       icon: Building2,
       href: "/admin/programme",
     },
-    { key: "service-leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-    { key: "service-social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
   ],
 };
 

@@ -415,7 +415,6 @@ export default function LeadsAdminPage() {
           ADMIN_SERVICES_GROUP,
         ]}
         activeKey={service}
-        activeServiceKey="service-leads"
         onNavigate={(key) => changeService(key as ServiceFilter)}
         liveHref="/"
         notificationCount={newLeadCount}
