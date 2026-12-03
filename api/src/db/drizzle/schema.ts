@@ -1,6 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------------------
@@ -108,10 +110,19 @@ export const roles = pgTable(
     id: serial("id").primaryKey(),
     code: text("code").notNull(),
     name: text("name").notNull(),
+    /* Parent role in the access hierarchy. Lower roles inherit their own
+       grants upward: a permission granted to a child also applies to every
+       ancestor. `null` is a root role (e.g. Super Admin). */
+    parentId: integer("parent_id").references((): AnyPgColumn => roles.id, {
+      onDelete: "set null",
+    }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("roles_code_unique").on(table.code)],
+  (table) => [
+    uniqueIndex("roles_code_unique").on(table.code),
+    index("roles_parent_id_idx").on(table.parentId),
+  ],
 );
 
 // Access-control catalog. Team job titles live in `team_roles` below so the
@@ -120,7 +131,7 @@ export const permissions = pgTable(
   "permissions",
   {
     id: serial("id").primaryKey(),
-    code: text("code").notNull(), // stable slug: kavi, survey, fellow, ...
+    code: text("code").notNull(), // stable slug: admin.portal, service.web, workspace.team, ...
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -146,6 +157,34 @@ export const rolePermissions = pgTable(
   (table) => [
     primaryKey({ columns: [table.roleId, table.permissionId] }),
     index("role_permissions_permission_id_idx").on(table.permissionId),
+  ],
+);
+
+/* Per-user overrides on top of the role grants.
+   - grant  → add a permission the role does not provide
+   - revoke → remove a permission even when the role provides it
+   Revoke always wins; effective permissions = (role grants ∪ grants) − revokes. */
+export const extraPermissions = pgTable(
+  "extra_permissions",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    permissionId: integer("permission_id")
+      .notNull()
+      .references(() => permissions.id, { onDelete: "cascade" }),
+    effect: text("effect").notNull().default("grant"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.permissionId] }),
+    index("extra_permissions_user_id_idx").on(table.userId),
+    index("extra_permissions_permission_id_idx").on(table.permissionId),
+    check("extra_permissions_effect_check", sql`${table.effect} in ('grant', 'revoke')`),
   ],
 );
 
