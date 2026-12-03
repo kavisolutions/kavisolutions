@@ -25,7 +25,6 @@ const COLOR_STYLES: Record<
     border: string;
     stroke: string;
     glow: string;
-    wavePath: string;
   }
 > = {
   purple: {
@@ -34,7 +33,6 @@ const COLOR_STYLES: Record<
     border: "border-indigo-500/25",
     stroke: "#818cf8",
     glow: "rgba(129, 140, 248, 0.4)",
-    wavePath: "M0,32 C25,32 35,12 60,20 C85,28 95,8 120,4",
   },
   emerald: {
     iconBg: "bg-emerald-500/15",
@@ -42,7 +40,6 @@ const COLOR_STYLES: Record<
     border: "border-emerald-500/25",
     stroke: "#34d399",
     glow: "rgba(52, 211, 153, 0.4)",
-    wavePath: "M0,28 C20,28 35,36 55,20 C75,4 95,16 120,6",
   },
   amber: {
     iconBg: "bg-amber-500/15",
@@ -50,7 +47,6 @@ const COLOR_STYLES: Record<
     border: "border-amber-500/25",
     stroke: "#fbbf24",
     glow: "rgba(251, 191, 36, 0.4)",
-    wavePath: "M0,30 C30,30 40,24 65,26 C90,28 95,10 120,8",
   },
   cyan: {
     iconBg: "bg-cyan-500/15",
@@ -58,7 +54,6 @@ const COLOR_STYLES: Record<
     border: "border-cyan-500/25",
     stroke: "#38bdf8",
     glow: "rgba(56, 189, 248, 0.4)",
-    wavePath: "M0,34 C25,34 45,26 65,30 C85,34 95,12 120,8",
   },
   blue: {
     iconBg: "bg-blue-500/15",
@@ -66,7 +61,6 @@ const COLOR_STYLES: Record<
     border: "border-blue-500/25",
     stroke: "#60a5fa",
     glow: "rgba(96, 165, 250, 0.4)",
-    wavePath: "M0,30 C30,30 40,16 65,22 C90,28 95,12 120,6",
   },
   rose: {
     iconBg: "bg-rose-500/15",
@@ -74,8 +68,26 @@ const COLOR_STYLES: Record<
     border: "border-rose-500/25",
     stroke: "#fb7185",
     glow: "rgba(251, 113, 133, 0.4)",
-    wavePath: "M0,32 C25,32 40,14 65,18 C90,22 100,8 120,6",
   },
+};
+
+const sparklinePath = (values: number[]): string => {
+  if (values.length < 2) return "";
+
+  const width = 120;
+  const height = 40;
+  const padding = 4;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+
+  return values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * width;
+      const y = height - padding - ((value - min) / range) * (height - padding * 2);
+      return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+    })
+    .join(" ");
 };
 
 export function AdminKpiCard({
@@ -85,9 +97,11 @@ export function AdminKpiCard({
   color = "purple",
   change,
   note,
+  trend,
   className,
 }: AdminKpiItem & { className?: string }) {
   const styles = COLOR_STYLES[color] || COLOR_STYLES.purple;
+  const path = trend ? sparklinePath(trend) : "";
 
   return (
     <div
@@ -119,24 +133,26 @@ export function AdminKpiCard({
         </div>
       </div>
 
-      {/* Glowing SVG Wave Sparkline */}
-      <div className="relative shrink-0 w-28 h-10 pointer-events-none opacity-85 group-hover:opacity-100 transition-opacity">
-        <svg viewBox="0 0 120 40" className="w-full h-full overflow-visible">
-          <defs>
-            <filter id={`glow-${color}`} x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor={styles.stroke} floodOpacity="0.45" />
-            </filter>
-          </defs>
-          <path
-            d={styles.wavePath}
-            fill="none"
-            stroke={styles.stroke}
-            strokeWidth="3"
-            strokeLinecap="round"
-            filter={`url(#glow-${color})`}
-          />
-        </svg>
-      </div>
+      {path && (
+        <div className="relative shrink-0 w-28 h-10 pointer-events-none opacity-85 group-hover:opacity-100 transition-opacity">
+          <svg viewBox="0 0 120 40" className="w-full h-full overflow-visible">
+            <defs>
+              <filter id={`glow-${color}`} x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor={styles.stroke} floodOpacity="0.45" />
+              </filter>
+            </defs>
+            <path
+              d={path}
+              fill="none"
+              stroke={styles.stroke}
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              filter={`url(#glow-${color})`}
+            />
+          </svg>
+        </div>
+      )}
 
       {/* Subtle ambient corner light */}
       <div

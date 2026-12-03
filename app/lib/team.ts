@@ -181,3 +181,10 @@ export const COMMON_SKILLS = [
   "Auth.js",
   "Vercel",
 ] as const
+
+export type TeamTrends = {
+  members: number[];
+  assigned: number[];
+  unassigned: number[];
+  teams: number[];
+};

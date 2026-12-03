@@ -24,7 +24,7 @@ import {
   type PageVisibility,
 } from "@/lib/public-pages";
 import { updatePageVisibilityCache } from "@/lib/use-page-visibility";
-import { getInitials, type OrgRole, type OrgTeam, type TeamMember, type Project, COMMON_SKILLS } from "@/lib/team";
+import { getInitials, type OrgRole, type OrgTeam, type TeamMember, type Project, type TeamTrends, COMMON_SKILLS } from "@/lib/team";
 import {
   CERTIFICATE_TYPE_LABELS,
   CERTIFICATE_TYPE_PREFIXES,
@@ -268,6 +268,7 @@ export default function AdminPage() {
   });
 
   const [members, setMembers] = useState<TeamMember[]>([]);
+  const [teamTrends, setTeamTrends] = useState<TeamTrends | null>(null);
   const [memberQuery, setMemberQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [teamFilter, setTeamFilter] = useState("all");
@@ -548,12 +549,12 @@ export default function AdminPage() {
     const teamsCount = orgTeams.length;
 
     return [
-      { label: "Total Members", value: total, icon: Users, color: "purple" },
-      { label: "Assigned", value: assigned, icon: CheckCircle2, color: "emerald" },
-      { label: "Unassigned", value: unassigned, icon: UserRound, color: "amber" },
-      { label: "Teams", value: teamsCount, icon: Layers, color: "cyan" },
+      { label: "Total Members", value: total, trend: teamTrends?.members, icon: Users, color: "purple" },
+      { label: "Assigned", value: assigned, trend: teamTrends?.assigned, icon: CheckCircle2, color: "emerald" },
+      { label: "Unassigned", value: unassigned, trend: teamTrends?.unassigned, icon: UserRound, color: "amber" },
+      { label: "Teams", value: teamsCount, trend: teamTrends?.teams, icon: Layers, color: "cyan" },
     ];
-  }, [members, orgTeams]);
+  }, [members, orgTeams, teamTrends]);
 
   // Roles KPI Items
   const rolesKpiItems: AdminKpiItem[] = useMemo(() => {
@@ -869,6 +870,7 @@ export default function AdminPage() {
 
     setIsAdmin(true);
     setMembers(teamData.members ?? []);
+    setTeamTrends(teamData.trends ?? null);
     setRoles(teamData.roles ?? []);
     setOrgTeams(teamData.teams ?? []);
     setAdmins(adminsData.admins ?? []);
