@@ -76,10 +76,26 @@ export class StorageService implements OnModuleInit {
   }
 
   publicUrl(key: string): string {
-    /* Same-origin path. Production nginx proxies /avatars/ to MinIO; local
-       Next.js proxies it through the rewrite in app/next.config.ts. This keeps
-       browser-visible image URLs independent of the internal MinIO host. */
-    return `/avatars/${key.replace(/^\/+/, "")}`;
+    /* Serve through the public API, which already works for multipart uploads
+       and is proxied by the web app. This avoids browser/proxy issues with a
+       separate /avatars location and keeps image URLs same-origin. */
+    return `/api/avatars/${key.replace(/^\/+/, "")}`;
+  }
+
+  async getPublic(key: string): Promise<{ body: Buffer; contentType: string } | null> {
+    try {
+      const result = await this.client.send(
+        new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }),
+      );
+      if (!result.Body) return null;
+      const bytes = await result.Body.transformToByteArray();
+      return {
+        body: Buffer.from(bytes),
+        contentType: result.ContentType ?? "application/octet-stream",
+      };
+    } catch {
+      return null;
+    }
   }
 
   async upload(key: string, body: Buffer, contentType: string): Promise<string> {
