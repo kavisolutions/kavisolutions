@@ -186,6 +186,7 @@ export function TeamSection(props: TeamSectionProps) {
     setPreview,
   } = props;
   const [photoError, setPhotoError] = useState("");
+  const errors = [photoError, formError].filter(Boolean);
 
   return (
             <div className="space-y-4">
@@ -318,11 +319,6 @@ export function TeamSection(props: TeamSectionProps) {
                             </>
                           )}
                         </div>
-                        {(photoError || /upload|photo|image|file|size|format/i.test(formError)) && (
-                          <p className="mt-2 text-xs font-medium text-rose-400">
-                            {photoError || formError}
-                          </p>
-                        )}
                       </div>
 
                       {/* Identity & Assignment */}
@@ -483,10 +479,14 @@ export function TeamSection(props: TeamSectionProps) {
                         </div>
                       )}
 
-                      {formError && (
-                        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-400">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>{formError}</span>
+                      {errors.length > 0 && (
+                        <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-400">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <div className="space-y-1">
+                            {errors.map((error) => (
+                              <p key={error}>{error}</p>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
