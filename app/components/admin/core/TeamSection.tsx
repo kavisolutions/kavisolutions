@@ -94,6 +94,7 @@ function MemberPhoto({
   gradient,
   size = "sm",
   onClick,
+  onLoad,
   onLoadError,
 }: {
   src?: string | null;
@@ -102,6 +103,7 @@ function MemberPhoto({
   gradient: string;
   size?: "sm" | "lg";
   onClick?: () => void;
+  onLoad?: () => void;
   onLoadError?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
@@ -132,6 +134,7 @@ function MemberPhoto({
     <img
       src={src}
       alt={name || "Member photo"}
+      onLoad={onLoad}
       onError={() => {
         setFailed(true);
         onLoadError?.();
@@ -190,6 +193,10 @@ export function TeamSection(props: TeamSectionProps) {
   const errors = [photoError, formError].filter(Boolean);
 
   useEffect(() => {
+    setPhotoError("");
+  }, [draft?.imageUrl]);
+
+  useEffect(() => {
     if (errors.length === 0) return;
     errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     errorRef.current?.focus({ preventScroll: true });
@@ -239,6 +246,7 @@ export function TeamSection(props: TeamSectionProps) {
                             initials={draft.name ? getInitials(draft.name) : ""}
                             gradient={draft.gradient}
                             size="lg"
+                            onLoad={() => setPhotoError("")}
                             onLoadError={() =>
                               setPhotoError(
                                 "Photo uploaded, but the image could not be displayed. Upload another image or check storage access.",
