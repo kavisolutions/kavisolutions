@@ -107,9 +107,52 @@ function MemberPhoto({
   onLoadError?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
+  const loadErrorRef = useRef(onLoadError);
+  const loadRef = useRef(onLoad);
+
+  useEffect(() => {
+    loadErrorRef.current = onLoadError;
+    loadRef.current = onLoad;
+  }, [onLoad, onLoadError]);
 
   useEffect(() => {
     setFailed(false);
+    setResolvedSrc(null);
+
+    if (!src) return;
+
+    /* Direct absolute URLs (legacy rows) render as-is. New uploads use a
+       same-origin /avatars path; fetch it as a blob so browser image-policy or
+       host issues cannot leave a broken <img>. */
+    if (!src.startsWith("/")) {
+      setResolvedSrc(src);
+      return;
+    }
+
+    let active = true;
+    let objectUrl: string | null = null;
+
+    fetch(src, { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResolvedSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!active) return;
+        setFailed(true);
+        loadErrorRef.current?.();
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [src]);
 
   const large = size === "lg";
@@ -128,16 +171,16 @@ function MemberPhoto({
     </div>
   );
 
-  if (!src || failed) return fallback;
+  if (!src || !resolvedSrc || failed) return fallback;
 
   const image = (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={name || "Member photo"}
-      onLoad={onLoad}
+      onLoad={() => loadRef.current?.()}
       onError={() => {
         setFailed(true);
-        onLoadError?.();
+        loadErrorRef.current?.();
       }}
       className={cn(
         "shrink-0 rounded-full object-cover shadow-md ring-2 transition-transform",
