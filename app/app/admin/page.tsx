@@ -1751,29 +1751,49 @@ export default function AdminPage() {
     await loadAll();
   };
 
-  const uploadImage = async (file: File) => {
-    if (!draft || uploading) return;
+  const uploadImage = async (file: File): Promise<boolean> => {
+    if (!draft || uploading) return false;
+
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (file.type && !allowed.includes(file.type)) {
+      setFormError("Choose a JPG, PNG, WebP or GIF image.");
+      return false;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError("Photo must be 5MB or smaller.");
+      return false;
+    }
+
     setUploading(true);
     setFormError("");
 
-    const form = new FormData();
-    form.append("file", file);
+    try {
+      const form = new FormData();
+      form.append("file", file);
 
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      body: form,
-      credentials: "include",
-    });
-    const body = await res.json().catch(() => null);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: form,
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => null);
 
-    if (!res.ok) {
-      setFormError(body?.error || "Upload failed");
+      if (!res.ok || typeof body?.url !== "string") {
+        const detail = Array.isArray(body?.message)
+          ? body.message.join(" ")
+          : body?.error || body?.message;
+        setFormError(detail || "Could not upload this photo. Try another image.");
+        return false;
+      }
+
+      setDraft((current) => (current ? { ...current, imageUrl: body.url } : current));
+      return true;
+    } catch {
+      setFormError("Could not reach the server. The photo was not uploaded.");
+      return false;
+    } finally {
       setUploading(false);
-      return;
     }
-
-    setDraft((current) => (current ? { ...current, imageUrl: body.url } : current));
-    setUploading(false);
   };
 
   const saveRole = async () => {

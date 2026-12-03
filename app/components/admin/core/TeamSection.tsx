@@ -1,14 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  Eye,
+  Globe,
+  Link2,
   Loader2,
+  Lock,
+  Mail,
   Pencil,
   Search,
   Settings2,
   Trash2,
   Upload,
   User,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -61,7 +68,7 @@ type TeamSectionProps = {
   savingMember: boolean;
   formError: string;
   uploading: boolean;
-  uploadImage: (file: File) => void | Promise<void>;
+  uploadImage: (file: File) => Promise<boolean>;
   saveMember: () => void | Promise<void>;
   deleteMember: (member: TeamMember) => void | Promise<void>;
   memberQuery: string;
@@ -79,6 +86,77 @@ type TeamSectionProps = {
   totalMemberPages: number;
   setPreview: (value: string | null) => void;
 };
+
+function MemberPhoto({
+  src,
+  name,
+  initials,
+  gradient,
+  size = "sm",
+  onClick,
+  onLoadError,
+}: {
+  src?: string | null;
+  name: string;
+  initials: string;
+  gradient: string;
+  size?: "sm" | "lg";
+  onClick?: () => void;
+  onLoadError?: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const large = size === "lg";
+  const label = initials || getInitials(name);
+  const fallback = (
+    <div
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full font-bold text-white shadow-md ring-2",
+        large ? "h-14 w-14 text-sm ring-indigo-500/40" : "h-10 w-10 text-xs ring-slate-700/60",
+        gradient
+          ? `bg-gradient-to-tr ${gradient}`
+          : "bg-gradient-to-tr from-indigo-600 to-violet-500",
+      )}
+    >
+      {label || <User className={large ? "h-6 w-6" : "h-4 w-4"} />}
+    </div>
+  );
+
+  if (!src || failed) return fallback;
+
+  const image = (
+    <img
+      src={src}
+      alt={name || "Member photo"}
+      onError={() => {
+        setFailed(true);
+        onLoadError?.();
+      }}
+      className={cn(
+        "shrink-0 rounded-full object-cover shadow-md ring-2 transition-transform",
+        large ? "h-14 w-14 ring-indigo-500/40" : "h-10 w-10 ring-slate-700/60",
+        onClick && "group-hover:scale-105",
+      )}
+    />
+  );
+
+  if (!onClick) return image;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="relative shrink-0 group"
+      title={`Preview ${name}'s photo`}
+    >
+      {image}
+    </button>
+  );
+}
 
 export function TeamSection(props: TeamSectionProps) {
   const {
@@ -107,227 +185,334 @@ export function TeamSection(props: TeamSectionProps) {
     totalMemberPages,
     setPreview,
   } = props;
+  const [photoError, setPhotoError] = useState("");
 
   return (
             <div className="space-y-4">
               {/* Member Edit / Add Modal */}
               {draft && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-                  <div className="relative my-8 w-full max-w-2xl rounded-2xl border border-border bg-card p-6 shadow-2xl sm:p-8">
-                    <div className="mb-6 flex items-center justify-between border-b border-border pb-4">
-                      <div>
-                        <h2 className="text-lg font-bold text-foreground">
-                          {draft.id ? "Edit Team Member" : "Add New Team Member"}
-                        </h2>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {draft.id ? "Update member profile, team assignment and public visibility." : "Add a team member to showcase on the public website."}
-                        </p>
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+                  <div className="relative my-8 w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-800/90 bg-[#111726] shadow-2xl shadow-black/50 text-slate-200">
+                    {/* Modal Header */}
+                    <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#0C121E]/80 px-6 py-5 sm:px-8">
+                      <div className="flex items-center gap-3.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30 shadow-inner">
+                          {draft.id ? <Pencil className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
+                        </div>
+                        <div>
+                          <h2 className="text-lg font-bold text-white tracking-tight">
+                            {draft.id ? "Edit Team Member" : "Add New Team Member"}
+                          </h2>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            {draft.id
+                              ? "Update member profile, team assignment and public visibility."
+                              : "Add a team member to showcase on the public website."}
+                          </p>
+                        </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => setDraft(null)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
                         aria-label="Close modal"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Full Name *</label>
-                        <Input
-                          placeholder="e.g. Sireesha Busani"
-                          value={draft.name}
-                          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Role / Title</label>
-                        <Select
-                          value={draft.role || "__none__"}
-                          onValueChange={(value) => setDraft({ ...draft, role: value === "__none__" ? "" : value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select role" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">No role assigned</SelectItem>
-                            {roles.map((role) => (
-                              <SelectItem key={role.id} value={role.name}>
-                                {role.name}
-                              </SelectItem>
-                            ))}
-                            {draft.role && !roles.some((r) => r.name === draft.role) && (
-                              <SelectItem value={draft.role}>{draft.role}</SelectItem>
-                            )}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Team / Department</label>
-                        <Select
-                          value={draft.teamId || "__none__"}
-                          onValueChange={(value) =>
-                            setDraft({ ...draft, teamId: value === "__none__" ? "" : value })
-                          }
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select team" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">No team assigned</SelectItem>
-                            {orgTeams.map((team) => (
-                              <SelectItem key={team.id} value={team.id}>
-                                {team.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Sort Order</label>
-                        <Input
-                          type="number"
-                          placeholder="0"
-                          value={draft.sortOrder}
-                          onChange={(e) => setDraft({ ...draft, sortOrder: Number(e.target.value) })}
-                        />
-                        <p className="mt-1 text-[11px] text-muted-foreground">Lower numbers appear first.</p>
-                      </div>
-
-                      {/* Photo Upload & Preview Card */}
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Profile Photo</label>
-                        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-2.5">
-                          {draft.imageUrl ? (
-                            <img
-                              src={draft.imageUrl}
-                              alt="Member photo"
-                              className="h-11 w-11 rounded-full object-cover ring-2 ring-border"
-                            />
-                          ) : (
-                            <div className={`flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-tr ${draft.gradient || "from-blue-600 to-indigo-600"} text-xs font-bold text-white shadow-xs`}>
-                              {draft.name ? getInitials(draft.name) : <User className="h-5 w-5" />}
+                    {/* Modal Body */}
+                    <div className="p-6 sm:p-8 space-y-6 max-h-[calc(100vh-14rem)] overflow-y-auto">
+                      {/* Live Profile Preview & Photo Uploader */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-[#0B101B]/75 p-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <MemberPhoto
+                            src={draft.imageUrl}
+                            name={draft.name}
+                            initials={draft.name ? getInitials(draft.name) : ""}
+                            gradient={draft.gradient}
+                            size="lg"
+                            onLoadError={() =>
+                              setPhotoError(
+                                "Photo uploaded, but the image could not be displayed. Upload another image or check storage access.",
+                              )
+                            }
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-white">
+                              {draft.name.trim() || "New Team Member"}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-blue-400">
+                                {draft.role || "No role"}
+                              </span>
+                              {draft.teamId && (
+                                <span className="inline-flex items-center rounded-full border border-purple-500/30 bg-purple-500/15 px-2.5 py-0.5 text-[11px] font-medium text-purple-300">
+                                  {orgTeams.find((t) => t.id === draft.teamId)?.name ?? "Team"}
+                                </span>
+                              )}
                             </div>
-                          )}
-                          <div className="flex flex-col gap-1 min-w-0">
-                            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
-                              <Upload className="h-3 w-3" />
-                              {uploading ? "Uploading..." : draft.imageUrl ? "Change photo" : "Upload photo"}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                className="hidden"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) uploadImage(file);
-                                }}
-                              />
-                            </label>
-                            {draft.imageUrl && (
-                              <div className="flex items-center gap-2 text-[11px]">
-                                <button
-                                  type="button"
-                                  onClick={() => setPreview(draft.imageUrl)}
-                                  className="text-muted-foreground hover:text-foreground"
-                                >
-                                  Preview
-                                </button>
-                                <span className="text-muted-foreground/40">·</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setDraft({ ...draft, imageUrl: "" })}
-                                  className="text-destructive hover:underline"
-                                >
-                                  Remove
-                                </button>
-                              </div>
-                            )}
                           </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-slate-700/80 bg-[#131B2E] px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition-colors shadow-sm">
+                            {uploading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
+                            ) : (
+                              <Upload className="h-3.5 w-3.5 text-indigo-400" />
+                            )}
+                            <span>{uploading ? "Uploading…" : draft.imageUrl ? "Change Photo" : "Upload Photo"}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (!file) return;
+
+                                const allowed = [
+                                  "image/jpeg",
+                                  "image/png",
+                                  "image/webp",
+                                  "image/gif",
+                                ];
+                                if (file.type && !allowed.includes(file.type)) {
+                                  setPhotoError("Choose a JPG, PNG, WebP or GIF image.");
+                                  return;
+                                }
+                                if (file.size > 5 * 1024 * 1024) {
+                                  setPhotoError("Photo must be 5MB or smaller.");
+                                  return;
+                                }
+
+                                setPhotoError("");
+                                void uploadImage(file).then((ok) => {
+                                  if (!ok) {
+                                    setPhotoError(
+                                      "Photo upload failed. Check the form error below and try again.",
+                                    );
+                                  }
+                                });
+                              }}
+                            />
+                          </label>
+                          {draft.imageUrl && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPreview(draft.imageUrl)}
+                                title="Preview photo"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-[#111726] text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDraft({ ...draft, imageUrl: "" })}
+                                title="Remove photo"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-[#111726] text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30 transition-colors"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                        {(photoError || /upload|photo|image|file|size|format/i.test(formError)) && (
+                          <p className="mt-2 text-xs font-medium text-rose-400">
+                            {photoError || formError}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Identity & Assignment */}
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">
+                            Full Name <span className="text-rose-400">*</span>
+                          </label>
+                          <Input
+                            placeholder="e.g. Sireesha Busani"
+                            value={draft.name}
+                            autoFocus
+                            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                            className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Role / Title</label>
+                          <Select
+                            value={draft.role || "__none__"}
+                            onValueChange={(value) => setDraft({ ...draft, role: value === "__none__" ? "" : value })}
+                          >
+                            <SelectTrigger className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-sm text-white hover:border-slate-600">
+                              <SelectValue placeholder="Select role" />
+                            </SelectTrigger>
+                            <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                              <SelectItem value="__none__">No role assigned</SelectItem>
+                              {roles.map((role) => (
+                                <SelectItem key={role.id} value={role.name}>
+                                  {role.name}
+                                </SelectItem>
+                              ))}
+                              {draft.role && !roles.some((r) => r.name === draft.role) && (
+                                <SelectItem value={draft.role}>{draft.role}</SelectItem>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Team / Department</label>
+                          <Select
+                            value={draft.teamId || "__none__"}
+                            onValueChange={(value) =>
+                              setDraft({ ...draft, teamId: value === "__none__" ? "" : value })
+                            }
+                          >
+                            <SelectTrigger className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 text-sm text-white hover:border-slate-600">
+                              <SelectValue placeholder="Select team" />
+                            </SelectTrigger>
+                            <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                              <SelectItem value="__none__">No team assigned</SelectItem>
+                              {orgTeams.map((team) => (
+                                <SelectItem key={team.id} value={team.id}>
+                                  {team.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Display Order</label>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            value={draft.sortOrder}
+                            onChange={(e) => setDraft({ ...draft, sortOrder: Number(e.target.value) })}
+                            className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 font-mono text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                          />
+                          <p className="mt-1 text-[11px] text-slate-400">Lower numbers appear first in directory.</p>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Portfolio URL</label>
+                          <div className="relative">
+                            <Globe className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                            <Input
+                              placeholder="https://..."
+                              value={draft.profileUrl}
+                              onChange={(e) => setDraft({ ...draft, profileUrl: e.target.value })}
+                              className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 pl-9 text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">LinkedIn URL</label>
+                          <div className="relative">
+                            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                            <Input
+                              placeholder="https://linkedin.com/in/..."
+                              value={draft.linkedinUrl}
+                              onChange={(e) => setDraft({ ...draft, linkedinUrl: e.target.value })}
+                              className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 pl-9 text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Avatar Card Colour Theme</label>
+                          <GradientPicker
+                            value={draft.gradient}
+                            onChange={(gradient) => setDraft({ ...draft, gradient })}
+                            className="border-slate-800/80 bg-[#0B101B]/80"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-200">Bio / About</label>
+                          <textarea
+                            className="flex min-h-[90px] w-full rounded-xl border border-slate-700/80 bg-[#0B101B]/80 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            placeholder="Brief biography or description of their role and passions..."
+                            rows={3}
+                            value={draft.bio}
+                            onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+                          />
                         </div>
                       </div>
 
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Portfolio URL</label>
-                        <Input
-                          placeholder="https://..."
-                          value={draft.profileUrl}
-                          onChange={(e) => setDraft({ ...draft, profileUrl: e.target.value })}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">LinkedIn URL</label>
-                        <Input
-                          placeholder="https://linkedin.com/in/..."
-                          value={draft.linkedinUrl}
-                          onChange={(e) => setDraft({ ...draft, linkedinUrl: e.target.value })}
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Avatar Card Colour Theme</label>
-                        <GradientPicker
-                          value={draft.gradient}
-                          onChange={(gradient) => setDraft({ ...draft, gradient })}
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="mb-1.5 block text-xs font-semibold text-foreground">Bio / About</label>
-                        <textarea
-                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          placeholder="Brief biography or description of their role and passions..."
-                          rows={3}
-                          value={draft.bio}
-                          onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
-                        />
-                      </div>
-
+                      {/* Optional Login Credentials (Create mode) */}
                       {!draft.id && (
-                        <>
+                        <div className="rounded-2xl border border-slate-800/80 bg-[#0C121E]/60 p-4 space-y-3">
                           <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-foreground">Login Email (optional)</label>
-                            <Input
-                              placeholder="colleague@kavisolutions.in"
-                              value={draft.email}
-                              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-                            />
+                            <p className="text-xs font-semibold text-white">Portal Login Access (Optional)</p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              Provision login credentials so this team member can sign in to their profile.
+                            </p>
                           </div>
-                          <div>
-                            <label className="mb-1.5 block text-xs font-semibold text-foreground">Login Password (optional)</label>
-                            <Input
-                              type="password"
-                              placeholder="Minimum 8 characters"
-                              value={draft.password}
-                              onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-                            />
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Login Email</label>
+                              <div className="relative">
+                                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                                <Input
+                                  placeholder="colleague@kavisolutions.in"
+                                  value={draft.email}
+                                  onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                                  className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 pl-9 text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Login Password</label>
+                              <div className="relative">
+                                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                                <Input
+                                  type="password"
+                                  placeholder="Minimum 8 characters"
+                                  value={draft.password}
+                                  onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                                  className="h-10 rounded-xl border-slate-700/80 bg-[#0B101B]/80 pl-9 text-white placeholder:text-slate-500 focus-visible:ring-indigo-500"
+                                />
+                              </div>
+                            </div>
                           </div>
-                        </>
+                        </div>
+                      )}
+
+                      {formError && (
+                        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-400">
+                          <AlertCircle className="h-4 w-4 shrink-0" />
+                          <span>{formError}</span>
+                        </div>
                       )}
                     </div>
 
-                    {formError && (
-                      <div className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-                        <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>{formError}</span>
-                      </div>
-                    )}
-
-                    <div className="mt-6 flex items-center justify-end gap-3 border-t border-border pt-4">
-                      <Button variant="outline" onClick={() => setDraft(null)}>
+                    {/* Modal Footer */}
+                    <div className="flex items-center justify-end gap-3 border-t border-slate-800/80 bg-[#0C121E]/80 px-6 py-4 sm:px-8">
+                      <Button
+                        variant="outline"
+                        onClick={() => setDraft(null)}
+                        className="h-10 rounded-xl border-slate-700 bg-transparent px-4 text-slate-300 hover:bg-slate-800 hover:text-white"
+                      >
                         Cancel
                       </Button>
-                      <Button onClick={saveMember} disabled={savingMember || uploading} className="font-semibold">
+                      <Button
+                        onClick={saveMember}
+                        disabled={savingMember || uploading}
+                        className="h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 text-white font-semibold shadow-lg shadow-indigo-600/25"
+                      >
                         {savingMember ? (
                           <>
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…
                           </>
+                        ) : draft.id ? (
+                          "Save Changes"
                         ) : (
-                          "Save Member"
+                          "Create Member"
                         )}
                       </Button>
                     </div>
@@ -452,31 +637,17 @@ export function TeamSection(props: TeamSectionProps) {
                           {/* Member Column */}
                           <TableCell className="pl-6 py-4">
                             <div className="flex items-center gap-3.5">
-                              {member.imageUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setPreview(member.imageUrl)}
-                                  className="relative shrink-0 group"
-                                  title={`Preview ${member.name}'s photo`}
-                                >
-                                  <img
-                                    src={member.imageUrl}
-                                    alt={member.name}
-                                    className="h-10 w-10 rounded-full object-cover ring-2 ring-slate-700/60 shadow-md group-hover:scale-105 transition-transform"
-                                  />
-                                </button>
-                              ) : (
-                                <div
-                                  className={cn(
-                                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white shadow-md ring-2 ring-slate-700/60",
-                                    member.gradient
-                                      ? `bg-gradient-to-tr ${member.gradient}`
-                                      : "bg-gradient-to-tr from-indigo-600 to-violet-500",
-                                  )}
-                                >
-                                  {member.initials || getInitials(member.name)}
-                                </div>
-                              )}
+                              <MemberPhoto
+                                src={member.imageUrl}
+                                name={member.name}
+                                initials={member.initials}
+                                gradient={member.gradient}
+                                onClick={
+                                  member.imageUrl
+                                    ? () => setPreview(member.imageUrl)
+                                    : undefined
+                                }
+                              />
                               <div className="min-w-0">
                                 <p className="truncate font-semibold text-white text-sm">
                                   {member.name}
