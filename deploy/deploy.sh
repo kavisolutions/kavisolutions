@@ -36,9 +36,22 @@ PULL=1
 # Snapshot the current build output once, before any build overwrites it. If a
 # later step fails after processes have been switched, we restore these bytes
 # and restart PM2 instead of leaving a half-deployed site online.
-BUILD_DIRS=(api/dist app/.next survey/.next)
-BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kavi-deploy-backup.XXXXXX")"
+#
+# Survey runs from .next/standalone, so backing up the whole survey/.next
+# duplicates the standalone output plus build cache. That copy is large enough
+# to exhaust /tmp quotas on a full VPS. Back up only the runtime directory.
+BUILD_DIRS=(api/dist app/.next survey/.next/standalone)
+BACKUP_ROOT="${TMPDIR:-/tmp}"
+# Old failed deploys left multi-GB kavi-deploy-backup.* directories behind.
+# Deploys are serialized by the GitHub concurrency group, so anything matching
+# this prefix before we start is stale.
+find "${BACKUP_ROOT}" -maxdepth 1 -type d -name 'kavi-deploy-backup.*' -exec rm -rf {} + 2>/dev/null || true
+BACKUP_DIR="$(mktemp -d "${BACKUP_ROOT}/kavi-deploy-backup.XXXXXX")"
 SWITCHED=0
+
+cleanup_backup() {
+  rm -rf "${BACKUP_DIR}" 2>/dev/null || true
+}
 
 snapshot_builds() {
   local rel src
