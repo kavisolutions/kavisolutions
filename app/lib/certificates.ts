@@ -19,6 +19,7 @@ export type PublicCertificate = {
 /* What GET /api/certificates returns to an admin. The extra audit fields are
    never part of the public lookup. */
 export type AdminCertificate = PublicCertificate & {
+  service: string;
   revokedOn: string | null;
   revokedReason: string | null;
   deletedAt: string | null;
@@ -32,6 +33,7 @@ export type AdminCertificate = PublicCertificate & {
 
 export type CertificateDraft = {
   id: string;
+  service?: string;
   type: CertificateType;
   recipientName: string;
   programme: string;

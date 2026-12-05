@@ -54,11 +54,7 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams", permission: "workspace.teams" },
     { key: "team", label: "Team members", icon: Users, href: "/admin?section=team", permission: "workspace.team" },
     { key: "roles", label: "Job titles", icon: BriefcaseBusiness, href: "/admin?section=roles", permission: "workspace.role_titles" },
-    { key: "projects", label: "Projects", icon: FolderKanban, href: "/admin?section=projects", permission: "workspace.projects" },
-    { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates", permission: "workspace.certificates" },
-    { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads", permission: "workspace.leads" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social", permission: "workspace.social" },
-    { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings", permission: "workspace.settings" },
   ],
 };
@@ -133,7 +129,7 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
     },
     { key: "service-survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey", permission: "service.survey" },
     { key: "service-fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship", permission: "service.fellowship" },
-    { key: "service-gurukulam", label: "Gurukulam", icon: BookOpen, href: "/admin/programme", permission: "workspace.programme" },
+    { key: "service-gurukulam", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
   ],
 };
 
@@ -159,6 +155,9 @@ export const FELLOWSHIP_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "onboarding", label: "Onboarding", icon: UserCheck },
     { key: "alumni", label: "Alumni", icon: GraduationCap },
     { key: "cases", label: "Cases", icon: AlertOctagon },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "certificates", label: "Certificates", icon: Award },
+    { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
   ],
 };
 
@@ -177,6 +176,9 @@ export const PROGRAMME_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "placements", label: "Placements", icon: Trophy },
     { key: "donations", label: "Donations", icon: HandCoins },
     { key: "gurukulam", label: "Gurukulam", icon: Sprout },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "certificates", label: "Certificates", icon: Award },
+    { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
   ],
 };
 

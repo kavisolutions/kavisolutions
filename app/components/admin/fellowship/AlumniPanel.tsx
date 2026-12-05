@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -214,7 +215,13 @@ export default function AlumniPanel({
   };
 
   const remove = async (record: FellowshipAlumniRecord) => {
-    if (!window.confirm(`Delete the alumni record for ${record.name}?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete alumni record?",
+      description: `Delete the alumni record for ${record.name}?`,
+      confirmLabel: "Delete record",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {

@@ -32,8 +32,9 @@ import {
 } from "@/components/ui/table";
 import { COMMON_SKILLS, getInitials, type Project } from "@/lib/team";
 
-type ProjectDraft = {
+export type ProjectDraft = {
   id?: string;
+  service?: string;
   name: string;
   description: string;
   appLink: string;
@@ -293,10 +294,10 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                       value={projectTypeFilter}
                       onValueChange={(v) => setProjectTypeFilter(v as "all" | "App" | "Web" | "live" | "draft")}
                     >
-                      <SelectTrigger className="h-10 w-[140px] sm:w-[160px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                      <SelectTrigger className="h-10 w-[140px] sm:w-[160px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                         <SelectValue placeholder="All projects" />
                       </SelectTrigger>
-                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                      <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                         <SelectItem value="all">All projects</SelectItem>
                         <SelectItem value="App">App</SelectItem>
                         <SelectItem value="Web">Web</SelectItem>
@@ -312,10 +313,10 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                         setProjectPage(1);
                       }}
                     >
-                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                         <SelectValue placeholder="10" />
                       </SelectTrigger>
-                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                      <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                         <SelectItem value="5">5</SelectItem>
                         <SelectItem value="10">10</SelectItem>
                         <SelectItem value="20">20</SelectItem>
@@ -327,25 +328,25 @@ export function ProjectsSection(props: ProjectsSectionProps) {
               />
 
               {/* Projects Table Card */}
-              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 overflow-hidden shadow-sm dark:shadow-xl dark:shadow-black/20">
                 <Table>
-                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
-                    <TableRow className="border-slate-800/80 hover:bg-transparent">
-                      <TableHead className="w-[34%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Project</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Types</TableHead>
-                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-400">Links</TableHead>
-                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-400">Order</TableHead>
-                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
-                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
+                  <TableHeader className="bg-slate-50 dark:bg-[#0C121E]/60 border-b border-slate-200 dark:border-slate-800/80">
+                    <TableRow className="border-slate-200 dark:border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[34%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Project</TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Types</TableHead>
+                      <TableHead className="font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Links</TableHead>
+                      <TableHead className="w-20 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Order</TableHead>
+                      <TableHead className="w-28 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</TableHead>
+                      <TableHead className="w-32 pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedProjects.length === 0 ? (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-500 dark:text-slate-400">
                           <div className="flex flex-col items-center justify-center gap-2">
-                            <FolderKanban className="h-6 w-6 text-slate-500" />
-                            <p className="font-medium text-white">
+                            <FolderKanban className="h-6 w-6 text-slate-400 dark:text-slate-500" />
+                            <p className="font-medium text-slate-900 dark:text-white">
                               {projects.length === 0 ? "No featured projects yet" : "No projects match your criteria"}
                             </p>
                             <p className="text-xs text-slate-500">
@@ -357,7 +358,7 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
+                                className="mt-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
                                 onClick={() => {
                                   setProjectQuery("");
                                   setProjectTypeFilter("all");
@@ -373,15 +374,15 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                       paginatedProjects.map((project) => {
                         const hasLive = Boolean(project.appLink || project.webLink);
                         return (
-                          <TableRow key={project.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                          <TableRow key={project.id} className="border-b border-slate-100 dark:border-slate-800/50 hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
                             <TableCell className="pl-6 py-4">
                               <div className="flex items-center gap-3.5 min-w-0">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-xs font-bold text-indigo-400 ring-1 ring-indigo-500/25 shadow-sm">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 dark:bg-indigo-500/15 text-xs font-bold text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/20 dark:ring-indigo-500/25 shadow-sm">
                                   {getInitials(project.name)}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold text-white text-sm">{project.name}</p>
-                                  <p className="truncate text-xs text-slate-400 mt-0.5 max-w-sm">
+                                  <p className="truncate font-semibold text-slate-900 dark:text-white text-sm">{project.name}</p>
+                                  <p className="truncate text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-sm">
                                     {project.description || "Portfolio project"}
                                   </p>
                                 </div>
@@ -392,13 +393,13 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                 {project.projectTypes.map((type) => (
                                   <span
                                     key={type}
-                                    className="inline-flex items-center rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-400"
+                                    className="inline-flex items-center rounded-full border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-400"
                                   >
                                     {type}
                                   </span>
                                 ))}
                                 {project.projectTypes.length === 0 && (
-                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400">
+                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/30 px-3 py-1 text-xs text-slate-500 dark:text-slate-400">
                                     Untyped
                                   </span>
                                 )}
@@ -411,9 +412,9 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                     href={project.appLink}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 hover:underline truncate max-w-[220px]"
+                                    className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline truncate max-w-[220px]"
                                   >
-                                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">App</span>
+                                    <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-700 dark:text-slate-300">App</span>
                                     <span className="truncate">{project.appLink}</span>
                                   </a>
                                 )}
@@ -422,31 +423,31 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                     href={project.webLink}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 hover:underline truncate max-w-[220px]"
+                                    className="inline-flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline truncate max-w-[220px]"
                                   >
-                                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-300">Web</span>
+                                    <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-700 dark:text-slate-300">Web</span>
                                     <span className="truncate">{project.webLink}</span>
                                   </a>
                                 )}
                                 {!project.appLink && !project.webLink && (
-                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-3 py-1 text-xs text-slate-400 w-fit">
+                                  <span className="inline-flex items-center rounded-full border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/30 px-3 py-1 text-xs text-slate-500 dark:text-slate-400 w-fit">
                                     No links
                                   </span>
                                 )}
                               </div>
                             </TableCell>
-                            <TableCell className="py-4 font-mono text-sm font-medium text-slate-300">
+                            <TableCell className="py-4 font-mono text-sm font-medium text-slate-700 dark:text-slate-300">
                               {project.sortOrder}
                             </TableCell>
                             <TableCell className="py-4">
                               {hasLive ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                  <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400 shadow-sm shadow-emerald-500/40 dark:shadow-emerald-400/50" />
                                   Live
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-                                  <span className="h-2 w-2 rounded-full bg-indigo-400/60" />
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-indigo-500/60 dark:bg-indigo-400/60" />
                                   Draft
                                 </span>
                               )}
@@ -459,6 +460,7 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                     setNewSkill("");
                                     setProjectDraft({
                                       id: project.id,
+                                      service: project.service,
                                       name: project.name,
                                       description: project.description,
                                       appLink: project.appLink,
@@ -469,7 +471,7 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                     });
                                   }}
                                   title={`Edit ${project.name}`}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                 >
                                   <Pencil className="h-4 w-4" />
                                 </button>
@@ -477,7 +479,7 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                   type="button"
                                   onClick={() => deleteProject(project)}
                                   title={`Remove ${project.name}`}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -489,7 +491,7 @@ export function ProjectsSection(props: ProjectsSectionProps) {
                                   }}
                                   disabled={!hasLive}
                                   title={hasLive ? "Open live link" : "No live link"}
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors"
                                 >
                                   <span className="font-bold tracking-widest text-xs">•••</span>
                                 </button>

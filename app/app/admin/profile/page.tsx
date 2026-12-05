@@ -104,7 +104,7 @@ export default function AdminProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090E17] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#090E17] text-slate-900 dark:text-white">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -112,13 +112,13 @@ export default function AdminProfilePage() {
 
   if (!user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090E17] px-4">
-        <Card className="w-full max-w-md border-slate-800 bg-[#111726] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#090E17] px-4">
+        <Card className="w-full max-w-md border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
           <CardHeader>
             <CardTitle>Admin profile</CardTitle>
           </CardHeader>
           <CardContent>
-            <Link href="/login?next=/admin/profile" className="text-sm font-medium text-indigo-400 hover:underline">
+            <Link href="/login?next=/admin/profile" className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
               Sign in to continue
             </Link>
           </CardContent>
@@ -156,9 +156,9 @@ export default function AdminProfilePage() {
       }
     >
       <div className="mx-auto max-w-2xl space-y-5">
-        <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+        <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
           <CardHeader>
-            <CardTitle className="text-sm text-slate-200">Profile photo</CardTitle>
+            <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Profile photo</CardTitle>
             <p className="text-xs text-slate-500">
               This photo appears in the admin navigation. It does not change your public team
               directory photo.
@@ -192,7 +192,7 @@ export default function AdminProfilePage() {
                 variant="outline"
                 onClick={() => inputRef.current?.click()}
                 disabled={uploading}
-                className="h-10 rounded-xl border-slate-700 bg-[#131B2E] text-slate-200 hover:bg-slate-800 hover:text-white"
+                className="h-10 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
               >
                 {uploading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -208,7 +208,7 @@ export default function AdminProfilePage() {
                     setImageUrl("");
                     setImageFailed(false);
                   }}
-                  className="h-10 rounded-xl text-rose-400 hover:bg-rose-500/10 hover:text-rose-300"
+                  className="h-10 rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300"
                 >
                   Remove photo
                 </Button>
@@ -217,28 +217,28 @@ export default function AdminProfilePage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-slate-800 bg-[#111726]">
+        <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
           <CardHeader>
-            <CardTitle className="text-sm text-slate-200">Account details</CardTitle>
+            <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Account details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Name</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Name</label>
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Your name"
-                className="border-slate-700 bg-[#0B101B] text-white"
+                className="border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B101B] text-slate-900 dark:text-white"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-300">Email</label>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Email</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <Input
                   value={user.email}
                   readOnly
-                  className="border-slate-800 bg-[#0B101B] pl-9 text-slate-400"
+                  className="border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B101B] pl-9 text-slate-500 dark:text-slate-400"
                 />
               </div>
               <p className="mt-1.5 text-[11px] text-slate-500">
@@ -247,7 +247,7 @@ export default function AdminProfilePage() {
             </div>
             <Link
               href="/profile"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               Open public member profile <ExternalLink className="h-3.5 w-3.5" />
             </Link>

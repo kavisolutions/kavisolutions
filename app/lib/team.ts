@@ -146,6 +146,7 @@ export type ProjectRow = {
 
 export type Project = {
   id: string
+  service?: string;
   createdAt?: string;
   name: string;
   description: string;

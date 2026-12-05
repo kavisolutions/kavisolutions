@@ -9,6 +9,10 @@ import { asc, eq } from "drizzle-orm";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
 import type { Database } from "@/db/drizzle/drizzle.client";
 import { projects, type ProjectRow } from "@/db/drizzle/schema";
+import {
+  portfolioServiceOrNull,
+  type PortfolioService,
+} from "@/_shared/portfolio";
 import { ALLOWED_LIVE_LINK_TYPES, sanitizeText } from "@/_shared/text";
 import { isLiveLinkType, validateLinks } from "@/_shared/projects";
 import { uuid } from "@/_shared/team-helpers";
@@ -17,6 +21,7 @@ import { CreateProjectDto, UpdateProjectDto } from "@/modules/projects/dto/proje
 export type ProjectDto = {
   id: string;
   createdAt: string;
+  service: string;
   name: string;
   description: string;
   appLink: string;
@@ -30,6 +35,7 @@ export type ProjectDto = {
 const toProject = (row: ProjectRow): ProjectDto => ({
   id: row.id,
   createdAt: row.createdAt.toISOString(),
+  service: row.service ?? "web",
   name: row.name,
   description: row.description ?? "",
   appLink: row.appLink ?? "",
@@ -44,10 +50,11 @@ const toProject = (row: ProjectRow): ProjectDto => ({
 export class ProjectsService {
   constructor(@Inject(DATABASE) private readonly db: Database) {}
 
-  async list() {
+  async list(options: { service?: string } = {}) {
     const rows = await this.db
       .select()
       .from(projects)
+      .where(options.service ? eq(projects.service, options.service) : undefined)
       .orderBy(asc(projects.sortOrder), asc(projects.createdAt));
 
     return { projects: rows.map(toProject) };
@@ -57,6 +64,7 @@ export class ProjectsService {
     const name = sanitizeText(payload.name, 120);
     if (!name) throw new BadRequestException("Project name is required");
 
+    const service: PortfolioService = portfolioServiceOrNull(payload.service) ?? "web";
     const description = sanitizeText(payload.description, 5000);
     const appLink = sanitizeText(payload.appLink, 500);
     const webLink = sanitizeText(payload.webLink, 500);
@@ -76,6 +84,7 @@ export class ProjectsService {
       .insert(projects)
       .values({
         id: uuid(),
+        service,
         name,
         description: description || null,
         appLink: appLink || null,
@@ -108,6 +117,12 @@ export class ProjectsService {
       const name = sanitizeText(payload.name, 120);
       if (!name) throw new BadRequestException("Project name is required");
       updates.name = name;
+    }
+
+    if (payload.service !== undefined) {
+      const service = portfolioServiceOrNull(payload.service);
+      if (!service) throw new BadRequestException("Invalid project service");
+      updates.service = service;
     }
 
     if (payload.description !== undefined) {

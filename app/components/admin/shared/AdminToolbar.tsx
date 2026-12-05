@@ -36,19 +36,19 @@ export function AdminToolbar({
           value={searchQuery}
           onChange={(e) => onSearchChange?.(e.target.value)}
           placeholder={searchPlaceholder}
-          className="h-10 w-full rounded-xl border border-slate-800/80 bg-[#111726]/90 pl-10 pr-12 text-sm text-white placeholder:text-slate-500 shadow-inner focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 transition-all"
+          className="h-10 w-full rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 pl-10 pr-12 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-xs dark:shadow-inner focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 transition-all"
         />
         {searchQuery ? (
           <button
             type="button"
             onClick={() => onSearchChange?.("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
             title="Clear search"
           >
             <X className="h-4 w-4" />
           </button>
         ) : (
-          <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5 rounded border border-slate-700/60 bg-slate-800/60 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400">
+          <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-0.5 rounded border border-slate-200 dark:border-slate-700/60 bg-slate-100 dark:bg-slate-800/60 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-500 dark:text-slate-400">
             <span>⌘</span>
             <span>K</span>
           </div>

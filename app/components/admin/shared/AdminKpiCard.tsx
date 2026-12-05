@@ -28,46 +28,46 @@ const COLOR_STYLES: Record<
   }
 > = {
   purple: {
-    iconBg: "bg-indigo-500/15",
-    iconColor: "text-indigo-400",
-    border: "border-indigo-500/25",
-    stroke: "#818cf8",
-    glow: "rgba(129, 140, 248, 0.4)",
+    iconBg: "bg-indigo-500/10 dark:bg-indigo-500/15",
+    iconColor: "text-indigo-600 dark:text-indigo-400",
+    border: "border-indigo-200 dark:border-indigo-500/25",
+    stroke: "#6366f1",
+    glow: "rgba(99, 102, 241, 0.4)",
   },
   emerald: {
-    iconBg: "bg-emerald-500/15",
-    iconColor: "text-emerald-400",
-    border: "border-emerald-500/25",
-    stroke: "#34d399",
-    glow: "rgba(52, 211, 153, 0.4)",
+    iconBg: "bg-emerald-500/10 dark:bg-emerald-500/15",
+    iconColor: "text-emerald-600 dark:text-emerald-400",
+    border: "border-emerald-200 dark:border-emerald-500/25",
+    stroke: "#10b981",
+    glow: "rgba(16, 185, 129, 0.4)",
   },
   amber: {
-    iconBg: "bg-amber-500/15",
-    iconColor: "text-amber-400",
-    border: "border-amber-500/25",
-    stroke: "#fbbf24",
-    glow: "rgba(251, 191, 36, 0.4)",
+    iconBg: "bg-amber-500/10 dark:bg-amber-500/15",
+    iconColor: "text-amber-600 dark:text-amber-400",
+    border: "border-amber-200 dark:border-amber-500/25",
+    stroke: "#f59e0b",
+    glow: "rgba(245, 158, 11, 0.4)",
   },
   cyan: {
-    iconBg: "bg-cyan-500/15",
-    iconColor: "text-cyan-400",
-    border: "border-cyan-500/25",
-    stroke: "#38bdf8",
-    glow: "rgba(56, 189, 248, 0.4)",
+    iconBg: "bg-cyan-500/10 dark:bg-cyan-500/15",
+    iconColor: "text-cyan-600 dark:text-cyan-400",
+    border: "border-cyan-200 dark:border-cyan-500/25",
+    stroke: "#0ea5e9",
+    glow: "rgba(14, 165, 233, 0.4)",
   },
   blue: {
-    iconBg: "bg-blue-500/15",
-    iconColor: "text-blue-400",
-    border: "border-blue-500/25",
-    stroke: "#60a5fa",
-    glow: "rgba(96, 165, 250, 0.4)",
+    iconBg: "bg-blue-500/10 dark:bg-blue-500/15",
+    iconColor: "text-blue-600 dark:text-blue-400",
+    border: "border-blue-200 dark:border-blue-500/25",
+    stroke: "#3b82f6",
+    glow: "rgba(59, 130, 246, 0.4)",
   },
   rose: {
-    iconBg: "bg-rose-500/15",
-    iconColor: "text-rose-400",
-    border: "border-rose-500/25",
-    stroke: "#fb7185",
-    glow: "rgba(251, 113, 133, 0.4)",
+    iconBg: "bg-rose-500/10 dark:bg-rose-500/15",
+    iconColor: "text-rose-600 dark:text-rose-400",
+    border: "border-rose-200 dark:border-rose-500/25",
+    stroke: "#f43f5e",
+    glow: "rgba(244, 63, 94, 0.4)",
   },
 };
 
@@ -106,14 +106,14 @@ export function AdminKpiCard({
   return (
     <div
       className={cn(
-        "group relative flex items-center justify-between overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 p-5 shadow-lg shadow-black/20 backdrop-blur-sm transition-all hover:border-slate-700/80 hover:bg-[#131b2e]",
+        "group relative flex items-center justify-between overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 p-5 shadow-sm dark:shadow-lg dark:shadow-black/20 backdrop-blur-sm transition-all hover:border-slate-300 dark:hover:border-slate-700/80 hover:bg-slate-50/80 dark:hover:bg-[#131b2e]",
         className,
       )}
     >
       <div className="flex items-center gap-4 min-w-0 z-10">
         <div
           className={cn(
-            "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-sm transition-transform group-hover:scale-105",
+            "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border shadow-xs dark:shadow-sm transition-transform group-hover:scale-105",
             styles.iconBg,
             styles.iconColor,
             styles.border,
@@ -122,11 +122,11 @@ export function AdminKpiCard({
           <Icon className="h-6 w-6" />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-slate-400">{label}</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-white">{value}</p>
+          <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
           {(change || note) && (
             <p className="mt-0.5 truncate text-[11px] text-slate-500">
-              {change && <span className="font-semibold text-emerald-400 mr-1.5">{change}</span>}
+              {change && <span className="font-semibold text-emerald-600 dark:text-emerald-400 mr-1.5">{change}</span>}
               {note}
             </p>
           )}

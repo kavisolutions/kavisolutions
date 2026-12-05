@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Award,
   BadgeCheck,
   BarChart3,
   CalendarDays,
@@ -13,6 +14,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  FolderKanban,
   Globe2,
   Inbox,
   Info,
@@ -33,6 +35,9 @@ import {
   AdminKpiRow,
   type AdminKpiItem,
 } from "@/components/admin/shared";
+import { LeadInbox } from "@/components/admin/leads/LeadInbox";
+import { ServiceCertificatesPanel } from "@/components/admin/core/ServiceCertificatesPanel";
+import { ServiceProjectsPanel } from "@/components/admin/core/ServiceProjectsPanel";
 import { ADMIN_SERVICES_GROUP } from "@/lib/admin-nav";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/lib/auth-context";
@@ -84,6 +89,9 @@ type TabKey =
   | "sectors"
   | "faqs"
   | "leads"
+  | "lead-inbox"
+  | "projects"
+  | "certificates"
   | "surveyors"
   | "enquiries";
 
@@ -99,6 +107,9 @@ const TABS: { key: TabKey; label: string; icon: LucideIcon; hint: string }[] = [
   { key: "sectors", label: "Sectors", icon: BarChart3, hint: "Industries we work across" },
   { key: "faqs", label: "FAQs", icon: Inbox, hint: "Questions and answers on the page" },
   { key: "leads", label: "Internal leads", icon: Inbox, hint: "Confidential connections — never published" },
+  { key: "lead-inbox", label: "Lead inbox", icon: Inbox, hint: "Website enquiries captured by the public survey form" },
+  { key: "projects", label: "Projects", icon: FolderKanban, hint: "Survey projects shown under this service" },
+  { key: "certificates", label: "Certificates", icon: Award, hint: "Certificates issued for survey work" },
   { key: "surveyors", label: "Surveyors", icon: Users, hint: "Field surveyor registry" },
   { key: "enquiries", label: "Enquiries", icon: Inbox, hint: "Client messages from the form" },
 ];
@@ -1191,6 +1202,12 @@ export default function SurveyAdmin() {
             </Button>
           </div>
         );
+      case "lead-inbox":
+        return <LeadInbox service="survey" title="Survey lead inbox" />;
+      case "projects":
+        return <ServiceProjectsPanel service="survey" />;
+      case "certificates":
+        return <ServiceCertificatesPanel service="survey" />;
       case "surveyors":
         return (
           <div className="space-y-3">

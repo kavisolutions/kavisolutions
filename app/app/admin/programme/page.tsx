@@ -6,11 +6,14 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   ClipboardList,
+  Award,
+  FolderKanban,
   GraduationCap,
   HandCoins,
   Headset,
   Image as ImageIcon,
   IndianRupee,
+  Inbox,
   LayoutDashboard,
   Loader2,
   MessageSquareText,
@@ -29,6 +32,9 @@ import {
 import ProgrammeOverview from "@/components/admin/programme/ProgrammeOverview";
 import ProgrammePanel from "@/components/admin/programme/ProgrammePanel";
 import StipendGenerator from "@/components/admin/programme/StipendGenerator";
+import { LeadInbox } from "@/components/admin/leads/LeadInbox";
+import { ServiceCertificatesPanel } from "@/components/admin/core/ServiceCertificatesPanel";
+import { ServiceProjectsPanel } from "@/components/admin/core/ServiceProjectsPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,6 +66,9 @@ const TABS = [
   { key: "placements", label: "Placements", icon: Trophy },
   { key: "donations", label: "Donations", icon: HandCoins },
   { key: "gurukulam", label: "Gurukulam", icon: Sprout },
+  { key: "projects", label: "Projects", icon: FolderKanban },
+  { key: "certificates", label: "Certificates", icon: Award },
+  { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -109,7 +118,13 @@ export default function ProgrammeAdminPage() {
   }, [authLoading, load, session]);
 
   const resource = useMemo(
-    () => (tab === "overview" ? null : programmeResource(tab)),
+    () =>
+      tab === "overview" ||
+      tab === "lead-inbox" ||
+      tab === "projects" ||
+      tab === "certificates"
+        ? null
+        : programmeResource(tab),
     [tab],
   );
 
@@ -190,7 +205,7 @@ export default function ProgrammeAdminPage() {
   const programmeKpis: AdminKpiItem[] = [
     {
       label: "Operational Registers",
-      value: TABS.length - 1,
+      value: TABS.length - 4,
       note: "Live tracked registers",
       icon: BriefcaseBusiness,
       color: "purple",
@@ -271,6 +286,11 @@ export default function ProgrammeAdminPage() {
 
         <div className="space-y-4">
           {tab === "overview" && <ProgrammeOverview />}
+          {tab === "lead-inbox" && (
+            <LeadInbox service="gurukulam" title="Gurukulam lead inbox" />
+          )}
+          {tab === "projects" && <ServiceProjectsPanel service="gurukulam" />}
+          {tab === "certificates" && <ServiceCertificatesPanel service="gurukulam" />}
           {tab === "stipends" && (
             <div className="space-y-4">
               <StipendGenerator

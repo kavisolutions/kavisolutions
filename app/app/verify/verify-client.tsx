@@ -289,8 +289,8 @@ function Notice({
 }) {
   const palette =
     tone === "error"
-      ? "border-red-500/30 bg-red-500/10 text-red-200"
-      : "border-amber-400/30 bg-amber-400/10 text-amber-100";
+      ? "border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-200"
+      : "border-amber-300 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 text-amber-800 dark:text-amber-100";
 
   return (
     <div className={`rounded-xl border px-5 py-4 ${palette}`}>

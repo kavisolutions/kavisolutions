@@ -101,7 +101,6 @@ import {
   KeyRound,
   UserCog,
   Settings2,
-  Building2,
   FolderKanban,
   Plus,
   ExternalLink,
@@ -176,6 +175,7 @@ const emptyDraft = (gradient: string): MemberDraft => ({
 
 type ProjectDraft = {
   id?: string;
+  service?: string;
   name: string;
   description: string;
   appLink: string;
@@ -296,8 +296,6 @@ const WORKSPACE_SECTIONS: SectionKey[] = [
   "teams",
   "team",
   "roles",
-  "projects",
-  "certificates",
   "admins",
   "settings",
 ];
@@ -1215,6 +1213,7 @@ export default function AdminPage() {
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({
+        service: projectDraft.service,
         name: projectDraft.name,
         description: projectDraft.description,
         appLink: projectDraft.appLink,
@@ -1317,6 +1316,7 @@ export default function AdminPage() {
       credentials: "include",
       body: JSON.stringify({
         id: normalizedId,
+        service: certificateDraft.service,
         type: certificateDraft.type,
         recipientName: certificateDraft.recipientName,
         programme: certificateDraft.programme,
@@ -2189,9 +2189,7 @@ export default function AdminPage() {
               const item = sectionByKey(key);
               return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
             }),
-            { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads", permission: "workspace.leads" },
             { key: "social", label: "Social agent", icon: Sparkles, permission: "workspace.social" },
-            { key: "programme", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
             (() => {
               const item = sectionByKey("settings");
               return { key: "settings", label: item.label, icon: item.icon, count: sectionCount("settings"), permission: item.permission };

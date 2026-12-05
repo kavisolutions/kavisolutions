@@ -46,8 +46,8 @@ export default function NavAuth({ variant = "desktop" }: { variant?: "desktop" |
 
   const itemClass =
     variant === "menu"
-      ? "block rounded-xl px-4 py-3 text-base font-medium text-mist transition-colors hover:bg-white/5 hover:text-white"
-      : "rounded-xl bg-white/5 px-3.5 py-2 text-sm font-semibold text-mist transition-colors hover:bg-white/10 hover:text-white whitespace-nowrap shrink-0";
+      ? "block rounded-xl px-4 py-3 text-base font-medium text-slate-700 dark:text-mist transition-colors hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"
+      : "rounded-xl bg-slate-100 dark:bg-white/5 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-mist transition-colors hover:bg-slate-200/80 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0";
 
   if (loading) return null;
 

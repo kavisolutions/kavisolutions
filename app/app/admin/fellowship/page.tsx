@@ -42,6 +42,9 @@ import CasesPanel from "@/components/admin/fellowship/CasesPanel";
 import DashboardPanel from "@/components/admin/fellowship/DashboardPanel";
 import DeliveryPanel from "@/components/admin/fellowship/DeliveryPanel";
 import InterviewsPanel from "@/components/admin/fellowship/InterviewsPanel";
+import { LeadInbox } from "@/components/admin/leads/LeadInbox";
+import { ServiceCertificatesPanel } from "@/components/admin/core/ServiceCertificatesPanel";
+import { ServiceProjectsPanel } from "@/components/admin/core/ServiceProjectsPanel";
 import MentorsPanel from "@/components/admin/fellowship/MentorsPanel";
 import OnboardingPanel from "@/components/admin/fellowship/OnboardingPanel";
 import ReviewsPanel from "@/components/admin/fellowship/ReviewsPanel";
@@ -180,6 +183,9 @@ export default function FellowshipApplicationsAdmin() {
     | "onboarding"
     | "alumni"
     | "cases"
+    | "projects"
+    | "certificates"
+    | "lead-inbox"
   >("dashboard");
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedID, setSelectedID] = useState<string | null>(null);
@@ -583,7 +589,10 @@ export default function FellowshipApplicationsAdmin() {
             | "fellowship"
             | "onboarding"
             | "alumni"
-            | "cases",
+            | "cases"
+            | "projects"
+            | "certificates"
+            | "lead-inbox",
         );
         setError("");
         setNotice("");
@@ -1228,6 +1237,24 @@ export default function FellowshipApplicationsAdmin() {
       {tab === "cases" && (
         <div className="mt-5">
           <CasesPanel applications={applications} />
+        </div>
+      )}
+
+      {tab === "lead-inbox" && (
+        <div className="mt-5">
+          <LeadInbox service="fellow" title="Fellowship lead inbox" />
+        </div>
+      )}
+
+      {tab === "projects" && (
+        <div className="mt-5">
+          <ServiceProjectsPanel service="fellowship" />
+        </div>
+      )}
+
+      {tab === "certificates" && (
+        <div className="mt-5">
+          <ServiceCertificatesPanel service="fellowship" />
         </div>
       )}
     </AdminShell>

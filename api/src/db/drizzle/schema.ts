@@ -242,6 +242,7 @@ export const projects = pgTable(
   "projects",
   {
     id: text("id").primaryKey(),
+    service: text("service").notNull().default("web"),
     name: text("name").notNull(),
     description: text("description"),
     appLink: text("app_link"),
@@ -253,7 +254,10 @@ export const projects = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("projects_sort_order_idx").on(table.sortOrder, table.createdAt)],
+  (table) => [
+    index("projects_sort_order_idx").on(table.sortOrder, table.createdAt),
+    index("projects_service_idx").on(table.service),
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -264,6 +268,7 @@ export const certificates = pgTable(
   "certificates",
   {
     id: text("id").primaryKey(),
+    service: text("service").notNull().default("fellowship"),
     type: text("type").notNull(),
     recipientName: text("recipient_name").notNull(),
     programme: text("programme"),
@@ -289,6 +294,7 @@ export const certificates = pgTable(
   },
   (table) => [
     index("certificates_type_idx").on(table.type),
+    index("certificates_service_idx").on(table.service),
     index("certificates_issued_on_idx").on(table.issuedOn),
     index("certificates_deleted_at_idx").on(table.deletedAt),
   ],

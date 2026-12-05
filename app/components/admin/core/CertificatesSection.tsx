@@ -416,10 +416,10 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                 filters={
                   <>
                     <Select value={certificateStatusFilter} onValueChange={setCertificateStatusFilter}>
-                      <SelectTrigger className="h-10 w-[150px] sm:w-[175px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                      <SelectTrigger className="h-10 w-[150px] sm:w-[175px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                         <SelectValue placeholder="All statuses" />
                       </SelectTrigger>
-                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                      <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                         <SelectItem value="all">All statuses</SelectItem>
                         <SelectItem value="issued">Issued only</SelectItem>
                         <SelectItem value="revoked">
@@ -438,10 +438,10 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                         setCertPage(1);
                       }}
                     >
-                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-800 bg-[#111726] text-xs font-medium text-slate-200 hover:border-slate-700">
+                      <SelectTrigger className="h-10 w-[80px] rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700">
                         <SelectValue placeholder="10" />
                       </SelectTrigger>
-                      <SelectContent className="border-slate-800 bg-[#111726] text-white">
+                      <SelectContent className="border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-900 dark:text-white">
                         <SelectItem value="5">5</SelectItem>
                         <SelectItem value="10">10</SelectItem>
                         <SelectItem value="20">20</SelectItem>
@@ -453,25 +453,25 @@ export function CertificatesSection(props: CertificatesSectionProps) {
               />
 
               {/* Certificates Table Card */}
-              <div className="rounded-2xl border border-slate-800/80 bg-[#111726]/90 overflow-hidden shadow-xl shadow-black/20">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#111726]/90 overflow-hidden shadow-sm dark:shadow-xl dark:shadow-black/20">
                 <Table>
-                  <TableHeader className="bg-[#0C121E]/60 border-b border-slate-800/80">
-                    <TableRow className="border-slate-800/80 hover:bg-transparent">
-                      <TableHead className="w-[32%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-400">Certificate</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Recipient</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Issued</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">Status</TableHead>
-                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-400">PDF</TableHead>
-                      <TableHead className="whitespace-nowrap pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-400">Actions</TableHead>
+                  <TableHeader className="bg-slate-50 dark:bg-[#0C121E]/60 border-b border-slate-200 dark:border-slate-800/80">
+                    <TableRow className="border-slate-200 dark:border-slate-800/80 hover:bg-transparent">
+                      <TableHead className="w-[32%] pl-6 py-4 font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Certificate</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Recipient</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Issued</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</TableHead>
+                      <TableHead className="whitespace-nowrap font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">PDF</TableHead>
+                      <TableHead className="whitespace-nowrap pr-6 text-right font-semibold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedCertificates.length === 0 ? (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-400">
+                        <TableCell colSpan={6} className="h-36 text-center text-sm text-slate-500 dark:text-slate-400">
                           <div className="flex flex-col items-center justify-center gap-2">
-                            <Award className="h-6 w-6 text-slate-500" />
-                            <p className="font-medium text-white">
+                            <Award className="h-6 w-6 text-slate-400 dark:text-slate-500" />
+                            <p className="font-medium text-slate-900 dark:text-white">
                               {certificates.length === 0
                                 ? "No certificates recorded yet"
                                 : "No certificates match your criteria"}
@@ -485,7 +485,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="mt-2 border-slate-700 bg-slate-800 text-xs text-slate-200 hover:text-white"
+                                className="mt-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
                                 onClick={() => {
                                   setCertificateQuery("");
                                   setCertificateStatusFilter("all");
@@ -499,24 +499,24 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                       </TableRow>
                     ) : (
                       paginatedCertificates.map((certificate) => (
-                        <TableRow key={certificate.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                        <TableRow key={certificate.id} className="border-b border-slate-100 dark:border-slate-800/50 hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
                           <TableCell className="pl-6 py-4">
                             <div className="flex items-center gap-3.5 min-w-0">
                               <div
                                 className={cn(
                                   "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 shadow-sm",
                                   certificate.status === "revoked"
-                                    ? "bg-rose-500/15 text-rose-400 ring-rose-500/25"
-                                    : "bg-indigo-500/15 text-indigo-400 ring-indigo-500/25",
+                                    ? "bg-rose-500/10 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/20 dark:ring-rose-500/25"
+                                    : "bg-indigo-500/10 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-indigo-500/20 dark:ring-indigo-500/25",
                                 )}
                               >
                                 <Award className="h-4 w-4" />
                               </div>
                               <div className="min-w-0">
-                                <p className="truncate font-mono text-xs font-semibold text-white">
+                                <p className="truncate font-mono text-xs font-semibold text-slate-900 dark:text-white">
                                   {certificate.id}
                                 </p>
-                                <p className="truncate text-xs text-slate-400 mt-0.5">
+                                <p className="truncate text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                   {certificate.title}
                                   {certificate.programme ? ` · ${certificate.programme}` : ""}
                                 </p>
@@ -524,17 +524,17 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                             </div>
                           </TableCell>
                           <TableCell className="py-4">
-                            <p className="text-sm font-medium text-white">{certificate.recipient}</p>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">{certificate.recipient}</p>
                             {certificate.role && (
-                              <p className="text-xs text-slate-400">{certificate.role}</p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">{certificate.role}</p>
                             )}
                           </TableCell>
                           <TableCell className="py-4 whitespace-nowrap">
-                            <span className="text-xs text-slate-200">
+                            <span className="text-xs text-slate-700 dark:text-slate-200">
                               {formatCertificateDate(certificate.issuedOn)}
                             </span>
                             {(certificate.startDate || certificate.endDate) && (
-                              <p className="text-[11px] text-slate-400">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {formatCertificatePeriod(certificate.startDate, certificate.endDate)}
                               </p>
                             )}
@@ -542,8 +542,8 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                           <TableCell className="py-4">
                             {certificate.deletedAt ? (
                               <div className="space-y-1">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-                                  <span className="h-2 w-2 rounded-full bg-slate-500" />
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                  <span className="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" />
                                   Deleted
                                 </span>
                                 <p className="text-[11px] text-slate-500">
@@ -552,19 +552,19 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               </div>
                             ) : certificate.status === "revoked" ? (
                               <div className="space-y-1">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
-                                  <span className="h-2 w-2 rounded-full bg-rose-400 shadow-sm shadow-rose-400/50" />
+                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                                  <span className="h-2 w-2 rounded-full bg-rose-500 dark:bg-rose-400 shadow-sm shadow-rose-500/40 dark:shadow-rose-400/50" />
                                   Revoked
                                 </span>
                                 {certificate.revokedOn && (
-                                  <p className="text-[11px] text-slate-400">
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                     {formatCertificateDate(certificate.revokedOn)}
                                   </p>
                                 )}
                               </div>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/50" />
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400 shadow-sm shadow-emerald-500/40 dark:shadow-emerald-400/50" />
                                 Issued
                               </span>
                             )}
@@ -576,19 +576,19 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                                   href={`/api/certificates/${encodeURIComponent(certificate.id)}/pdf`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-400 hover:text-indigo-300 hover:underline"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline"
                                   title="Download the stored PDF"
                                 >
                                   <FileText className="h-3.5 w-3.5" /> {formatFileSize(certificate.pdfSize)}
                                 </a>
                                 {certificate.pdfUploadedAt && (
-                                  <p className="text-[10px] text-slate-400">
+                                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                     {formatCertificateDate(certificate.pdfUploadedAt.slice(0, 10))}
                                   </p>
                                 )}
                               </div>
                             ) : (
-                              <span className="inline-flex items-center rounded-full border border-dashed border-slate-700/80 bg-slate-800/30 px-2.5 py-0.5 text-[11px] text-slate-400">
+                              <span className="inline-flex items-center rounded-full border border-dashed border-slate-300 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/30 px-2.5 py-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                                 None
                               </span>
                             )}
@@ -598,7 +598,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               {!certificate.deletedAt && (
                                 <button
                                   type="button"
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                   title="Open the public verification page"
                                   aria-label={`Open the verification page for ${certificate.id}`}
                                   onClick={() =>
@@ -614,13 +614,14 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               )}
                               <button
                                 type="button"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                 title="Edit this record"
                                 aria-label={`Edit ${certificate.id}`}
                                 onClick={() => {
                                   setCertificateError("");
                                   setCertificateDraft({
                                     id: certificate.id,
+                                    service: certificate.service,
                                     type: certificate.type,
                                     recipientName: certificate.recipient,
                                     programme: certificate.programme ?? "",
@@ -636,7 +637,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               </button>
                               <button
                                 type="button"
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                 title={certificate.hasPdf ? "Replace the stored PDF" : "Attach the generated PDF"}
                                 aria-label={`${certificate.hasPdf ? "Replace" : "Attach"} PDF for ${certificate.id}`}
                                 onClick={() => uploadCertificatePdf(certificate)}
@@ -646,7 +647,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               {certificate.hasPdf && (
                                 <button
                                   type="button"
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                   title="Remove the stored PDF"
                                   aria-label={`Remove PDF for ${certificate.id}`}
                                   onClick={() => deleteCertificatePdf(certificate)}
@@ -657,7 +658,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                               {certificate.deletedAt ? (
                                 <button
                                   type="button"
-                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors"
                                   title="Restore this certificate"
                                   aria-label={`Restore ${certificate.id}`}
                                   onClick={() => restoreCertificate(certificate)}
@@ -669,7 +670,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                                   {certificate.status === "revoked" ? (
                                     <button
                                       type="button"
-                                      className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+                                      className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors"
                                       title="Make this certificate valid again"
                                       onClick={() => reinstateCertificate(certificate)}
                                     >
@@ -678,7 +679,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                                   ) : (
                                     <button
                                       type="button"
-                                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-colors"
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                       title="Revoke this certificate"
                                       aria-label={`Revoke ${certificate.id}`}
                                       onClick={() => {
@@ -691,7 +692,7 @@ export function CertificatesSection(props: CertificatesSectionProps) {
                                   )}
                                   <button
                                     type="button"
-                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                     title="Delete this record (recoverable)"
                                     aria-label={`Delete ${certificate.id}`}
                                     onClick={() => deleteCertificate(certificate)}

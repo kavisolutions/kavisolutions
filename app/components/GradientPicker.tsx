@@ -27,7 +27,7 @@ export default function GradientPicker({
           onClick={() => onChange(gradient)}
           className={`h-8 w-8 rounded-full bg-gradient-to-br ${gradient} shadow-xs transition-transform hover:scale-110 ${
             value === gradient
-              ? "ring-2 ring-indigo-500 ring-offset-2 ring-offset-[#0B101B] scale-105"
+              ? "ring-2 ring-indigo-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0B101B] scale-105"
               : "opacity-60 hover:opacity-100"
           }`}
         />

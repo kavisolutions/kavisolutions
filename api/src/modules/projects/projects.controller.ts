@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Patch, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
+import { portfolioServiceOrNull } from "@/_shared/portfolio";
 import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CreateProjectDto, UpdateProjectDto } from "@/modules/projects/dto/project.dto";
 import { ProjectsService } from "@/modules/projects/projects.service";
@@ -12,8 +13,9 @@ export class ProjectsController {
 
   @Get()
   @Public()
-  async list() {
-    return this.service.list();
+  async list(@Query("service") service?: string) {
+    const scoped = portfolioServiceOrNull(service);
+    return this.service.list(scoped ? { service: scoped } : {});
   }
 
   @Post()

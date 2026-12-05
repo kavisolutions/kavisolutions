@@ -237,9 +237,17 @@ html:not(.dark) body {
 html:not(.dark) main,
 html:not(.dark) main.text-white,
 html:not(.dark) div.min-h-screen.text-white,
+html:not(.dark) div.min-h-screen.bg-ink,
+html:not(.dark) div.min-h-screen[class*="bg-[#06060F]"],
+html:not(.dark) div.min-h-screen[class*="bg-[#0B1220]"],
+html:not(.dark) div.min-h-screen[class*="bg-[#090E17]"],
 html[data-theme="light"] main,
 html[data-theme="light"] main.text-white,
-html[data-theme="light"] div.min-h-screen.text-white {
+html[data-theme="light"] div.min-h-screen.text-white,
+html[data-theme="light"] div.min-h-screen.bg-ink,
+html[data-theme="light"] div.min-h-screen[class*="bg-[#06060F]"],
+html[data-theme="light"] div.min-h-screen[class*="bg-[#0B1220]"],
+html[data-theme="light"] div.min-h-screen[class*="bg-[#090E17]"] {
   background-color: #f8fafc !important;
   color: #0f172a !important;
 }
@@ -251,8 +259,10 @@ html[data-theme="light"] .text-\[\#F7F9FC\] {
 }
 
 html:not(.dark) .text-\[\#A5B3C7\],
+html:not(.dark) .text-\[\#C7D2E5\],
 html:not(.dark) .text-mist,
 html[data-theme="light"] .text-\[\#A5B3C7\],
+html[data-theme="light"] .text-\[\#C7D2E5\],
 html[data-theme="light"] .text-mist {
   color: #475569 !important;
 }
@@ -267,6 +277,32 @@ html[data-theme="light"] .text-fog {
 html:not(.dark) .text-\[\#91B4FF\],
 html[data-theme="light"] .text-\[\#91B4FF\] {
   color: #175cd3 !important;
+}
+
+html:not(.dark) .text-\[\#34D399\],
+html:not(.dark) .text-\[\#68FCBF\],
+html[data-theme="light"] .text-\[\#34D399\],
+html[data-theme="light"] .text-\[\#68FCBF\] {
+  color: #047857 !important;
+}
+
+html:not(.dark) .text-\[\#22D3EE\],
+html:not(.dark) .text-\[\#38BDF8\],
+html[data-theme="light"] .text-\[\#22D3EE\],
+html[data-theme="light"] .text-\[\#38BDF8\] {
+  color: #0369a1 !important;
+}
+
+html:not(.dark) .text-\[\#C084FC\],
+html:not(.dark) .text-\[\#DDD6FE\],
+html[data-theme="light"] .text-\[\#C084FC\],
+html[data-theme="light"] .text-\[\#DDD6FE\] {
+  color: #6d28d9 !important;
+}
+
+html:not(.dark) .text-\[\#F472B6\],
+html[data-theme="light"] .text-\[\#F472B6\] {
+  color: #be185d !important;
 }
 
 html:not(.dark) .text-gradient {
@@ -388,8 +424,12 @@ html[data-theme="light"] .glass .text-white\/80 {
 }
 
 html:not(.dark) [class*="bg-[rgba(18,29,47"],
-html[data-theme="light"] [class*="bg-[rgba(18,29,47"] {
-  background-color: rgba(255, 255, 255, 0.92) !important;
+html:not(.dark) [class*="bg-[rgba(11,18,32"],
+html:not(.dark) [class*="bg-[rgba(15,23,42"],
+html[data-theme="light"] [class*="bg-[rgba(18,29,47"],
+html[data-theme="light"] [class*="bg-[rgba(11,18,32"],
+html[data-theme="light"] [class*="bg-[rgba(15,23,42"] {
+  background-color: rgba(255, 255, 255, 0.94) !important;
 }
 
 /* Card Surfaces */
@@ -411,8 +451,15 @@ html[data-theme="light"] [class*="bg-[#151B2A]"] {
 }
 
 html:not(.dark) [class*="bg-[#19202E]"],
-html[data-theme="light"] [class*="bg-[#19202E]"] {
+html:not(.dark) [class*="bg-[#0F1624]"],
+html[data-theme="light"] [class*="bg-[#19202E]"],
+html[data-theme="light"] [class*="bg-[#0F1624]"] {
   background-color: #f1f5f9 !important;
+}
+
+html:not(.dark) [class*="bg-[#070E1C]"],
+html[data-theme="light"] [class*="bg-[#070E1C]"] {
+  background-color: #e2e8f0 !important;
 }
 
 html:not(.dark) [class*="bg-[#06060F]"],
@@ -438,11 +485,16 @@ html[data-theme="light"] [class*="hover:bg-[#19202E]"]:hover {
   background-color: #f1f5f9 !important;
 }
 
+html:not(.dark) .bg-white\/5,
+html[data-theme="light"] .bg-white\/5 {
+  background-color: rgba(241, 245, 249, 0.9) !important;
+}
+
 html:not(.dark) [class*="hover:bg-white/5"]:hover,
 html:not(.dark) [class*="hover:bg-white/10"]:hover,
 html[data-theme="light"] [class*="hover:bg-white/5"]:hover,
 html[data-theme="light"] [class*="hover:bg-white/10"]:hover {
-  background-color: rgba(241, 245, 249, 0.9) !important;
+  background-color: rgba(226, 232, 240, 0.7) !important;
 }
 
 /* Form Inputs */

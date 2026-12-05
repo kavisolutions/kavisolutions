@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
+  Award,
   CheckCircle2,
   Eye,
+  FolderKanban,
   Globe,
   Inbox,
   LayoutDashboard,
   Loader2,
-  Mail,
   RefreshCw,
   Users,
 } from "lucide-react";
@@ -21,26 +22,17 @@ import {
   AdminShell,
   type AdminKpiItem,
 } from "@/components/admin/shared";
+import { LeadInbox } from "@/components/admin/leads/LeadInbox";
+import { ServiceCertificatesPanel } from "@/components/admin/core/ServiceCertificatesPanel";
+import { ServiceProjectsPanel } from "@/components/admin/core/ServiceProjectsPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ADMIN_SERVICES_GROUP } from "@/lib/admin-nav";
 import { useAuth } from "@/lib/auth-context";
-import {
-  LEAD_STATUS_LABELS,
-  LEAD_STATUS_TONES,
-  type Lead,
-  type LeadListResponse,
-} from "@/lib/leads";
+import type { LeadCounts } from "@/lib/leads";
+import { isPortfolioService, type PortfolioService } from "@/lib/portfolio";
 import {
   normalizePageVisibility,
   type PageVisibility,
@@ -49,17 +41,7 @@ import { updatePageVisibilityCache } from "@/lib/use-page-visibility";
 import { serviceAdmin } from "@/lib/service-admin";
 import { cn } from "@/lib/utils";
 
-type TabKey = "overview" | "leads" | "visibility";
-
-const formatDate = (value: string): string => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-};
+type TabKey = "overview" | "leads" | "projects" | "certificates" | "visibility";
 
 export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
   const service = serviceAdmin(serviceKey);
@@ -67,26 +49,22 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
   const [tab, setTab] = useState<TabKey>("overview");
   const [pageVisibility, setPageVisibility] = useState<PageVisibility | null>(null);
   const [savingPage, setSavingPage] = useState(false);
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [loadingLeads, setLoadingLeads] = useState(Boolean(service.leadService));
+  const [leadCounts, setLeadCounts] = useState<LeadCounts | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const leadService = service.leadService ?? "contact";
+  const portfolioService: PortfolioService = isPortfolioService(service.key) ? service.key : "web";
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const requests: Promise<Response>[] = [
+      const [pagesRes, leadsRes] = await Promise.all([
         fetch("/api/pages", { credentials: "include", cache: "no-store" }),
-      ];
-      if (service.leadService) {
-        requests.push(
-          fetch(`/api/leads?service=${service.leadService}`, {
-            credentials: "include",
-          }),
-        );
-      }
-
-      const [pagesRes, leadsRes] = await Promise.all(requests);
+        fetch(`/api/leads?service=${leadService}`, {
+          credentials: "include",
+          cache: "no-store",
+        }),
+      ]);
       if (pagesRes.ok) {
         const data = (await pagesRes.json().catch(() => null)) as {
           pages?: unknown;
@@ -95,27 +73,22 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
         setPageVisibility(next);
         updatePageVisibilityCache(next);
       }
-
-      if (leadsRes) {
-        if (leadsRes.status === 401 || leadsRes.status === 403) {
-          setError("Sign in as an administrator to view leads.");
-        } else if (leadsRes.ok) {
-          const data = (await leadsRes.json().catch(() => null)) as LeadListResponse | null;
-          setLeads(data?.leads ?? []);
-        }
+      if (leadsRes.ok) {
+        const data = (await leadsRes.json().catch(() => null)) as {
+          counts?: LeadCounts;
+        } | null;
+        if (data?.counts) setLeadCounts(data.counts);
       }
     } catch {
       setError("Could not reach the server. Try again.");
-    } finally {
-      setLoadingLeads(false);
     }
-  }, [service.leadService]);
+  }, [leadService, setError, setLeadCounts, setPageVisibility]);
 
   useEffect(() => {
     if (authLoading || !session) return;
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [authLoading, session, load, service.leadService]);
+  }, [authLoading, session, load]);
 
   const togglePage = async (next: boolean) => {
     if (savingPage) return;
@@ -146,7 +119,9 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
   };
 
   const pageEnabled = pageVisibility?.[service.pageKey] ?? null;
-  const activeLeads = leads.filter((lead) => lead.status !== "lost");
+  const openLeads = leadCounts
+    ? Math.max(0, leadCounts.total - (leadCounts.byStatus.lost ?? 0))
+    : null;
 
   const kpis: AdminKpiItem[] = [
     {
@@ -158,8 +133,8 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
     },
     {
       label: "Open Leads",
-      value: service.leadService ? activeLeads.length : "—",
-      note: service.leadService ? "Current pipeline" : "No dedicated form",
+      value: openLeads ?? "—",
+      note: service.leadService ? "Current pipeline" : "Shared contact form",
       icon: Inbox,
       color: "purple",
     },
@@ -181,7 +156,9 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
 
   const workspaceItems = [
     { key: "overview", label: "Overview", icon: LayoutDashboard },
-    { key: "leads", label: service.leadService ? "Enquiries" : "Lead route", icon: Inbox },
+    { key: "leads", label: service.leadService ? "Enquiries" : "General enquiries", icon: Inbox },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "certificates", label: "Certificates", icon: Award },
     { key: "visibility", label: "Page visibility", icon: Eye },
   ];
 
@@ -247,7 +224,7 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
             className="h-10 rounded-xl border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
             onClick={() => void load()}
           >
-            <RefreshCw className={cn("mr-2 h-4 w-4", loadingLeads && "animate-spin")} />
+            <RefreshCw className="mr-2 h-4 w-4" />
             Refresh
           </Button>
         </div>
@@ -301,31 +278,30 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
                   <CardTitle className="text-sm text-slate-900 dark:text-slate-200">Enquiries</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm text-slate-500 dark:text-slate-400">
-                  {service.leadService ? (
-                    <>
-                      <p>
-                        <span className="text-2xl font-bold text-slate-900 dark:text-white">{activeLeads.length}</span>{" "}
-                        open leads in this service pipeline.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setTab("leads")}
-                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                      >
-                        View enquiries
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p>This service uses the shared contact form, so it has no separate lead pipeline.</p>
-                      <Link
-                        href="/admin/leads?service=contact"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                      >
-                        Open contact leads <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </>
-                  )}
+                  <p>
+                    {openLeads === null ? (
+                      "Open the inbox to review incoming enquiries."
+                    ) : (
+                      <>
+                        <span className="text-2xl font-bold text-slate-900 dark:text-white">
+                          {openLeads}
+                        </span>{" "}
+                        open {openLeads === 1 ? "lead" : "leads"} in this inbox.
+                      </>
+                    )}
+                  </p>
+                  <p className="text-xs">
+                    {service.leadService
+                      ? "Enquiries submitted through this service page."
+                      : "General enquiries from the shared contact form."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTab("leads")}
+                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    Open lead inbox
+                  </button>
                 </CardContent>
               </Card>
 
@@ -364,87 +340,22 @@ export function ServiceAdmin({ serviceKey }: { serviceKey: string }) {
         )}
 
         {tab === "leads" && (
-          <Card className="overflow-hidden rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726]">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <CardTitle className="text-sm text-slate-900 dark:text-slate-200">
-                  {service.leadService ? "Service enquiries" : "Service lead route"}
-                </CardTitle>
-                <p className="mt-1 text-xs text-slate-500">{service.label}</p>
-              </div>
-              {service.leadService && (
-                <Link
-                  href={`/admin/leads?service=${service.leadService}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                >
-                  Open full inbox <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              )}
-            </CardHeader>
-            <CardContent className="p-0">
-              {!service.leadService ? (
-                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                  <Inbox className="mx-auto mb-3 h-7 w-7 text-slate-400 dark:text-slate-500" />
-                  <p className="font-medium text-slate-900 dark:text-white">No dedicated lead form for this service.</p>
-                  <p className="mt-1 text-xs">
-                    General project enquiries arrive through the shared contact form.
-                  </p>
-                  <Link
-                    href="/admin/leads?service=contact"
-                    className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                  >
-                    Open contact leads <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              ) : loadingLeads ? (
-                <div className="flex h-40 items-center justify-center text-slate-500 dark:text-slate-400">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading enquiries…
-                </div>
-              ) : leads.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                  <Mail className="mx-auto mb-3 h-7 w-7 text-slate-400 dark:text-slate-500" />
-                  No enquiries yet for this service.
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-slate-200 dark:border-slate-800 hover:bg-transparent">
-                      <TableHead className="pl-6 text-slate-500 dark:text-slate-400">Contact</TableHead>
-                      <TableHead className="text-slate-500 dark:text-slate-400">Subject</TableHead>
-                      <TableHead className="text-slate-500 dark:text-slate-400">Status</TableHead>
-                      <TableHead className="pr-6 text-right text-slate-500 dark:text-slate-400">Received</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {leads.slice(0, 20).map((lead) => (
-                      <TableRow key={lead.id} className="border-slate-100 dark:border-slate-800/70">
-                        <TableCell className="pl-6">
-                          <p className="font-medium text-slate-900 dark:text-white">{lead.name}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{lead.email}</p>
-                        </TableCell>
-                        <TableCell className="max-w-[320px] truncate text-slate-700 dark:text-slate-300">
-                          {lead.subject || lead.message}
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={cn(
-                              "inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1",
-                              LEAD_STATUS_TONES[lead.status],
-                            )}
-                          >
-                            {LEAD_STATUS_LABELS[lead.status]}
-                          </span>
-                        </TableCell>
-                        <TableCell className="pr-6 text-right text-slate-500 dark:text-slate-400">
-                          {formatDate(lead.createdAt)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <LeadInbox
+            service={leadService}
+            title={service.leadService ? "Service enquiries" : "General enquiries"}
+            description={
+              service.leadService
+                ? `${service.label} enquiries submitted through the public service page.`
+                : `${service.label} uses the shared contact form. These enquiries are shared across the core service pages.`
+            }
+            onCountsChange={setLeadCounts}
+          />
+        )}
+
+        {tab === "projects" && <ServiceProjectsPanel service={portfolioService} />}
+
+        {tab === "certificates" && (
+          <ServiceCertificatesPanel service={portfolioService} />
         )}
 
         {tab === "visibility" && (

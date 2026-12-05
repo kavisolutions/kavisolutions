@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Plus, RefreshCw, Save, Trash2, UserRound, Copy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -131,13 +132,13 @@ export default function MentorsPanel() {
   };
 
   const remove = async (mentor: FellowshipMentor) => {
-    if (
-      !window.confirm(
-        `Delete ${mentor.name}? Existing interview scorecards stay, but the mentor is removed from future panels.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Delete mentor?",
+      description: `Delete ${mentor.name}? Existing interview scorecards stay, but the mentor is removed from future panels.`,
+      confirmLabel: "Delete mentor",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {
@@ -349,13 +350,13 @@ export default function MentorsPanel() {
                   variant="ghost"
                   size="sm"
                   onClick={async () => {
-                    if (
-                      !window.confirm(
-                        `Rotate ${mentor.name}'s portal link? The old link stops working.`,
-                      )
-                    ) {
-                      return;
-                    }
+                    const confirmed = await confirmDialog({
+                      title: "Rotate mentor portal link?",
+                      description: `Rotate ${mentor.name}'s portal link? The old link stops working.`,
+                      confirmLabel: "Rotate link",
+                      tone: "danger",
+                    });
+                    if (!confirmed) return;
                     try {
                       await adminRequest(
                         `/api/fellowship-mentors/${mentor.id}/rotate-portal`,

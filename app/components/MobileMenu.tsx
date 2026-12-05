@@ -90,9 +90,9 @@ export default function MobileMenu() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Open menu"
-        className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/5 border border-[rgba(148,163,184,0.14)] text-base text-[#F7F9FC] hover:bg-white/10 transition-colors"
+        className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-[rgba(148,163,184,0.14)] text-base text-slate-900 dark:text-[#F7F9FC] hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
       >
-        <Menu className="h-5 w-5 text-[#F7F9FC]" />
+        <Menu className="h-5 w-5 text-slate-900 dark:text-[#F7F9FC]" />
       </button>
 
       {mounted &&
@@ -106,14 +106,14 @@ export default function MobileMenu() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.2 }}
                   onClick={() => setOpen(false)}
-                  className="fixed inset-0 z-[999] bg-[#000000cc] backdrop-blur-sm lg:hidden pointer-events-auto"
+                  className="fixed inset-0 z-[999] bg-black/50 dark:bg-[#000000cc] backdrop-blur-sm lg:hidden pointer-events-auto"
                 />
                 <motion.div
                   initial={{ x: "100%" }}
                   animate={{ x: 0 }}
                   exit={{ x: "100%" }}
                   transition={{ type: "spring", damping: 26, stiffness: 260 }}
-                  className="fixed inset-y-0 right-0 z-[1000] flex h-screen w-80 sm:w-96 flex-col justify-between overflow-y-auto rounded-l-3xl border-l border-[rgba(148,163,184,0.16)] bg-[#0B1220] p-6 shadow-2xl lg:hidden pointer-events-auto"
+                  className="fixed inset-y-0 right-0 z-[1000] flex h-screen w-80 sm:w-96 flex-col justify-between overflow-y-auto rounded-l-3xl border-l border-slate-200 dark:border-[rgba(148,163,184,0.16)] bg-white dark:bg-[#0B1220] p-6 shadow-2xl lg:hidden pointer-events-auto"
                 >
               <div>
                 {/* Header */}
@@ -128,15 +128,15 @@ export default function MobileMenu() {
                         className="h-full w-full object-contain"
                       />
                     </span>
-                    <span className="font-display font-semibold tracking-tight text-[#F7F9FC]">
-                      Kavi<span className="text-[#91B4FF]">Solutions</span>
+                    <span className="font-display font-semibold tracking-tight text-slate-900 dark:text-[#F7F9FC]">
+                      Kavi<span className="text-blue-600 dark:text-[#91B4FF]">Solutions</span>
                     </span>
                   </Link>
                   <div className="flex items-center gap-2">
                     <ThemeToggle />
                     <button
                       onClick={() => setOpen(false)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-sm text-[#A5B3C7] hover:text-white hover:bg-white/10 transition-colors"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 dark:bg-white/5 text-sm text-slate-600 dark:text-[#A5B3C7] hover:text-slate-900 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
                       aria-label="Close menu"
                     >
                       <X className="h-4 w-4" />
@@ -145,11 +145,11 @@ export default function MobileMenu() {
                 </div>
 
                 {/* Collapsible Services Section */}
-                <div className="mb-3 rounded-[16px] bg-[#121D2F]/80 border border-[rgba(148,163,184,0.12)] p-2">
+                <div className="mb-3 rounded-[16px] bg-slate-50 dark:bg-[#121D2F]/80 border border-slate-200 dark:border-[rgba(148,163,184,0.12)] p-2">
                   <button
                     type="button"
                     onClick={() => setServicesExpanded((prev) => !prev)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-xs font-mono font-semibold uppercase tracking-wider text-[#91B4FF]"
+                    className="flex w-full items-center justify-between px-3 py-2 text-xs font-mono font-semibold uppercase tracking-wider text-blue-600 dark:text-[#91B4FF]"
                   >
                     <span>Services &amp; Verticals</span>
                     <ChevronDown
@@ -174,9 +174,9 @@ export default function MobileMenu() {
                               key={s.href}
                               href={s.href}
                               onClick={() => setOpen(false)}
-                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#A5B3C7] hover:bg-white/5 hover:text-[#F7F9FC] transition-colors"
+                              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-600 dark:text-[#A5B3C7] hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-[#F7F9FC] transition-colors"
                             >
-                              <Icon className="h-4 w-4 text-[#91B4FF]" />
+                              <Icon className="h-4 w-4 text-blue-600 dark:text-[#91B4FF]" />
                               <span>{s.label}</span>
                             </Link>
                           );
@@ -198,7 +198,7 @@ export default function MobileMenu() {
                         className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors ${
                           l.href === "/#contact"
                             ? "bg-[#175CD3] text-white hover:bg-[#1849A9] mt-3 justify-center shadow-[0_0_20px_rgba(23,92,211,0.35)]"
-                            : "text-[#A5B3C7] hover:bg-white/5 hover:text-[#F7F9FC]"
+                            : "text-slate-700 dark:text-[#A5B3C7] hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-[#F7F9FC]"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -210,7 +210,7 @@ export default function MobileMenu() {
               </div>
 
               {/* Bottom Auth */}
-              <div className="mt-6 border-t border-[rgba(148,163,184,0.12)] pt-4" onClick={() => setOpen(false)}>
+              <div className="mt-6 border-t border-slate-200 dark:border-[rgba(148,163,184,0.12)] pt-4" onClick={() => setOpen(false)}>
                 <NavAuth variant="menu" />
               </div>
             </motion.div>

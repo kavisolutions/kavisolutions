@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import WhatsAppPanel from "@/components/admin/fellowship/WhatsAppPanel";
@@ -108,7 +109,13 @@ export default function DashboardPanel() {
   };
 
   const deleteTemplate = async () => {
-    if (!window.confirm("Delete this template and fall back to the built-in copy?")) return;
+    const confirmed = await confirmDialog({
+      title: "Delete email template?",
+      description: "Delete this template and fall back to the built-in copy?",
+      confirmLabel: "Delete template",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setSavingTemplate(true);
     setError("");
     setNotice("");

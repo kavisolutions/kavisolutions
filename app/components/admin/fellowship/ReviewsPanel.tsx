@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -138,7 +139,13 @@ export default function ReviewsPanel({
   };
 
   const revoke = async (review: FellowshipReview) => {
-    if (!window.confirm(`Revoke ${review.reviewerEmail}'s review link?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Revoke review link?",
+      description: `Revoke ${review.reviewerEmail}'s review link?`,
+      confirmLabel: "Revoke link",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {
@@ -153,7 +160,13 @@ export default function ReviewsPanel({
   };
 
   const remove = async (review: FellowshipReview) => {
-    if (!window.confirm(`Delete the review by ${review.reviewerEmail}?`)) return;
+    const confirmed = await confirmDialog({
+      title: "Delete review?",
+      description: `Delete the review by ${review.reviewerEmail}?`,
+      confirmLabel: "Delete review",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {

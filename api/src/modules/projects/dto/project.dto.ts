@@ -1,8 +1,13 @@
 import { IsArray, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 
+import { PORTFOLIO_SERVICES } from "@/_shared/portfolio";
 import { ALLOWED_LIVE_LINK_TYPES } from "@/_shared/text";
 
 export class CreateProjectDto {
+  @IsOptional()
+  @IsIn(PORTFOLIO_SERVICES as unknown as string[])
+  service?: string;
+
   @IsString()
   @MaxLength(120)
   name!: string;
@@ -44,6 +49,10 @@ export class UpdateProjectDto {
   @IsOptional()
   @IsString()
   id?: string;
+
+  @IsOptional()
+  @IsIn(PORTFOLIO_SERVICES as unknown as string[])
+  service?: string;
 
   @IsOptional()
   @IsString()

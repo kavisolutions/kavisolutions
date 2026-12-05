@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { promptDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -119,7 +120,15 @@ export default function CasesPanel({
   };
 
   const resolve = async (entry: FellowshipCase) => {
-    const resolution = window.prompt("Resolution summary");
+    const resolution = await promptDialog({
+      title: "Resolve case",
+      description: "Record a short resolution summary for the case file.",
+      label: "Resolution summary",
+      placeholder: "What was decided, and by whom?",
+      multiline: true,
+      confirmLabel: "Resolve case",
+      tone: "default",
+    });
     if (!resolution) return;
     setError("");
     setNotice("");
@@ -140,9 +149,15 @@ export default function CasesPanel({
   };
 
   const remove = async (entry: FellowshipCase) => {
-    const confirmation = window.prompt(
-      "This permanently deletes a confidential case. Type DELETE to confirm.",
-    );
+    const confirmation = await promptDialog({
+      title: "Delete confidential case?",
+      description: "This permanently deletes a confidential case. This cannot be undone.",
+      label: "Type DELETE to confirm",
+      placeholder: "DELETE",
+      requiredValue: "DELETE",
+      confirmLabel: "Delete case",
+      tone: "danger",
+    });
     if (confirmation !== "DELETE") return;
     try {
       await adminRequest(`/api/fellowship-cases/${entry.id}`, { method: "DELETE" });

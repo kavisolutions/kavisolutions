@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -230,11 +231,15 @@ export default function InterviewsPanel({
   };
 
   const changeStatus = async (interview: FellowshipInterview, status: string) => {
-    if (
-      status === "cancelled" &&
-      !window.confirm(`Cancel the interview with ${interview.candidateName}?`)
-    ) {
-      return;
+    if (status === "cancelled") {
+      const confirmed = await confirmDialog({
+        title: "Cancel interview?",
+        description: `Cancel the interview with ${interview.candidateName}?`,
+        confirmLabel: "Cancel interview",
+        cancelLabel: "Keep interview",
+        tone: "danger",
+      });
+      if (!confirmed) return;
     }
     setError("");
     setNotice("");
@@ -326,7 +331,13 @@ export default function InterviewsPanel({
   };
 
   const rotatePanel = async (interview: FellowshipInterview, panelId: string) => {
-    if (!window.confirm("Rotate this scorecard link? The old link stops working.")) return;
+    const confirmed = await confirmDialog({
+      title: "Rotate scorecard link?",
+      description: "Rotate this scorecard link? The old link stops working.",
+      confirmLabel: "Rotate link",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {
@@ -342,7 +353,13 @@ export default function InterviewsPanel({
   };
 
   const revokePanel = async (interview: FellowshipInterview, panelId: string) => {
-    if (!window.confirm("Revoke this scorecard link?")) return;
+    const confirmed = await confirmDialog({
+      title: "Revoke scorecard link?",
+      description: "Revoke this scorecard link? It will stop working immediately.",
+      confirmLabel: "Revoke link",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {

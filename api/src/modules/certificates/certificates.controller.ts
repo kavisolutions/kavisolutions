@@ -5,6 +5,7 @@ import type { Response } from "express";
 
 import { isCertificateId, normalizeCertificateId } from "@/_shared/certificates";
 import { sniffFileType } from "@/_shared/file-sniff";
+import { portfolioServiceOrNull } from "@/_shared/portfolio";
 import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import {
   CertificateIdDto,
@@ -47,8 +48,11 @@ export class CertificatesController {
   @AdminOnly()
   @RequirePermission("workspace.certificates")
   @ApiBearerAuth()
-  async list(@Query("includeDeleted") includeDeleted?: string) {
-    return this.service.list({ includeDeleted: includeDeleted === "true" });
+  async list(@Query("includeDeleted") includeDeleted?: string, @Query("service") service?: string) {
+    return this.service.list({
+      includeDeleted: includeDeleted === "true",
+      service: portfolioServiceOrNull(service) ?? undefined,
+    });
   }
 
   @Post()

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { adminRequest, jsonBody, jsonPatch } from "@/lib/fellowship-admin";
@@ -284,7 +285,13 @@ export default function ProgrammePanel({
   };
 
   const remove = async (row: Row) => {
-    if (!window.confirm(`Delete this ${resource.singular.toLowerCase()}?`)) return;
+    const confirmed = await confirmDialog({
+      title: `Delete ${resource.singular.toLowerCase()}?`,
+      description: `Delete this ${resource.singular.toLowerCase()}? This cannot be undone.`,
+      confirmLabel: `Delete ${resource.singular.toLowerCase()}`,
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setError("");
     setNotice("");
     try {
