@@ -158,6 +158,12 @@ exists, also builds the sidecar and starts PM2 app `kavi-social-agent` on
 `:3300`. Without that file it skips the sidecar so a fresh checkout still
 deploys the website.
 
+The sidecar uses `social-agent/ecosystem.config.cjs` because the package is an
+ES module. The deploy script also syncs `SOCIAL_AGENT_URL` and
+`SOCIAL_AGENT_ADMIN_TOKEN` into `api/.env` from the sidecar's `ADMIN_TOKEN`
+after every Env Manager pull, so the bridge survives deploys even though the
+sidecar project is not stored in Env Manager yet.
+
 Nginx exposes the images publicly at `/social-media/` (see
 `deploy/nginx.conf`), because Instagram publishing requires an HTTPS image URL.
 The rest of the sidecar stays on `127.0.0.1`. Reinstall the nginx site once
