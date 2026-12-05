@@ -11,7 +11,6 @@ import {
   text,
   timestamp,
   uniqueIndex,
-  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // ---------------------------------------------------------------------------
@@ -110,19 +109,10 @@ export const roles = pgTable(
     id: serial("id").primaryKey(),
     code: text("code").notNull(),
     name: text("name").notNull(),
-    /* Parent role in the access hierarchy. Lower roles inherit their own
-       grants upward: a permission granted to a child also applies to every
-       ancestor. `null` is a root role (e.g. Super Admin). */
-    parentId: integer("parent_id").references((): AnyPgColumn => roles.id, {
-      onDelete: "set null",
-    }),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    uniqueIndex("roles_code_unique").on(table.code),
-    index("roles_parent_id_idx").on(table.parentId),
-  ],
+  (table) => [uniqueIndex("roles_code_unique").on(table.code)],
 );
 
 // Access-control catalog. Team job titles live in `team_roles` below so the

@@ -7,13 +7,6 @@ import { AdminShell } from "@/components/admin/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
 import { apiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -22,11 +15,8 @@ type AccessRole = {
   id: number;
   code: string;
   name: string;
-  parentId: number | null;
-  parentCode: string | null;
   sortOrder: number;
   permissions: string[];
-  effectivePermissions: string[];
 };
 
 type AccessPermission = {
@@ -62,7 +52,6 @@ export default function AccessRolesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [roleName, setRoleName] = useState("");
   const [roleCode, setRoleCode] = useState("");
-  const [roleParent, setRoleParent] = useState("");
   const [codeEdited, setCodeEdited] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
@@ -86,7 +75,7 @@ export default function AccessRolesPage() {
         (current) =>
           current ||
           nextRoles.find((role) => role.code === "super_admin")?.code ||
-          nextRoles.find((role) => role.effectivePermissions.length > 0)?.code ||
+          nextRoles.find((role) => role.permissions.length > 0)?.code ||
           nextRoles[0]?.code ||
           "",
       );
@@ -121,7 +110,6 @@ export default function AccessRolesPage() {
   const openCreate = () => {
     setRoleName("");
     setRoleCode("");
-    setRoleParent("admin");
     setCodeEdited(false);
     setCreateError("");
     setCreateOpen(true);
@@ -139,7 +127,6 @@ export default function AccessRolesPage() {
         body: JSON.stringify({
           name: roleName.trim(),
           code: roleCode.trim() || slugify(roleName),
-          parentCode: roleParent === "none" ? null : roleParent,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -185,7 +172,7 @@ export default function AccessRolesPage() {
   return (
     <AdminShell
       title="Access roles"
-      subtitle="Role hierarchy and page permissions. Child grants are inherited by parent roles."
+      subtitle="Create roles and grant the page permissions each role can use."
       breadcrumb="Workspace > Access roles"
       headerIcon={KeyRound}
       groups={ADMIN_NAV_GROUPS}
@@ -264,29 +251,6 @@ export default function AccessRolesPage() {
                   Stable identifier. Use lowercase letters, numbers, and underscores.
                 </p>
               </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Parent role
-                </label>
-                <Select value={roleParent} onValueChange={setRoleParent}>
-                  <SelectTrigger className="h-10 rounded-xl border-slate-200 bg-white text-sm text-slate-900 dark:border-slate-700/80 dark:bg-[#0B101B]/80 dark:text-white">
-                    <SelectValue placeholder="No parent (root role)" />
-                  </SelectTrigger>
-                  <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#111726] dark:text-white">
-                    <SelectItem value="none">No parent (root role)</SelectItem>
-                    {roles
-                      .filter((role) => role.effectivePermissions.includes("admin.portal"))
-                      .map((role) => (
-                        <SelectItem key={role.code} value={role.code}>
-                          {role.name} ({role.code})
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Permissions granted to this role also apply to the parent role.
-                </p>
-              </div>
             </div>
 
             <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-800/80">
@@ -356,7 +320,7 @@ export default function AccessRolesPage() {
                           : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
                       )}
                     >
-                      {role.effectivePermissions.length}
+                      {role.permissions.length}
                     </span>
                   </button>
                 );
@@ -372,8 +336,7 @@ export default function AccessRolesPage() {
             </CardTitle>
             {active && (
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Direct grants: {active.permissions.length} · effective with inherited:{" "}
-                {active.effectivePermissions.length}
+                {active.permissions.length} permission{active.permissions.length === 1 ? "" : "s"} granted
               </p>
             )}
           </CardHeader>
@@ -399,8 +362,6 @@ export default function AccessRolesPage() {
                   <div className="grid gap-2 sm:grid-cols-2">
                     {grouped[group].map((permission) => {
                       const direct = active.permissions.includes(permission.code);
-                      const inherited =
-                        !direct && active.effectivePermissions.includes(permission.code);
                       const busy = saving === permission.code;
                       return (
                         <button
@@ -412,29 +373,20 @@ export default function AccessRolesPage() {
                             "flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-60",
                             direct
                               ? "border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/10"
-                              : inherited
-                                ? "border-emerald-500/30 bg-emerald-50 dark:border-emerald-500/25 dark:bg-emerald-500/5"
-                                : "border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B101B] dark:hover:border-slate-700",
+                              : "border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B101B] dark:hover:border-slate-700",
                           )}
-                          title={
-                            inherited
-                              ? "Inherited from a child role. Remove it from the child role to revoke."
-                              : undefined
-                          }
                         >
                           <span
                             className={cn(
                               "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border",
                               direct
                                 ? "border-indigo-400 bg-indigo-500 text-white"
-                                : inherited
-                                  ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-600 dark:text-emerald-300"
-                                  : "border-slate-300 dark:border-slate-600",
+                                : "border-slate-300 dark:border-slate-600",
                             )}
                           >
                             {busy ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : direct || inherited ? (
+                            ) : direct ? (
                               <Check className="h-3 w-3" />
                             ) : null}
                           </span>
@@ -444,7 +396,6 @@ export default function AccessRolesPage() {
                             </span>
                             <span className="mt-0.5 block font-mono text-[10px] text-slate-500">
                               {permission.code}
-                              {inherited ? " · inherited" : ""}
                             </span>
                           </span>
                         </button>

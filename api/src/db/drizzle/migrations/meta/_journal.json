@@ -204,6 +204,13 @@
       "when": 1796304093217,
       "tag": "0028_access_users_permission",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796450686095,
+      "tag": "0029_remove_role_parent",
+      "breakpoints": true
     }
   ]
 }

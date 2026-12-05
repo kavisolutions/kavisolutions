@@ -59,7 +59,6 @@ type AccessAdmin = {
 type AccessRoleOption = {
   code: string;
   name: string;
-  effectivePermissions: string[];
 };
 
 type AccessPermissionOption = {
@@ -477,7 +476,7 @@ export function AdminsSection({ admins, onReload, notify, fail }: AdminsSectionP
                             </Button>
                           </div>
                           <p className="mt-1.5 text-[11px] text-slate-500">
-                            Effective permissions: {accessTarget.permissions.length}. Child-role grants are inherited automatically.
+                            Permissions: {accessTarget.permissions.length}.
                           </p>
                         </div>
 

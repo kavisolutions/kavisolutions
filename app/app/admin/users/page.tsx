@@ -51,7 +51,7 @@ type UserAccess = {
 type AccessRole = {
   code: string;
   name: string;
-  effectivePermissions: string[];
+  permissions: string[];
 };
 
 type AccessPermission = {
@@ -395,7 +395,7 @@ export default function UsersPage() {
                     </SelectTrigger>
                     <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#111726] dark:text-white">
                       {roles
-                        .filter((role) => role.effectivePermissions.includes("admin.portal"))
+                        .filter((role) => role.permissions.includes("admin.portal"))
                         .map((role) => (
                           <SelectItem key={role.code} value={role.code}>
                             {role.name} ({role.code})
@@ -413,8 +413,7 @@ export default function UsersPage() {
                   </Button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  Effective permissions: {target.permissions.length}. Child-role grants are inherited
-                  automatically.
+                  Permissions: {target.permissions.length}.
                 </p>
               </div>
 

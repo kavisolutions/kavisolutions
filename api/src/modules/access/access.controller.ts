@@ -55,9 +55,7 @@ export class AccessController {
   @Post("roles")
   @AdminOnly()
   @RequirePermission("access.roles.manage")
-  async createRole(
-    @Body() body: { name?: string; code?: string; parentCode?: string | null },
-  ) {
+  async createRole(@Body() body: { name?: string; code?: string }) {
     return this.access.createRole(body ?? {});
   }
 

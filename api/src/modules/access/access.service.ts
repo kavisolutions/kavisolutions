@@ -20,11 +20,8 @@ export type AccessRoleDto = {
   id: number;
   code: string;
   name: string;
-  parentId: number | null;
-  parentCode: string | null;
   sortOrder: number;
   permissions: string[];
-  effectivePermissions: string[];
 };
 
 export type AccessPermissionDto = {
@@ -54,7 +51,6 @@ type Catalog = {
     id: number;
     code: string;
     name: string;
-    parentId: number | null;
     sortOrder: number;
   }>;
   permissionRows: AccessPermissionDto[];
@@ -82,7 +78,6 @@ export class AccessService {
           id: roles.id,
           code: roles.code,
           name: roles.name,
-          parentId: roles.parentId,
           sortOrder: roles.sortOrder,
         })
         .from(roles)
@@ -118,25 +113,6 @@ export class AccessService {
     );
   }
 
-  private descendantRoleIds(roleIds: number[], allRoles: Catalog["roleRows"]): number[] {
-    const children = new Map<number, number[]>();
-    for (const role of allRoles) {
-      if (role.parentId === null) continue;
-      const list = children.get(role.parentId) ?? [];
-      list.push(role.id);
-      children.set(role.parentId, list);
-    }
-
-    const seen = new Set<number>();
-    const visit = (id: number) => {
-      if (seen.has(id)) return;
-      seen.add(id);
-      for (const child of children.get(id) ?? []) visit(child);
-    };
-
-    for (const id of roleIds) visit(id);
-    return Array.from(seen);
-  }
 
   private permissionCodes(
     ids: Set<number>,
@@ -167,25 +143,14 @@ export class AccessService {
 
   async rolesWithPermissions(): Promise<AccessRoleDto[]> {
     const { roleRows, permissionRows, rolePermissionRows } = await this.catalog();
-    const roleById = new Map(roleRows.map((role) => [role.id, role]));
 
-    return roleRows.map((role) => {
-      const effectiveIds = new Set(
-        this.directPermissionIds(
-          this.descendantRoleIds([role.id], roleRows),
-          rolePermissionRows,
-        ),
-      );
-      return {
-        ...role,
-        parentCode: role.parentId ? roleById.get(role.parentId)?.code ?? null : null,
-        permissions: this.permissionCodes(
-          this.directPermissionIds([role.id], rolePermissionRows),
-          permissionRows,
-        ),
-        effectivePermissions: this.permissionCodes(effectiveIds, permissionRows),
-      };
-    });
+    return roleRows.map((role) => ({
+      ...role,
+      permissions: this.permissionCodes(
+        this.directPermissionIds([role.id], rolePermissionRows),
+        permissionRows,
+      ),
+    }));
   }
 
   async permissionCatalog(): Promise<AccessPermissionDto[]> {
@@ -229,7 +194,6 @@ export class AccessService {
   async createRole(input: {
     name?: unknown;
     code?: unknown;
-    parentCode?: unknown;
   }): Promise<{ role: AccessRoleDto }> {
     const name = sanitizeText(input.name, 80);
     if (!name) throw new BadRequestException("Role name is required");
@@ -246,18 +210,6 @@ export class AccessService {
       );
     }
 
-    const parentCode = sanitizeText(input.parentCode, 50).toLowerCase();
-    let parentId: number | null = null;
-    if (parentCode) {
-      const [parent] = await this.db
-        .select({ id: roles.id })
-        .from(roles)
-        .where(eq(roles.code, parentCode))
-        .limit(1);
-      if (!parent) throw new BadRequestException("Parent role was not found");
-      parentId = parent.id;
-    }
-
     const [maxRow] = await this.db
       .select({ sortOrder: roles.sortOrder })
       .from(roles)
@@ -266,7 +218,7 @@ export class AccessService {
     const sortOrder = (maxRow?.sortOrder ?? 0) + 1;
 
     try {
-      await this.db.insert(roles).values({ code, name, parentId, sortOrder });
+      await this.db.insert(roles).values({ code, name, sortOrder });
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new BadRequestException("A role with that code or name already exists");
@@ -292,10 +244,7 @@ export class AccessService {
 
     const ids = allowAll
       ? new Set(permissionRows.map((permission) => permission.id))
-      : this.directPermissionIds(
-          this.descendantRoleIds(roleIds, roleRows),
-          rolePermissionRows,
-        );
+      : this.directPermissionIds(roleIds, rolePermissionRows);
 
     for (const extra of extras) {
       const permission = permissionRows.find((item) => item.code === extra.code);
