@@ -137,6 +137,23 @@ else
   echo "==> Env Manager pull skipped (ENV_PULL=0)"
 fi
 
+# The social-agent sidecar is not stored in Env Manager yet, so the API bridge
+# must be synced from the sidecar's local .env after the pull. Otherwise the
+# next deploy would drop SOCIAL_AGENT_URL/ADMIN_TOKEN from api/.env.
+SOCIAL_ENV_FILE="${APP_DIR}/social-agent/.env"
+if [ -f "${SOCIAL_ENV_FILE}" ]; then
+  SOCIAL_ADMIN_TOKEN="$(sed -n 's/^ADMIN_TOKEN=//p' "${SOCIAL_ENV_FILE}" | head -n1)"
+  if [ -n "${SOCIAL_ADMIN_TOKEN}" ]; then
+    SOCIAL_ENV_TMP="$(mktemp)"
+    grep -v -E '^SOCIAL_AGENT_(URL|ADMIN_TOKEN)=' "${API_DIR}/.env" > "${SOCIAL_ENV_TMP}" || true
+    printf 'SOCIAL_AGENT_URL=http://127.0.0.1:%s\nSOCIAL_AGENT_ADMIN_TOKEN=%s\n' \
+      "${SOCIAL_PORT}" "${SOCIAL_ADMIN_TOKEN}" >> "${SOCIAL_ENV_TMP}"
+    install -m 600 "${SOCIAL_ENV_TMP}" "${API_DIR}/.env"
+    rm -f "${SOCIAL_ENV_TMP}"
+    echo "==> [social] Synced API bridge from social-agent/.env"
+  fi
+fi
+
 if ! command -v pm2 >/dev/null 2>&1; then
   echo "==> Installing PM2"
   npm install -g pm2
