@@ -228,7 +228,7 @@ if [ -f "${SOCIAL_DIR}/package.json" ] && [ -f "${SOCIAL_DIR}/.env" ]; then
 
   echo "==> [social] Reloading ${SOCIAL_APP} on port ${SOCIAL_PORT}"
   pm2 delete "${SOCIAL_APP}" >/dev/null 2>&1 || true
-  PORT="${SOCIAL_PORT}" pm2 start ecosystem.config.js --update-env
+  PORT="${SOCIAL_PORT}" pm2 start ecosystem.config.cjs --update-env
   pm2 save
   SOCIAL_READY=1
 else
