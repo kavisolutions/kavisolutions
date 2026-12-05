@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-context";
@@ -239,6 +239,59 @@ const sections = [
 
 type SectionKey = (typeof sections)[number]["key"];
 
+/* Admin screens are independent: only fetch what the open section renders.
+   Shared dashboard data (team/roles/teams) comes from the same /api/team call. */
+type LoadScope =
+  | "team"
+  | "admins"
+  | "settings"
+  | "projects"
+  | "certificates"
+  | "surveyors"
+  | "enquiries"
+  | "pages"
+  | "survey"
+  | "locations";
+
+const ALL_LOAD_SCOPES: LoadScope[] = [
+  "team",
+  "admins",
+  "settings",
+  "projects",
+  "certificates",
+  "surveyors",
+  "enquiries",
+  "pages",
+  "survey",
+  "locations",
+];
+
+const SECTION_LOAD_SCOPES: Record<SectionKey, LoadScope[]> = {
+  team: ["team"],
+  roles: ["team"],
+  teams: ["team"],
+  projects: ["projects"],
+  certificates: ["certificates"],
+  survey: ["survey"],
+  surveyors: ["surveyors", "locations"],
+  enquiries: ["enquiries"],
+  social: [],
+  admins: ["admins"],
+  settings: ["settings", "pages"],
+};
+
+const sectionFromSearch = (search: string): SectionKey | null => {
+  const requested = new URLSearchParams(search).get("section");
+  return requested && sections.some((item) => item.key === requested)
+    ? (requested as SectionKey)
+    : null;
+};
+
+/* Client navigation updates window.location only after the first render, so
+   resolve the tab in a layout effect to avoid flashing the default Team tab. */
+const useIsomorphicLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 const WORKSPACE_SECTIONS: SectionKey[] = [
   "teams",
   "team",
@@ -269,11 +322,26 @@ export default function AdminPage() {
   const { session, loading: authLoading } = useAuth();
   const { can, loading: accessLoading, isAdmin: hasAdminAccess } = useAccess();
 
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [section, setSection] = useState<SectionKey>("team");
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(() =>
+    !accessLoading && hasAdminAccess && Boolean(session) ? true : null,
+  );
+  const [section, setSection] = useState<SectionKey | null>(null);
+  const loadedScopesRef = useRef<Set<LoadScope>>(new Set());
+  const [loadedScopes, setLoadedScopes] = useState<LoadScope[]>([]);
+
+  useIsomorphicLayoutEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    const requested = search.get("section");
+    // Old bookmarks point at the survey tabs that now live on /admin/survey.
+    if (requested && SURVEY_SECTIONS.includes(requested as SectionKey)) {
+      window.location.replace("/admin/survey");
+      return;
+    }
+    setSection(sectionFromSearch(window.location.search) ?? "team");
+  }, []);
 
   useEffect(() => {
-    if (accessLoading) return;
+    if (!section || accessLoading) return;
     if (can(sectionByKey(section).permission)) return;
     const next = sections.find((item) => can(item.permission));
     if (next) setSection(next.key);
@@ -957,86 +1025,115 @@ export default function AdminPage() {
     );
   }, [certificates, certificateDraft]);
 
-  const loadAll = useCallback(async () => {
+  const markScopesLoaded = useCallback((scopes: LoadScope[]) => {
+    for (const scope of scopes) loadedScopesRef.current.add(scope);
+    setLoadedScopes(Array.from(loadedScopesRef.current));
+  }, []);
+
+  const loadAll = useCallback(async (scopes: LoadScope[] = ALL_LOAD_SCOPES) => {
+    const requested = new Set(scopes);
+    const want = (scope: LoadScope) => requested.has(scope);
+
     const [teamRes, adminsRes, settingsRes, projectsRes, certificatesRes, surveyorsRes, enquiriesRes, pagesRes, surveyContentRes, locationsRes] = await Promise.all([
-      fetch("/api/team", withCookies()),
-      fetch("/api/admins", withCookies()),
-      fetch("/api/settings", withCookies()),
-      fetch("/api/projects", withCookies()),
-      fetch("/api/certificates?includeDeleted=true", withCookies()),
-      fetch("/api/surveyors", withCookies()),
-      fetch("/api/survey/enquiries", withCookies()),
-      fetch("/api/pages", withCookies()),
-      fetch("/api/survey/content", withCookies()),
-      fetch("/api/locations", withCookies()),
+      want("team") ? fetch("/api/team", withCookies()) : null,
+      want("admins") ? fetch("/api/admins", withCookies()) : null,
+      want("settings") ? fetch("/api/settings", withCookies()) : null,
+      want("projects") ? fetch("/api/projects", withCookies()) : null,
+      want("certificates") ? fetch("/api/certificates?includeDeleted=true", withCookies()) : null,
+      want("surveyors") ? fetch("/api/surveyors", withCookies()) : null,
+      want("enquiries") ? fetch("/api/survey/enquiries", withCookies()) : null,
+      want("pages") ? fetch("/api/pages", withCookies()) : null,
+      want("survey") ? fetch("/api/survey/content", withCookies()) : null,
+      want("locations") ? fetch("/api/locations", withCookies()) : null,
     ]);
 
-    if (teamRes.status === 401) {
+    if ([teamRes, adminsRes, settingsRes, projectsRes, certificatesRes, surveyorsRes, enquiriesRes, pagesRes, surveyContentRes, locationsRes].some((res) => res?.status === 401)) {
       setIsAdmin(false);
       return;
     }
 
-    const teamData = await teamRes.json();
-    const adminsData = await adminsRes.json();
-    const settingsData = await settingsRes.json().catch(() => null);
-    const projectsData = await projectsRes.json().catch(() => null);
-    const certificatesData = await certificatesRes.json().catch(() => null);
-    const surveyorsData = await surveyorsRes.json().catch(() => null);
-    const enquiriesData = await enquiriesRes.json().catch(() => null);
-    const pagesData = await pagesRes.json().catch(() => null);
-    const surveyContentData = await surveyContentRes.json().catch(() => null);
-    const locationsData = await locationsRes.json().catch(() => null);
+    const parseJson = async (res: Response | null) => {
+      if (!res?.ok) return null;
+      return res.json().catch(() => null);
+    };
+
+    const teamData = await parseJson(teamRes);
+    const adminsData = await parseJson(adminsRes);
+    const settingsData = await parseJson(settingsRes);
+    const projectsData = await parseJson(projectsRes);
+    const certificatesData = await parseJson(certificatesRes);
+    const surveyorsData = await parseJson(surveyorsRes);
+    const enquiriesData = await parseJson(enquiriesRes);
+    const pagesData = await parseJson(pagesRes);
+    const surveyContentData = await parseJson(surveyContentRes);
+    const locationsData = await parseJson(locationsRes);
 
     setIsAdmin(true);
-    setMembers(teamData.members ?? []);
-    setTeamTrends(teamData.trends ?? null);
-    setRoles(teamData.roles ?? []);
-    setOrgTeams(teamData.teams ?? []);
-    setAdmins(adminsData.admins ?? []);
-    setProjects(projectsData?.projects ?? []);
-    setCertificates(certificatesData?.certificates ?? []);
-    setSurveyors(surveyorsData?.surveyors ?? []);
-    setSurveyLocations(Array.isArray(locationsData?.locations) ? locationsData.locations : []);
-    setEnquiries(enquiriesData?.enquiries ?? []);
-    setTagline(settingsData?.settings?.tagline ?? "");
-    setDescription(settingsData?.settings?.description ?? "");
-    setContactEmail(settingsData?.settings?.contactEmail ?? "");
-    setFinancialEmail(settingsData?.settings?.financialEmail ?? "");
-    setSupportEmail(settingsData?.settings?.supportEmail ?? "");
-    setSurveyOpportunities(settingsData?.settings?.surveyOpportunities ?? "");
-    const nextSurveyContent = isSurveyContent(surveyContentData?.content)
-      ? surveyContentData.content
-      : EMPTY_SURVEY_CONTENT;
-    setSurveyPublished(isSurveyContent(surveyContentData?.content));
-    setSurveyContent(nextSurveyContent);
-    setNetworkDraft(nextSurveyContent.network);
-    const nextPageVisibility = pagesData?.pages
-      ? normalizePageVisibility(pagesData.pages)
-      : null;
-    setPageVisibility(nextPageVisibility);
-    updatePageVisibilityCache(nextPageVisibility);
-  }, []);
+    if (teamData) {
+      setMembers(teamData.members ?? []);
+      setTeamTrends(teamData.trends ?? null);
+      setRoles(teamData.roles ?? []);
+      setOrgTeams(teamData.teams ?? []);
+    }
+    if (adminsData) setAdmins(adminsData.admins ?? []);
+    if (projectsData) setProjects(projectsData.projects ?? []);
+    if (certificatesData) setCertificates(certificatesData.certificates ?? []);
+    if (surveyorsData) setSurveyors(surveyorsData.surveyors ?? []);
+    if (locationsData) {
+      setSurveyLocations(Array.isArray(locationsData.locations) ? locationsData.locations : []);
+    }
+    if (enquiriesData) setEnquiries(enquiriesData.enquiries ?? []);
+    if (settingsData) {
+      setTagline(settingsData.settings?.tagline ?? "");
+      setDescription(settingsData.settings?.description ?? "");
+      setContactEmail(settingsData.settings?.contactEmail ?? "");
+      setFinancialEmail(settingsData.settings?.financialEmail ?? "");
+      setSupportEmail(settingsData.settings?.supportEmail ?? "");
+      setSurveyOpportunities(settingsData.settings?.surveyOpportunities ?? "");
+    }
+    if (surveyContentData) {
+      const nextSurveyContent = isSurveyContent(surveyContentData.content)
+        ? surveyContentData.content
+        : EMPTY_SURVEY_CONTENT;
+      setSurveyPublished(isSurveyContent(surveyContentData.content));
+      setSurveyContent(nextSurveyContent);
+      setNetworkDraft(nextSurveyContent.network);
+    }
+    if (pagesData) {
+      const nextPageVisibility = pagesData.pages
+        ? normalizePageVisibility(pagesData.pages)
+        : null;
+      setPageVisibility(nextPageVisibility);
+      updatePageVisibilityCache(nextPageVisibility);
+    }
+    markScopesLoaded(scopes);
+  }, [markScopesLoaded]);
 
   const initialize = useCallback(
-    async (hasSession: boolean) => {
+    async (hasSession: boolean, targetSection: SectionKey) => {
       if (!hasSession || !hasAdminAccess) {
         setIsAdmin(false);
         return;
       }
+      setIsAdmin(true);
+      const missingScopes = SECTION_LOAD_SCOPES[targetSection].filter(
+        (scope) => !loadedScopesRef.current.has(scope),
+      );
+      if (missingScopes.length === 0) return;
       try {
-        await loadAll();
+        await loadAll(missingScopes);
       } catch {
-        setIsAdmin(false);
+        setActionError("Could not load this section. Refresh and try again.");
       }
     },
     [loadAll, hasAdminAccess],
   );
 
   useEffect(() => {
-    if (authLoading || accessLoading) return;
+    if (!section || authLoading || accessLoading) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader updates state after awaits
-    void initialize(Boolean(session));
-  }, [authLoading, accessLoading, session, initialize]);
+    void initialize(Boolean(session), section);
+  }, [authLoading, accessLoading, session, section, initialize]);
 
   useEffect(() => {
     if (!notice) return;
@@ -1052,20 +1149,6 @@ export default function AdminPage() {
       document.body.style.overflow = previous;
     };
   }, [draft, roleDraft, teamDraft, projectDraft, preview, certificateDraft, revokeTarget, surveyorDraft, surveyorView, enquiryView, surveyDraft]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const s = params.get("section");
-    // Old bookmarks point at the survey tabs that now live on /admin/survey.
-    if (s && SURVEY_SECTIONS.includes(s as SectionKey)) {
-      window.location.replace("/admin/survey");
-      return;
-    }
-    if (s && sections.some((item) => item.key === s)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync initial tab from URL before paint
-      setSection(s as SectionKey);
-    }
-  }, []);
 
   const selectSection = (key: string) => {
     if (!sections.some((item) => item.key === key)) return;
@@ -2053,8 +2136,15 @@ export default function AdminPage() {
     );
   }
 
-  const activeSection = sections.find((item) => item.key === section) ?? sections[0];
+  const activeSection =
+    (section ? sections.find((item) => item.key === section) : null) ?? sections[0];
+  const sectionDataReady = section
+    ? SECTION_LOAD_SCOPES[section].every((scope) => loadedScopes.includes(scope))
+    : false;
   const sectionCount = (key: SectionKey): number | null => {
+    if (!SECTION_LOAD_SCOPES[key].every((scope) => loadedScopes.includes(scope))) {
+      return null;
+    }
     switch (key) {
       case "team":
         return members.length;
@@ -2113,8 +2203,8 @@ export default function AdminPage() {
           items: ADMIN_SERVICES_GROUP.items,
         },
       ]}
-      activeKey={section}
-      requiredPermission={sectionByKey(section).permission}
+      activeKey={section ?? undefined}
+      requiredPermission={section ? sectionByKey(section).permission : undefined}
       onNavigate={selectSection}
       liveHref="/team"
       actions={
@@ -2266,7 +2356,7 @@ export default function AdminPage() {
         </div>
       }
       kpiStrip={
-        section === "team" ? (
+        !sectionDataReady ? null : section === "team" ? (
           <AdminKpiRow items={teamKpiItems} />
         ) : section === "roles" ? (
           <AdminKpiRow items={rolesKpiItems} />
@@ -2299,6 +2389,15 @@ export default function AdminPage() {
             </div>
           )}
 
+          {!sectionDataReady ? (
+            <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-[#111726]/90 dark:text-slate-400">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" />
+              <p className="text-sm font-medium">
+                Loading {activeSection.label.toLowerCase()}…
+              </p>
+            </div>
+          ) : (
+            <>
           {/* SECTION: TEAM MEMBERS */}
           {section === "team" && (
             <TeamSection
@@ -2461,7 +2560,7 @@ export default function AdminPage() {
           {section === "admins" && (
             <AdminsSection
               admins={admins}
-              onReload={loadAll}
+              onReload={() => loadAll(SECTION_LOAD_SCOPES.admins)}
               notify={setNotice}
               fail={setActionError}
             />
@@ -2488,6 +2587,9 @@ export default function AdminPage() {
               setSettingsPageStatusFilter={setSettingsPageStatusFilter}
               filteredPageSwitches={filteredPageSwitches}
             />
+          )}
+
+            </>
           )}
 
           {/* Photo Lightbox Preview */}
