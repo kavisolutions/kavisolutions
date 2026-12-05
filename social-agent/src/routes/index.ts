@@ -18,6 +18,7 @@ import {
 } from '../db.js';
 import { linkedinAuthUrl, linkedinExchangeCode } from '../platforms/linkedin.js';
 import { metaAuthUrl, metaExchangeCode } from '../platforms/meta.js';
+import { addDays, todayInTimeZone } from '../dates.js';
 import { createDraft } from '../services/drafter.js';
 import { driveConfigured } from '../services/drive.js';
 import {
@@ -28,7 +29,24 @@ import {
   uploadImage,
 } from '../services/media-plan.js';
 import { defaultTargets, parseTargets, publishPost } from '../services/publisher.js';
+import {
+  getMetaAppSecret,
+  metaCredentialStatus,
+  saveMetaCredentials,
+  verifyMetaCredentials,
+} from '../services/settings.js';
 import { notify } from '../services/telegram.js';
+
+type PostRow = {
+  id: number;
+  topic: string;
+  caption: string;
+  image_path: string | null;
+  targets: string;
+  status: string;
+  created_at: number;
+  published_at: number | null;
+};
 
 function requireAdmin(req: FastifyRequest, reply: FastifyReply): boolean {
   const header = req.headers['x-admin-token'];
@@ -121,6 +139,104 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.get('/admin/accounts', async (req, reply) => {
     if (!requireAdmin(req, reply)) return;
     return listAccounts();
+  });
+
+  app.get('/admin/settings/meta', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    return metaCredentialStatus();
+  });
+
+  app.post('/admin/settings/meta', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const body = req.body as { appId?: string; appSecret?: string } | undefined;
+    const appId = body?.appId?.trim() ?? '';
+    const appSecret = body?.appSecret?.trim() ?? '';
+    if (!appId) return reply.code(400).send({ error: 'App ID is required' });
+
+    const secret = appSecret || getMetaAppSecret();
+    if (!secret) return reply.code(400).send({ error: 'App Secret is required' });
+
+    try {
+      await verifyMetaCredentials(appId, secret);
+    } catch (error) {
+      return reply
+        .code(400)
+        .send({ error: error instanceof Error ? error.message : String(error) });
+    }
+
+    return saveMetaCredentials(appId, appSecret || undefined);
+  });
+
+  /* One request for the admin SPA: settings, accounts, calendar and posts. */
+  app.get('/admin/ui/state', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+
+    const accounts = listAccounts();
+    const facebook = accounts.find((account) => account.platform === 'facebook');
+    const instagram = accounts.find((account) => account.platform === 'instagram');
+    const linkedin = accounts.find((account) => account.platform === 'linkedin');
+    const meta = metaCredentialStatus();
+
+    const today = todayInTimeZone(config.timezone);
+    const media = listMediaPlan({
+      from: addDays(today, -31),
+      to: addDays(today, 120),
+    });
+
+    const pending = db
+      .prepare(
+        "SELECT id, topic, caption, image_path, targets, status, created_at, published_at FROM posts WHERE status = 'pending_approval' ORDER BY id DESC LIMIT 100",
+      )
+      .all() as PostRow[];
+    const history = db
+      .prepare(
+        "SELECT id, topic, caption, image_path, targets, status, created_at, published_at FROM posts WHERE status IN ('published', 'failed', 'partial', 'rejected') ORDER BY id DESC LIMIT 100",
+      )
+      .all() as PostRow[];
+    const results = db
+      .prepare(
+        'SELECT id, post_id, platform, status, external_id, url, error, created_at FROM post_results ORDER BY id DESC LIMIT 400',
+      )
+      .all();
+
+    const counts = mediaPlanCounts();
+
+    return {
+      settings: meta,
+      accounts,
+      setup: {
+        metaAppId: Boolean(meta.appId),
+        metaSecret: meta.secretSet,
+        metaVerified: Boolean(meta.verifiedAt),
+        facebook: Boolean(facebook),
+        instagram: Boolean(instagram),
+        pageLinked: Boolean(instagram?.extra?.pageId),
+        linkedin: Boolean(linkedin),
+        telegram: Boolean(config.telegram.botToken && config.telegram.chatId),
+        schedulerEnabled: config.media.schedulerEnabled,
+        seriesEnabled: false,
+        publishTargets: [...config.scheduler.targets],
+        seriesTargets: [] as string[],
+        postSchedule: config.media.schedule,
+        timezone: config.timezone,
+        autoPublish: config.media.autoPublish,
+        drive: driveConfigured(),
+        visionProvider: config.media.visionProvider,
+      },
+      media: { items: media, counts },
+      posts: { pending, history, results },
+      stats: {
+        pending: pending.length,
+        published: history.filter((post) => post.status === 'published').length,
+        failed: history.filter((post) => post.status === 'failed' || post.status === 'partial').length,
+        drafted: counts.drafted ?? 0,
+        queued: counts.planned ?? 0,
+        planned: counts.planned ?? 0,
+        totalMedia: Object.values(counts).reduce((total, value) => total + value, 0),
+      },
+      baseUrl: config.publicBaseUrl,
+      mediaBaseUrl: config.publicMediaBaseUrl || `${config.publicBaseUrl}/media`,
+    };
   });
 
   /* --- media plan ------------------------------------------------------- */
@@ -339,6 +455,42 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         : undefined,
     });
     return { postId, targets };
+  });
+
+  app.post('/admin/reject/:id', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const id = Number((req.params as { id: string }).id);
+    if (!Number.isInteger(id)) return reply.code(400).send({ error: 'bad id' });
+    const row = db.prepare('SELECT status FROM posts WHERE id = ?').get(id) as
+      | { status: string }
+      | undefined;
+    if (!row) return reply.code(404).send({ error: 'post not found' });
+    if (row.status !== 'pending_approval') {
+      return reply.code(409).send({ error: `post is ${row.status}` });
+    }
+    db.prepare("UPDATE posts SET status = 'rejected' WHERE id = ?").run(id);
+    db.prepare(
+      "UPDATE media_plan SET status = 'skipped', updated_at = ? WHERE post_id = ?",
+    ).run(Date.now(), id);
+    return { ok: true };
+  });
+
+  app.delete('/admin/posts/:id', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const id = Number((req.params as { id: string }).id);
+    if (!Number.isInteger(id)) return reply.code(400).send({ error: 'bad id' });
+    const row = db.prepare('SELECT status FROM posts WHERE id = ?').get(id) as
+      | { status: string }
+      | undefined;
+    if (!row) return reply.code(404).send({ error: 'post not found' });
+    if (row.status === 'published') {
+      return reply.code(409).send({ error: 'published posts cannot be deleted' });
+    }
+    db.prepare(
+      "UPDATE media_plan SET post_id = NULL, status = 'planned', updated_at = ? WHERE post_id = ?",
+    ).run(Date.now(), id);
+    db.prepare('DELETE FROM posts WHERE id = ?').run(id);
+    return { ok: true, id };
   });
 
   app.post('/admin/publish/:id', async (req, reply) => {

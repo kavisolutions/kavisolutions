@@ -232,7 +232,7 @@ const sections = [
   { key: "survey", label: "Survey services", icon: BarChart3, description: "Manage the service cards shown on the survey and research page", permission: "service.survey" },
   { key: "surveyors", label: "Surveyors", icon: ClipboardList, description: "Review and verify the field surveyor network", permission: "service.survey" },
   { key: "enquiries", label: "Survey enquiries", icon: Inbox, description: "Client project enquiries from the survey page", permission: "service.survey" },
-  { key: "social", label: "Social agent", icon: Sparkles, description: "Plan a year of images, generate captions and publish on schedule", permission: "workspace.social" },
+  { key: "social", label: "Social agent", icon: Sparkles, description: "Connect accounts, manage the image calendar and review published posts", permission: "workspace.social" },
   { key: "admins", label: "Administrators", icon: ShieldCheck, description: "Control workspace access and administrative privileges", permission: "access.admins.manage" },
   { key: "settings", label: "Settings", icon: Settings2, description: "Update company profile and public page metadata", permission: "workspace.settings" },
 ] as const;

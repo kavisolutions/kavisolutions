@@ -1,11 +1,12 @@
 import { callbackUrl, config } from '../config.js';
 import { getAccount, saveAccount, type Platform, type StoredAccount } from '../db.js';
+import { getMetaAppId, getMetaAppSecret } from '../services/settings.js';
 
 const GRAPH = `https://graph.facebook.com/${config.meta.graphVersion}`;
 
 export function metaAuthUrl(state: string): string {
   const params = new URLSearchParams({
-    client_id: config.meta.appId,
+    client_id: getMetaAppId(),
     redirect_uri: callbackUrl('meta'),
     state,
     response_type: 'code',
@@ -19,8 +20,8 @@ type IgAccount = { id: string; username?: string };
 
 export async function metaExchangeCode(code: string): Promise<void> {
   const tokenParams = new URLSearchParams({
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
     redirect_uri: callbackUrl('meta'),
     code,
   });
@@ -32,8 +33,8 @@ export async function metaExchangeCode(code: string): Promise<void> {
 
   const longParams = new URLSearchParams({
     grant_type: 'fb_exchange_token',
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
     fb_exchange_token: shortToken.access_token,
   });
   const longRes = await fetch(`${GRAPH}/oauth/access_token?${longParams.toString()}`);
@@ -179,8 +180,8 @@ export async function refreshMetaToken(): Promise<void> {
 
   const params = new URLSearchParams({
     grant_type: 'fb_exchange_token',
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
     fb_exchange_token: account.refreshToken,
   });
   const res = await fetch(`${GRAPH}/oauth/access_token?${params.toString()}`);

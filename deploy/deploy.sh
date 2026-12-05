@@ -221,6 +221,9 @@ if [ -f "${SOCIAL_DIR}/package.json" ] && [ -f "${SOCIAL_DIR}/.env" ]; then
   npm ci || npm install
 
   echo "==> [social] Building"
+  # A stale dist from an earlier deploy can otherwise survive a tsc run that
+  # decides nothing changed, leaving old routes in production.
+  rm -rf dist
   npm run build
 
   echo "==> [social] Reloading ${SOCIAL_APP} on port ${SOCIAL_PORT}"

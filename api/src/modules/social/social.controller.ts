@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   Param,
   ParseIntPipe,
   Patch,
@@ -39,6 +40,37 @@ export class SocialController {
   @Get("accounts")
   async accounts() {
     return this.service.accounts();
+  }
+
+  @Get("state")
+  async state() {
+    return this.service.state();
+  }
+
+  @Get("settings/meta")
+  async metaSettings() {
+    return this.service.metaSettings();
+  }
+
+  @Post("settings/meta")
+  async saveMetaSettings(@Body() body: { appId?: string; appSecret?: string }) {
+    const appId = body.appId?.trim() ?? "";
+    const appSecret = body.appSecret?.trim() ?? "";
+    if (!appId) throw new HttpException("App ID is required", 400);
+    return this.service.saveMetaSettings({
+      appId,
+      appSecret: appSecret || undefined,
+    });
+  }
+
+  @Post("reject/:id")
+  async reject(@Param("id", ParseIntPipe) id: number) {
+    return this.service.reject(id);
+  }
+
+  @Delete("posts/:id")
+  async removePost(@Param("id", ParseIntPipe) id: number) {
+    return this.service.removePost(id);
   }
 
   @Get("media")

@@ -123,6 +123,32 @@ export class SocialService {
     return this.request("/admin/accounts");
   }
 
+  async state() {
+    return this.request("/admin/ui/state");
+  }
+
+  async metaSettings() {
+    return this.request("/admin/settings/meta");
+  }
+
+  async saveMetaSettings(body: { appId: string; appSecret?: string }) {
+    return this.request("/admin/settings/meta", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async reject(postId: number) {
+    return this.request(`/admin/reject/${postId}`, {
+      method: "POST",
+      body: "{}",
+    });
+  }
+
+  async removePost(postId: number) {
+    return this.request(`/admin/posts/${postId}`, { method: "DELETE" });
+  }
+
   async publish(postId: number) {
     return this.request(
       `/admin/publish/${postId}`,

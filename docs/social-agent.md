@@ -132,18 +132,24 @@ to go on.
 
 ## 6. Admin panel
 
-**Admin → Social agent** provides:
+**Admin → Social agent** follows the same layout as the Arkasodhara social
+agent:
 
-- **Import from Google Drive** — folder link, start date, topic hint. Progress
-  is polled; errors are listed per file.
-- **Add images manually** — multi-file upload, laid out from the start date.
-- **Calendar** — images for a month with thumbnail, status, editable date and
-  topic hint.
-- **Draft now** — describes the image, writes captions, creates the post and
-  sends it to Telegram. Useful for testing a date early.
-- **Skip / Restore / Delete**.
-- **Run due** — invokes the scheduler immediately.
-- **Recent drafts** — publish a draft directly.
+- **Overview** — connection cards for Meta, Facebook, Instagram, LinkedIn and
+  Telegram; Meta App ID / App Secret form with a live Meta check; redirect URI
+  copy button; setup guide and requested permissions.
+- **Queue** — scheduled image calendar with Drive import, manual upload, date
+  and topic edits, Draft now, Skip / Restore, Delete, Run due, and the pending
+  drafts awaiting approval.
+- **Posted** — published, failed, partial and rejected posts with per-platform
+  filters and live-post links when the platform returns one.
+- **Facebook / Instagram / LinkedIn** — per-platform account status, pending
+  drafts and history.
+
+Meta credentials saved in the Overview tab are encrypted in the sidecar's
+SQLite database and override `META_APP_ID` / `META_APP_SECRET` from `.env`.
+The sidecar exposes only the admin API and tags; the browser still talks to the
+NestJS proxy.
 
 ## 7. Deployment
 
@@ -189,6 +195,9 @@ under `/api/admin/social/*` with the normal admin session guard.
 | Sidecar | Kavi proxy | Purpose |
 |---|---|---|
 | `GET /admin/status` | `GET /api/admin/social/status` | health, counts, scheduler config |
+| `GET /admin/ui/state` | `GET /api/admin/social/state` | combined state for the admin UI |
+| `GET /admin/settings/meta` | `GET /api/admin/social/settings/meta` | Meta credential status |
+| `POST /admin/settings/meta` | `POST /api/admin/social/settings/meta` | verify and save Meta credentials |
 | `GET /admin/media` | `GET /api/admin/social/media` | list by month/status |
 | `POST /admin/media/import/drive` | `POST /api/admin/social/media/import/drive` | start import job |
 | `GET /admin/media/import/:id` | `GET /api/admin/social/media/import/:id` | job progress |
@@ -199,6 +208,8 @@ under `/api/admin/social/*` with the normal admin session guard.
 | `POST /admin/media/run-due` | `POST /api/admin/social/media/run-due` | run scheduler now |
 | `GET /admin/posts` | `GET /api/admin/social/posts` | recent drafts |
 | `POST /admin/publish/:id` | `POST /api/admin/social/publish/:id` | publish a draft |
+| `POST /admin/reject/:id` | `POST /api/admin/social/reject/:id` | reject a pending draft |
+| `DELETE /admin/posts/:id` | `DELETE /api/admin/social/posts/:id` | delete a draft and free its image |
 
 ## 9. Troubleshooting
 

@@ -69,6 +69,14 @@ db.exec(`
     finished_at INTEGER
   );
 
+  /* Small key/value store for credentials saved from the admin UI. Env values
+     remain the fallback so existing deployments keep working unchanged. */
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   /* One image per calendar day. Rows are imported ahead of time (Drive folder,
      local folder or single upload) and the scheduler drafts the row whose date
      has arrived. */
@@ -99,6 +107,15 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS media_plan_source_unique
     ON media_plan(source, source_id) WHERE source_id IS NOT NULL;
 `);
+
+/* Older databases were created before live post links were stored. Keep the
+   migration additive so existing installs start without a manual step. */
+const postResultColumns = db
+  .prepare('PRAGMA table_info(post_results)')
+  .all() as Array<{ name: string }>;
+if (!postResultColumns.some((column) => column.name === 'url')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN url TEXT');
+}
 
 /* A process killed between publishPost's "publishing" claim and its final
    status update would leave the post unrecoverable (no webhook or admin retry
