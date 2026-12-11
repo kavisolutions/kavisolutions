@@ -3,6 +3,7 @@ export type Account = {
   platform: string;
   accountId: string;
   accountName?: string | null;
+  label?: string | null;
   expiresAt: number;
   extra?: Record<string, string>;
 };

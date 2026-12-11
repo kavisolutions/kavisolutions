@@ -7,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Loader2,
+  Pencil,
   Save,
   Trash2,
   X,
@@ -14,7 +15,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { confirmDialog, promptDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -61,12 +62,14 @@ function MultiConnectionCard({
   detail,
   action,
   onRemove,
+  onRename,
 }: {
   label: string;
   accounts: Account[];
   detail?: string;
   action?: React.ReactNode;
   onRemove?: (account: Account) => void;
+  onRename?: (account: Account) => void;
 }) {
   const connected = accounts.length > 0;
   return (
@@ -84,29 +87,50 @@ function MultiConnectionCard({
             {connected ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} connected` : "Not connected"}
           </p>
           {connected && (
-            <ul className="mt-1.5 space-y-1">
-              {accounts.map((account) => (
-                <li
-                  key={account.id ?? `${account.platform}:${account.accountId}`}
-                  className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400"
-                  title={account.accountName || account.accountId}
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {account.accountName || account.accountId}
-                  </span>
-                  {onRemove && (
-                    <button
-                      type="button"
-                      onClick={() => onRemove(account)}
-                      className="shrink-0 text-slate-400 transition-colors hover:text-rose-500"
-                      title="Remove account"
-                      aria-label={`Remove ${account.accountName || account.accountId}`}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </li>
-              ))}
+            <ul className="mt-1.5 space-y-1.5">
+              {accounts.map((account) => {
+                const displayName = account.label || account.accountName || account.accountId;
+                const providerName =
+                  account.accountName && account.accountName !== displayName ? account.accountName : null;
+                return (
+                  <li
+                    key={account.id ?? `${account.platform}:${account.accountId}`}
+                    className="flex items-center gap-1.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                        {displayName}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+                        {providerName ? `${providerName} · ` : ""}
+                        ID {account.accountId}
+                      </p>
+                    </div>
+                    {onRename && (
+                      <button
+                        type="button"
+                        onClick={() => onRename(account)}
+                        className="shrink-0 text-slate-400 transition-colors hover:text-indigo-500"
+                        title="Rename account"
+                        aria-label={`Rename ${displayName}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    )}
+                    {onRemove && (
+                      <button
+                        type="button"
+                        onClick={() => onRemove(account)}
+                        className="shrink-0 text-slate-400 transition-colors hover:text-rose-500"
+                        title="Remove account"
+                        aria-label={`Remove ${displayName}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {detail && <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-500">{detail}</p>}
@@ -222,30 +246,87 @@ function AppCredentialCard({
   );
 }
 
-function ConnectLink({
+function ConnectAction({
   href,
   connected,
   ready,
   missingLabel,
+  platformLabel,
 }: {
   href: string;
   connected: boolean;
   ready: boolean;
   missingLabel: string;
+  platformLabel: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+
   if (!ready) {
     return <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">{missingLabel}</span>;
   }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
+      >
+        {connected ? "Add another account" : "Connect"}
+        <ExternalLink className="h-3 w-3" />
+      </button>
+    );
+  }
+
+  const start = (event: React.FormEvent) => {
+    event.preventDefault();
+    const url = new URL(href);
+    if (name.trim()) url.searchParams.set("label", name.trim());
+    window.open(url.toString(), "_blank", "noopener,noreferrer");
+    setOpen(false);
+    setName("");
+  };
+
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
-    >
-      {connected ? "Reconnect" : "Connect"}
-      <ExternalLink className="h-3 w-3" />
-    </a>
+    <form onSubmit={start} className="space-y-2">
+      <label className="block">
+        <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
+          Account name
+        </span>
+        <Input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={`e.g. Kavi Solutions – ${platformLabel}`}
+          maxLength={80}
+          autoFocus
+          className="mt-1 h-8 text-xs"
+        />
+      </label>
+      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+        Shown in the admin so several {platformLabel} accounts stay distinguishable. Leave blank to
+        use the name returned by the provider.
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
+        >
+          Continue to {platformLabel}
+          <ExternalLink className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setName("");
+          }}
+          className="text-[10px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -462,7 +543,7 @@ export function OverviewTab({
     if (!account.id) return;
     const confirmed = await confirmDialog({
       title: "Remove connected account?",
-      description: `Remove ${account.accountName || account.accountId}? Scheduled posts will stop publishing to it.`,
+      description: `Remove ${account.label || account.accountName || account.accountId}? Scheduled posts will stop publishing to it.`,
       confirmLabel: "Remove account",
       tone: "danger",
     });
@@ -480,6 +561,39 @@ export function OverviewTab({
       await refresh();
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : String(removeError));
+    }
+  };
+
+  const renameAccount = async (account: Account) => {
+    if (!account.id) return;
+    const value = await promptDialog({
+      title: "Rename connected account",
+      description:
+        "This name appears in the admin. Leave it blank to fall back to the name returned by the provider.",
+      label: "Account name",
+      placeholder: account.accountName || account.accountId,
+      defaultValue: account.label ?? "",
+      confirmLabel: "Save name",
+    });
+    if (value === null) return;
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(
+        `/api/admin/social/accounts/${encodeURIComponent(account.id)}`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ label: value.trim() || null }),
+        },
+      );
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error || "Could not rename the account");
+      setMessage("Account renamed.");
+      await refresh();
+    } catch (renameError) {
+      setError(renameError instanceof Error ? renameError.message : String(renameError));
     }
   };
 
@@ -514,56 +628,64 @@ export function OverviewTab({
           accounts={accounts.facebook}
           detail={accounts.facebook.length ? "" : "Page required"}
           action={
-            <ConnectLink
+            <ConnectAction
               href={connectUrl}
               connected={accounts.facebook.length > 0}
               ready={metaConfigured}
               missingLabel="Save Meta app credentials first"
+              platformLabel="Facebook Page"
             />
           }
           onRemove={removeAccount}
+          onRename={renameAccount}
         />
         <MultiConnectionCard
           label="Instagram"
           accounts={accounts.instagram}
           detail={accounts.instagram.length ? "" : "Professional account required"}
           action={
-            <ConnectLink
+            <ConnectAction
               href={connectUrl}
               connected={accounts.instagram.length > 0}
               ready={metaConfigured}
               missingLabel="Save Meta app credentials first"
+              platformLabel="Instagram"
             />
           }
           onRemove={removeAccount}
+          onRename={renameAccount}
         />
         <MultiConnectionCard
           label="LinkedIn"
           accounts={accounts.linkedin}
           detail={linkedinConfigured ? "Optional" : "Client credentials missing"}
           action={
-            <ConnectLink
+            <ConnectAction
               href={linkedinConnectUrl}
               connected={accounts.linkedin.length > 0}
               ready={linkedinConfigured}
               missingLabel="Set LINKEDIN_CLIENT_ID / SECRET"
+              platformLabel="LinkedIn"
             />
           }
           onRemove={removeAccount}
+          onRename={renameAccount}
         />
         <MultiConnectionCard
           label="YouTube"
           accounts={accounts.youtube}
           detail={setup.youtubeClient ? "Video posts only" : "YOUTUBE_CLIENT_ID / SECRET missing"}
           action={
-            <ConnectLink
+            <ConnectAction
               href={`${baseUrl}/auth/youtube`}
               connected={accounts.youtube.length > 0}
               ready={Boolean(setup.youtubeClient)}
               missingLabel="Set YOUTUBE_CLIENT_ID / SECRET"
+              platformLabel="YouTube"
             />
           }
           onRemove={removeAccount}
+          onRename={renameAccount}
         />
         <ConnectionCard
           label="Telegram approval"

@@ -25,7 +25,10 @@ type TokenResponse = {
   refresh_token_expires_in?: number;
 };
 
-export async function linkedinExchangeCode(code: string): Promise<StoredAccount> {
+export async function linkedinExchangeCode(
+  code: string,
+  label?: string | null,
+): Promise<StoredAccount> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -59,6 +62,7 @@ export async function linkedinExchangeCode(code: string): Promise<StoredAccount>
     expiresAt: Date.now() + token.expires_in * 1000,
     accountId: `urn:li:person:${profile.sub}`,
     accountName: profile.name ?? null,
+    label: label?.trim() ? label.trim().slice(0, 80) : null,
     extra: {},
   };
   saveAccount(account);

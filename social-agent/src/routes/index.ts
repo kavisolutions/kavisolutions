@@ -14,6 +14,7 @@ import {
   mediaFileInUse,
   mediaPlanCounts,
   removeAccount,
+  renameAccount,
   updateMediaPlan,
   type MediaPlanStatus,
 } from '../db.js';
@@ -65,19 +66,32 @@ function requireAdmin(req: FastifyRequest, reply: FastifyReply): boolean {
 }
 
 const OAUTH_STATE_COOKIE = 'kavi_oauth_state';
+const OAUTH_LABEL_COOKIE = 'kavi_oauth_label';
 
-function setOauthStateCookie(reply: FastifyReply, state: string): void {
-  const secure = config.publicBaseUrl.startsWith('https://') ? '; Secure' : '';
-  reply.header(
-    'Set-Cookie',
-    `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; Path=/auth/; HttpOnly; SameSite=Lax${secure}`,
-  );
+/** Optional admin-chosen account name, carried across the OAuth redirect. */
+export function normalizeAccountLabel(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().slice(0, 80);
+  return trimmed || null;
 }
 
-function readOauthStateCookie(req: FastifyRequest): string | null {
+function setOauthStateCookie(reply: FastifyReply, state: string, label: string | null): void {
+  const secure = config.publicBaseUrl.startsWith('https://') ? '; Secure' : '';
+  const cookies = [
+    `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; Path=/auth/; HttpOnly; SameSite=Lax${secure}`,
+  ];
+  if (label) {
+    cookies.push(
+      `${OAUTH_LABEL_COOKIE}=${encodeURIComponent(label)}; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`,
+    );
+  }
+  reply.header('Set-Cookie', cookies);
+}
+
+function readCookie(req: FastifyRequest, name: string): string | null {
   for (const part of (req.headers.cookie ?? '').split(';')) {
-    const [name, value] = part.trim().split('=');
-    if (name === OAUTH_STATE_COOKIE) {
+    const [cookieName, value] = part.trim().split('=');
+    if (cookieName === name) {
       try {
         return decodeURIComponent(value ?? '');
       } catch {
@@ -88,22 +102,35 @@ function readOauthStateCookie(req: FastifyRequest): string | null {
   return null;
 }
 
+function readOauthStateCookie(req: FastifyRequest): string | null {
+  return readCookie(req, OAUTH_STATE_COOKIE);
+}
+
+function readOauthLabelCookie(req: FastifyRequest): string | null {
+  return normalizeAccountLabel(readCookie(req, OAUTH_LABEL_COOKIE));
+}
+
 function clearOauthStateCookie(reply: FastifyReply): void {
-  reply.header('Set-Cookie', `${OAUTH_STATE_COOKIE}=; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=0`);
+  reply.header('Set-Cookie', [
+    `${OAUTH_STATE_COOKIE}=; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=0`,
+    `${OAUTH_LABEL_COOKIE}=; Path=/auth/; HttpOnly; SameSite=Lax; Max-Age=0`,
+  ]);
 }
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
   app.get('/health', async () => ({ ok: true }));
 
-  app.get('/auth/linkedin', async (_req, reply) => {
+  app.get('/auth/linkedin', async (req, reply) => {
+    const label = normalizeAccountLabel((req.query as { label?: string }).label);
     const state = createOAuthState('linkedin');
-    setOauthStateCookie(reply, state);
+    setOauthStateCookie(reply, state, label);
     return reply.redirect(linkedinAuthUrl(state));
   });
 
   app.get('/auth/linkedin/callback', async (req, reply) => {
     const query = req.query as { code?: string; state?: string; error?: string };
     const browserState = readOauthStateCookie(req);
+    const label = readOauthLabelCookie(req);
     clearOauthStateCookie(reply);
     if (query.error) return reply.code(400).send({ error: query.error });
     if (
@@ -114,20 +141,22 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     ) {
       return reply.code(400).send({ error: 'Invalid OAuth state or code' });
     }
-    const account = await linkedinExchangeCode(query.code);
-    await notify(`LinkedIn connected as ${account.accountName ?? account.accountId}`);
+    const account = await linkedinExchangeCode(query.code, label);
+    await notify(`LinkedIn connected as ${label ?? account.accountName ?? account.accountId}`);
     return reply.type('text/html').send(successPage('LinkedIn connected'));
   });
 
-  app.get('/auth/meta', async (_req, reply) => {
+  app.get('/auth/meta', async (req, reply) => {
+    const label = normalizeAccountLabel((req.query as { label?: string }).label);
     const state = createOAuthState('facebook');
-    setOauthStateCookie(reply, state);
+    setOauthStateCookie(reply, state, label);
     return reply.redirect(metaAuthUrl(state));
   });
 
   app.get('/auth/meta/callback', async (req, reply) => {
     const query = req.query as { code?: string; state?: string; error?: string };
     const browserState = readOauthStateCookie(req);
+    const label = readOauthLabelCookie(req);
     clearOauthStateCookie(reply);
     if (query.error) return reply.code(400).send({ error: query.error });
     if (
@@ -138,23 +167,25 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     ) {
       return reply.code(400).send({ error: 'Invalid OAuth state or code' });
     }
-    await metaExchangeCode(query.code);
-    await notify('Meta connected: Facebook Page (+Instagram if linked)');
+    await metaExchangeCode(query.code, label);
+    await notify(label ? `Meta connected as ${label}` : 'Meta connected: Facebook Page (+Instagram if linked)');
     return reply.type('text/html').send(successPage('Facebook/Instagram connected'));
   });
 
-  app.get('/auth/youtube', async (_req, reply) => {
+  app.get('/auth/youtube', async (req, reply) => {
     if (!youtubeConfigured()) {
       return reply.code(503).send({ error: 'YouTube OAuth is not configured' });
     }
+    const label = normalizeAccountLabel((req.query as { label?: string }).label);
     const state = createOAuthState('youtube');
-    setOauthStateCookie(reply, state);
+    setOauthStateCookie(reply, state, label);
     return reply.redirect(youtubeAuthUrl(state));
   });
 
   app.get('/auth/youtube/callback', async (req, reply) => {
     const query = req.query as { code?: string; state?: string; error?: string };
     const browserState = readOauthStateCookie(req);
+    const label = readOauthLabelCookie(req);
     clearOauthStateCookie(reply);
     if (query.error) return reply.code(400).send({ error: query.error });
     if (
@@ -165,7 +196,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     ) {
       return reply.code(400).send({ error: 'Invalid OAuth state or code' });
     }
-    const channels = await youtubeExchangeCode(query.code);
+    const channels = await youtubeExchangeCode(query.code, label);
     await notify(`YouTube connected: ${channels} channel${channels === 1 ? '' : 's'}`);
     return reply.type('text/html').send(successPage('YouTube connected'));
   });
@@ -179,6 +210,15 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     if (!requireAdmin(req, reply)) return;
     const { id } = req.params as { id: string };
     return { ok: removeAccount(decodeURIComponent(id)) };
+  });
+
+  app.patch('/admin/accounts/:id', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const { id } = req.params as { id: string };
+    const { label } = (req.body ?? {}) as { label?: string | null };
+    const ok = renameAccount(decodeURIComponent(id), normalizeAccountLabel(label));
+    if (!ok) return reply.code(404).send({ error: 'Account not found' });
+    return { ok };
   });
 
   app.get('/admin/settings/meta', async (req, reply) => {

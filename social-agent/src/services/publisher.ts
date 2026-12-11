@@ -86,7 +86,7 @@ export async function publishPost(
           outcomes.push({
             platform,
             accountId: account.accountId,
-            accountName: account.accountName ?? account.accountId,
+            accountName: account.label ?? account.accountName ?? account.accountId,
             ok: true,
             externalId: result.externalId,
           });
@@ -103,7 +103,7 @@ export async function publishPost(
           outcomes.push({
             platform,
             accountId: account.accountId,
-            accountName: account.accountName ?? account.accountId,
+            accountName: account.label ?? account.accountName ?? account.accountId,
             ok: false,
             error: message,
           });

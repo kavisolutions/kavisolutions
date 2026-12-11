@@ -207,6 +207,12 @@ Every platform can hold multiple connected accounts:
 - **LinkedIn**: run Connect again with another LinkedIn member to add them.
 - **YouTube**: connect each Google account; every channel is stored separately.
 
+Before OAuth starts, the admin asks for an **account name**. It is stored as the
+display label and shown first everywhere (connectors, publish results). The name
+returned by the provider stays underneath with the account ID, so two accounts
+with similar Page names remain distinguishable. Leave the field blank to use the
+provider name. Use the pencil icon on a connected account to rename it later.
+
 Scheduled posts broadcast to **all connected accounts** for each selected
 platform. Accounts can be removed from the Social Agent → Overview connectors.
 YouTube requires a video asset; image-only posts cannot publish to YouTube.

@@ -47,6 +47,11 @@ export class SocialController {
     return this.service.removeAccount(id);
   }
 
+  @Patch("accounts/:id")
+  async renameAccount(@Param("id") id: string, @Body() body: { label?: string | null }) {
+    return this.service.renameAccount(id, body?.label ?? null);
+  }
+
   @Get("state")
   async state() {
     return this.service.state();

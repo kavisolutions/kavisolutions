@@ -18,7 +18,7 @@ export function metaAuthUrl(state: string): string {
 type FbPage = { id: string; name: string; access_token: string };
 type IgAccount = { id: string; username?: string };
 
-export async function metaExchangeCode(code: string): Promise<void> {
+export async function metaExchangeCode(code: string, label?: string | null): Promise<void> {
   const tokenParams = new URLSearchParams({
     client_id: getMetaAppId(),
     client_secret: getMetaAppSecret(),
@@ -59,6 +59,13 @@ export async function metaExchangeCode(code: string): Promise<void> {
     ? Date.now() + longToken.expires_in * 1000
     : Date.now() + 60 * 24 * 60 * 60 * 1000;
 
+  /* The admin can name the connection before OAuth starts. A single Page takes
+     the name as-is; with several Pages the name is prefixed so they stay
+     grouped but still distinguishable. */
+  const cleanLabel = label?.trim() ? label.trim().slice(0, 80) : null;
+  const labelFor = (providerName: string) =>
+    cleanLabel ? (pages.data.length === 1 ? cleanLabel : `${cleanLabel} · ${providerName}`) : null;
+
   for (const page of pages.data) {
     saveAccount({
       platform: 'facebook',
@@ -67,6 +74,7 @@ export async function metaExchangeCode(code: string): Promise<void> {
       expiresAt: pageExpiry,
       accountId: page.id,
       accountName: page.name,
+      label: labelFor(page.name),
       extra: {},
     });
 
@@ -79,6 +87,7 @@ export async function metaExchangeCode(code: string): Promise<void> {
         expiresAt: pageExpiry,
         accountId: ig.id,
         accountName: ig.username ?? null,
+        label: labelFor(ig.username ?? page.name),
         extra: { pageId: page.id },
       });
     }

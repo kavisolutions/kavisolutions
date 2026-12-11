@@ -127,6 +127,13 @@ export class SocialService {
     return this.request(`/admin/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
+  async renameAccount(id: string, label: string | null) {
+    return this.request(`/admin/accounts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ label }),
+    });
+  }
+
   async state() {
     return this.request("/admin/ui/state");
   }

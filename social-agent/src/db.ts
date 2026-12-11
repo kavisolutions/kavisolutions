@@ -35,6 +35,9 @@ db.exec(`
     expires_at INTEGER NOT NULL,
     account_id TEXT NOT NULL,
     account_name TEXT,
+    /* Optional admin-chosen display name. Provider names are still stored in
+       account_name so the UI can show both. */
+    label TEXT,
     extra TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -151,6 +154,16 @@ if (!postResultColumns.some((column) => column.name === 'account_name')) {
   db.exec('ALTER TABLE post_results ADD COLUMN account_name TEXT');
 }
 
+/* Account labels are optional names the admin types before connecting, so
+   several accounts on the same platform stay distinguishable. Keep the
+   provider name in account_name. */
+const socialAccountColumns = db
+  .prepare('PRAGMA table_info(social_accounts)')
+  .all() as Array<{ name: string }>;
+if (!socialAccountColumns.some((column) => column.name === 'label')) {
+  db.exec('ALTER TABLE social_accounts ADD COLUMN label TEXT');
+}
+
 /* A process killed between publishPost's "publishing" claim and its final
    status update would leave the post unrecoverable (no webhook or admin retry
    accepts that status). Reset such rows on startup so they can be retried. */
@@ -166,6 +179,7 @@ export type AccountRow = {
   expires_at: number;
   account_id: string;
   account_name: string | null;
+  label: string | null;
   extra: string | null;
   updated_at: number;
 };
@@ -177,18 +191,20 @@ export type StoredAccount = {
   expiresAt: number;
   accountId: string;
   accountName: string | null;
+  label?: string | null;
   extra: Record<string, string>;
 };
 
 const upsertAccountStmt = db.prepare(`
   INSERT INTO social_accounts
-    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, extra, created_at, updated_at)
-  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @extra, @now, @now)
+    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, label, extra, created_at, updated_at)
+  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @label, @extra, @now, @now)
   ON CONFLICT(platform, account_id) DO UPDATE SET
     access_token = excluded.access_token,
     refresh_token = excluded.refresh_token,
     expires_at = excluded.expires_at,
     account_name = excluded.account_name,
+    label = COALESCE(excluded.label, social_accounts.label),
     extra = excluded.extra,
     updated_at = excluded.updated_at
 `);
@@ -202,6 +218,7 @@ export function saveAccount(account: StoredAccount): void {
     expires_at: account.expiresAt,
     account_id: account.accountId,
     account_name: account.accountName,
+    label: account.label ?? null,
     extra: JSON.stringify(account.extra),
     now: Date.now(),
   });
@@ -219,8 +236,21 @@ function rowToStoredAccount(row: AccountRow): StoredAccount {
     expiresAt: row.expires_at,
     accountId: row.account_id,
     accountName: row.account_name,
+    label: row.label,
     extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
   };
+}
+
+/** Rename a connected account. An empty label falls back to the provider name. */
+export function renameAccount(id: string, label: string | null): boolean {
+  const trimmed = label?.trim() ? label.trim().slice(0, 80) : null;
+  return (
+    db.prepare('UPDATE social_accounts SET label = ?, updated_at = ? WHERE id = ?').run(
+      trimmed,
+      Date.now(),
+      id,
+    ).changes > 0
+  );
 }
 
 /** Legacy helper: first connected account for a platform. */
@@ -247,6 +277,7 @@ export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refre
       expiresAt: row.expires_at,
       accountId: row.account_id,
       accountName: row.account_name,
+      label: row.label,
       extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
     }),
   );
