@@ -151,6 +151,53 @@ SQLite database and override `META_APP_ID` / `META_APP_SECRET` from `.env`.
 The sidecar exposes only the admin API and tags; the browser still talks to the
 NestJS proxy.
 
+### Meta app setup (required before Connect)
+
+If Meta shows `Invalid Scopes: pages_manage_posts, pages_read_engagement,
+instagram_basic, instagram_content_publish`, the app is missing the Page /
+Instagram use cases or their permissions. The redirect URI and code are not the
+problem. Check the app in this order:
+
+1. **App type must be Business**, with both use cases added:
+   - **Manage everything on your Page**
+   - **Manage messaging and content on Instagram** — for Instagram choose
+     **API setup with Facebook login**, not **API setup with Instagram login**.
+     The Instagram-login setup uses the `instagram_business_*` permission family
+     and different endpoints, so Facebook Connect rejects these scopes.
+
+2. **Enable all six permissions** on those use cases:
+   - `pages_show_list`
+   - `pages_read_engagement`
+   - `pages_manage_posts`
+   - `instagram_basic`
+   - `instagram_content_publish`
+   - `business_management`
+
+3. **Add the exact redirect URI** under Facebook Login for Business → Settings
+   → Client OAuth Settings → Valid OAuth Redirect URIs:
+
+   ```
+   https://kavisolutions.in/auth/meta/callback
+   ```
+
+   It must be `https`, with no trailing slash or query string, and must not be
+   added only under the Instagram-login settings.
+
+4. **Configure App settings → Basic**: app domain `kavisolutions.in`, Privacy
+   Policy URL `https://kavisolutions.in/privacy`, Terms of Service URL
+   `https://kavisolutions.in/terms`. Switch the app to **Live** before clients
+   without an app role connect.
+
+5. **Prepare the accounts**: Instagram must be a Business or Creator account
+   linked to the Facebook Page, and the connecting user needs the Page Content
+   task (or full control).
+
+App Admins, Developers and Testers can connect with Standard Access without App
+Review. App Review is only required for clients who do not have a role on the
+Meta app. If Meta still rejects the scopes after the use cases show them as
+enabled, create a Facebook Login for Business configuration and switch the login
+URL from `scope=` to its `config_id=`.
+
 ## 7. Deployment
 
 `deploy/deploy.sh` builds and reloads both apps and, when `social-agent/.env`
@@ -221,6 +268,7 @@ under `/api/admin/social/*` with the normal admin session guard.
 
 | Symptom | Check |
 |---|---|
+| Meta login shows “Invalid Scopes” | Business app with Page + Instagram-Facebook-login use cases and all six scopes enabled; see §6 Meta app setup |
 | Drive import 403 | Folder shared with the service account? Drive API enabled? |
 | Import job fails immediately | `GOOGLE_SERVICE_ACCOUNT_FILE` readable by the PM2 user |
 | No captions from the photo | `VISION_PROVIDER` is `none` or the provider key is missing |

@@ -21,6 +21,17 @@ import { ConnectionCard, formatDate, StatCard } from "./ui";
 
 type StepStatus = "done" | "action" | "optional" | "manual";
 
+type SetupStep = {
+  key: string;
+  title: string;
+  description: string;
+  bullets?: readonly string[];
+  warning?: string;
+  code?: string;
+  link?: string;
+  linkLabel?: string;
+};
+
 function checklistStatus(key: string, state: AgentState): StepStatus {
   const { settings, setup, stats } = state;
   if (key === "credentials") {
@@ -90,12 +101,19 @@ export function OverviewTab({
     [state.accounts],
   );
 
-  const steps = [
+  const steps: SetupStep[] = [
     {
       key: "meta-app",
-      title: "Create the Meta app",
+      title: "Create a Business app with the Page and Instagram use cases",
       description:
-        'Create a Business app and add "Manage everything on your Page" and "Manage messaging and content on Instagram". For Instagram choose "API setup with Facebook login", then add the required content permissions.',
+        "The Meta app must be a Business app. Consumer, None-type and Instagram-login-only apps cannot request the permissions this connector needs.",
+      bullets: [
+        "App type: Business. Add both use cases: “Manage everything on your Page” and “Manage messaging and content on Instagram”.",
+        "For Instagram choose “API setup with Facebook login”. Do not choose “API setup with Instagram login” — it uses a different permission set and Facebook Connect will fail.",
+        "Open each use case → Edit → Permissions and add all six permissions listed in step 5.",
+      ],
+      warning:
+        "If Meta shows “Invalid Scopes: pages_manage_posts, pages_read_engagement, instagram_basic, instagram_content_publish”, the use cases or permissions above are missing. This is an app-configuration error, not a code or redirect-URI error.",
       link: `${appDashboard}/use_cases/`,
       linkLabel: "Open use cases",
     },
@@ -107,32 +125,56 @@ export function OverviewTab({
     },
     {
       key: "redirect",
-      title: "Add the redirect URI",
+      title: "Add the exact redirect URI",
       description:
         "In Facebook Login for Business → Settings → Client OAuth Settings → Valid OAuth Redirect URIs, add this exact URL:",
+      warning:
+        "Use https, no trailing slash and no query string. Add it under Facebook Login for Business, not under “API setup with Instagram login”.",
       code: settings.redirectUri,
       link: `${appDashboard}/fb-login-business/settings/`,
       linkLabel: "Open login settings",
     },
     {
       key: "domains",
-      title: "Add the app domain",
-      description:
-        "In App settings → Basic → App domains add kavisolutions.in, then save.",
+      title: "Set the app domain, legal URLs and Live mode",
+      description: "In App settings → Basic, set all of the following before going Live:",
+      bullets: [
+        "App domains: kavisolutions.in",
+        "Privacy Policy URL: https://kavisolutions.in/privacy",
+        "Terms of Service URL: https://kavisolutions.in/terms",
+        "App mode: Live before anyone outside the app's Admin / Developer / Tester roles connects.",
+      ],
       link: `${appDashboard}/settings/basic/`,
       linkLabel: "Open app settings",
     },
     {
       key: "permissions",
-      title: "Enable permissions",
+      title: "Enable exactly these six permissions",
       description:
-        "Instagram use case: instagram_basic, instagram_content_publish, pages_read_engagement, pages_show_list, business_management. Pages use case: pages_manage_posts and pages_read_engagement.",
+        "Add every permission below to the use cases from step 1. Missing any of the last four causes the “Invalid Scopes” screen at login.",
+      bullets: [
+        "pages_show_list",
+        "pages_read_engagement",
+        "pages_manage_posts",
+        "instagram_basic",
+        "instagram_content_publish",
+        "business_management",
+      ],
+      warning:
+        "App Admins, Developers and Testers can use Standard Access without App Review. App Review is only needed for clients who do not have a role on the app (see the App Review step).",
+      link: `${appDashboard}/use_cases/`,
+      linkLabel: "Open use cases",
     },
     {
       key: "instagram",
-      title: "Prepare Instagram and the Page",
+      title: "Prepare the Facebook Page and Instagram account",
       description:
-        "Instagram must be a Business or Creator account linked to the Facebook Page. Create a Page, then link Instagram from Page settings → Linked accounts → Instagram.",
+        "The Instagram account must be a Business or Creator account linked to the Facebook Page. Personal Instagram accounts are not supported.",
+      bullets: [
+        "Create or open the Facebook Page that will publish the posts.",
+        "Link the Instagram professional account from Page settings → Linked accounts → Instagram.",
+        "Make sure the connecting Facebook user has full control of the Page (or at least the Content task).",
+      ],
       link: "https://www.facebook.com/pages/create",
       linkLabel: "Create a Page",
     },
@@ -140,13 +182,12 @@ export function OverviewTab({
       key: "connect",
       title: "Connect Facebook and Instagram",
       description:
-        "Click Connect Facebook + Instagram, sign in with the account that manages the Page, and approve every Page and Instagram account.",
+        "Click Connect Facebook + Instagram, sign in with the Facebook account that manages the Page, and approve every Page and Instagram account.",
     },
     {
       key: "verify",
       title: "Verify the accounts",
-      description:
-        "The cards above should show the Facebook Page and the Instagram username.",
+      description: "The cards above should show the Facebook Page and the Instagram username.",
     },
     {
       key: "drive",
@@ -167,9 +208,9 @@ export function OverviewTab({
     },
     {
       key: "review",
-      title: "App Review for other users",
+      title: "App Review for clients without an app role",
       description:
-        "App Review is only needed when people without a role on the app will use it. As the app admin, the current setup works without review.",
+        "App Review is not needed while the app Admin, Developers or Testers connect. It is required before clients who have no role on the Meta app can connect.",
       link: `${appDashboard}/app-review/`,
       linkLabel: "Open App Review",
     },
@@ -179,7 +220,7 @@ export function OverviewTab({
       description:
         "Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the social agent to receive drafts with Approve / Reject buttons.",
     },
-  ] as const;
+  ];
 
   const saveCredentials = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -426,8 +467,8 @@ export function OverviewTab({
             Permissions requested
           </CardTitle>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            These scopes are sent when Connect is clicked. They must be enabled on the app&apos;s use
-            cases.
+            These scopes are sent when Connect is clicked. All six must be enabled on the app&apos;s
+            use cases; otherwise Meta shows &ldquo;Invalid Scopes&rdquo;.
           </p>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2 pt-4">
@@ -470,6 +511,17 @@ export function OverviewTab({
               >
                 <X className="h-4 w-4" />
               </button>
+            </div>
+            <div className="mx-5 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+              <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                Getting “Invalid Scopes” after clicking Connect?
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-amber-700 dark:text-amber-200/90">
+                The Meta app is missing the Page / Instagram use cases or the six permissions in
+                step 5. Use a <strong>Business</strong> app with{" "}
+                <strong>API setup with Facebook login</strong> — not Instagram login. This is an app
+                configuration issue; the redirect URI and code are already correct.
+              </p>
             </div>
             <ol className="space-y-0 px-5 py-2">
               {steps.map((step, index) => {
@@ -515,6 +567,24 @@ export function OverviewTab({
                       <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                         {step.description}
                       </p>
+                      {step.bullets && (
+                        <ul className="mt-2 space-y-1">
+                          {step.bullets.map((bullet) => (
+                            <li
+                              key={bullet}
+                              className="flex gap-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"
+                            >
+                              <span aria-hidden className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
+                              <span>{bullet}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {step.warning && (
+                        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                          {step.warning}
+                        </p>
+                      )}
                       {"code" in step && step.code && (
                         <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] text-indigo-700 dark:border-slate-700 dark:bg-[#0B101B] dark:text-indigo-300">
                           {step.code}
