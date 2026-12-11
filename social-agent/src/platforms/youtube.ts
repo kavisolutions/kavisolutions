@@ -72,7 +72,10 @@ async function refresh(refreshToken: string): Promise<string> {
   return data.access_token;
 }
 
-export async function youtubeExchangeCode(code: string, label?: string | null): Promise<number> {
+export async function youtubeExchangeCode(
+  code: string,
+  connectionId?: string | null,
+): Promise<number> {
   const token = await exchange(code);
   const response = await fetch(`${API}/channels?part=snippet&mine=true`, {
     headers: { authorization: `Bearer ${token.access_token}` },
@@ -86,7 +89,6 @@ export async function youtubeExchangeCode(code: string, label?: string | null): 
   const channels = data.items ?? [];
   if (channels.length === 0) throw new Error('No YouTube channel found for this Google account');
 
-  const cleanLabel = label?.trim() ? label.trim().slice(0, 80) : null;
   for (const channel of channels) {
     const providerName = channel.snippet?.title ?? channel.id;
     saveAccount({
@@ -96,11 +98,7 @@ export async function youtubeExchangeCode(code: string, label?: string | null): 
       expiresAt: Date.now() + (token.expires_in ?? 3600) * 1000,
       accountId: channel.id,
       accountName: providerName,
-      label: cleanLabel
-        ? channels.length === 1
-          ? cleanLabel
-          : `${cleanLabel} · ${providerName}`
-        : null,
+      connectionId: connectionId ?? null,
       extra: {},
     });
   }

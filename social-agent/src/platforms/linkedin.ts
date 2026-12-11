@@ -27,7 +27,7 @@ type TokenResponse = {
 
 export async function linkedinExchangeCode(
   code: string,
-  label?: string | null,
+  connectionId?: string | null,
 ): Promise<StoredAccount> {
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -62,7 +62,7 @@ export async function linkedinExchangeCode(
     expiresAt: Date.now() + token.expires_in * 1000,
     accountId: `urn:li:person:${profile.sub}`,
     accountName: profile.name ?? null,
-    label: label?.trim() ? label.trim().slice(0, 80) : null,
+    connectionId: connectionId ?? null,
     extra: {},
   };
   saveAccount(account);

@@ -123,6 +123,28 @@ export class SocialService {
     return this.request("/admin/accounts");
   }
 
+  async connections() {
+    return this.request("/admin/connections");
+  }
+
+  async createConnection(name: string) {
+    return this.request("/admin/connections", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  }
+
+  async renameConnection(id: string, name: string) {
+    return this.request(`/admin/connections/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    });
+  }
+
+  async removeConnection(id: string) {
+    return this.request(`/admin/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
   async removeAccount(id: string) {
     return this.request(`/admin/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
   }

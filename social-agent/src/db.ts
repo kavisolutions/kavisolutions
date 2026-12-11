@@ -46,6 +46,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS social_accounts_platform_idx
     ON social_accounts(platform, account_name);
 
+  /* A named group of connected platform accounts (one client / brand). The
+     admin creates the name first, then connects Facebook, Instagram, LinkedIn
+     and YouTube under it. */
+  CREATE TABLE IF NOT EXISTS social_connections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     topic TEXT NOT NULL,
@@ -163,6 +173,23 @@ const socialAccountColumns = db
 if (!socialAccountColumns.some((column) => column.name === 'label')) {
   db.exec('ALTER TABLE social_accounts ADD COLUMN label TEXT');
 }
+if (!socialAccountColumns.some((column) => column.name === 'connection_id')) {
+  db.exec('ALTER TABLE social_accounts ADD COLUMN connection_id TEXT');
+}
+
+/* Existing installs connected accounts before named groups existed. Put those
+   rows in one renameable profile so the new list never shows orphan accounts. */
+const unassignedAccounts = (
+  db.prepare('SELECT COUNT(*) AS count FROM social_accounts WHERE connection_id IS NULL').get() as {
+    count: number;
+  }
+).count;
+if (unassignedAccounts > 0) {
+  const fallback = ensureDefaultConnection();
+  db.prepare('UPDATE social_accounts SET connection_id = ? WHERE connection_id IS NULL').run(
+    fallback.id,
+  );
+}
 
 /* A process killed between publishPost's "publishing" claim and its final
    status update would leave the post unrecoverable (no webhook or admin retry
@@ -180,6 +207,7 @@ export type AccountRow = {
   account_id: string;
   account_name: string | null;
   label: string | null;
+  connection_id: string | null;
   extra: string | null;
   updated_at: number;
 };
@@ -192,19 +220,21 @@ export type StoredAccount = {
   accountId: string;
   accountName: string | null;
   label?: string | null;
+  connectionId?: string | null;
   extra: Record<string, string>;
 };
 
 const upsertAccountStmt = db.prepare(`
   INSERT INTO social_accounts
-    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, label, extra, created_at, updated_at)
-  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @label, @extra, @now, @now)
+    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, label, connection_id, extra, created_at, updated_at)
+  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @label, @connection_id, @extra, @now, @now)
   ON CONFLICT(platform, account_id) DO UPDATE SET
     access_token = excluded.access_token,
     refresh_token = excluded.refresh_token,
     expires_at = excluded.expires_at,
     account_name = excluded.account_name,
     label = COALESCE(excluded.label, social_accounts.label),
+    connection_id = COALESCE(excluded.connection_id, social_accounts.connection_id),
     extra = excluded.extra,
     updated_at = excluded.updated_at
 `);
@@ -219,6 +249,7 @@ export function saveAccount(account: StoredAccount): void {
     account_id: account.accountId,
     account_name: account.accountName,
     label: account.label ?? null,
+    connection_id: account.connectionId ?? null,
     extra: JSON.stringify(account.extra),
     now: Date.now(),
   });
@@ -237,6 +268,7 @@ function rowToStoredAccount(row: AccountRow): StoredAccount {
     accountId: row.account_id,
     accountName: row.account_name,
     label: row.label,
+    connectionId: row.connection_id,
     extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
   };
 }
@@ -278,9 +310,103 @@ export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refre
       accountId: row.account_id,
       accountName: row.account_name,
       label: row.label,
+      connectionId: row.connection_id,
       extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
     }),
   );
+}
+
+/* --------------------------------------------------------------------------
+   Named account groups
+   -------------------------------------------------------------------------- */
+
+export type Connection = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type ConnectionRow = {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+};
+
+function rowToConnection(row: ConnectionRow): Connection {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function normalizeConnectionName(name: string): string {
+  const trimmed = name.trim().slice(0, 80);
+  return trimmed || 'Account';
+}
+
+/** First group, created on demand. Used when OAuth starts without a group id. */
+export function ensureDefaultConnection(): Connection {
+  const existing = db
+    .prepare('SELECT * FROM social_connections ORDER BY created_at LIMIT 1')
+    .get() as ConnectionRow | undefined;
+  if (existing) return rowToConnection(existing);
+  return createConnection('Main account');
+}
+
+export function getConnection(id: string): Connection | null {
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id) as
+    | ConnectionRow
+    | undefined;
+  return row ? rowToConnection(row) : null;
+}
+
+export function listConnections(): Array<Connection & { accounts: ReturnType<typeof listAccounts> }> {
+  const rows = db
+    .prepare('SELECT * FROM social_connections ORDER BY created_at')
+    .all() as ConnectionRow[];
+  const accounts = listAccounts();
+  return rows.map((row) => {
+    const connection = rowToConnection(row);
+    return {
+      ...connection,
+      accounts: accounts.filter((account) => account.connectionId === connection.id),
+    };
+  });
+}
+
+export function createConnection(name: string): Connection {
+  const now = Date.now();
+  const connection: Connection = {
+    id: `conn_${randomBytesHex(8)}`,
+    name: normalizeConnectionName(name),
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.prepare(
+    'INSERT INTO social_connections (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+  ).run(connection.id, connection.name, now, now);
+  return connection;
+}
+
+export function renameConnection(id: string, name: string): boolean {
+  return (
+    db
+      .prepare('UPDATE social_connections SET name = ?, updated_at = ? WHERE id = ?')
+      .run(normalizeConnectionName(name), Date.now(), id).changes > 0
+  );
+}
+
+/** Remove a group and every platform account connected under it. */
+export function deleteConnection(id: string): boolean {
+  const remove = db.transaction((connectionId: string) => {
+    db.prepare('DELETE FROM social_accounts WHERE connection_id = ?').run(connectionId);
+    return db.prepare('DELETE FROM social_connections WHERE id = ?').run(connectionId).changes > 0;
+  });
+  return remove(id);
 }
 
 export function createOAuthState(platform: Platform): string {

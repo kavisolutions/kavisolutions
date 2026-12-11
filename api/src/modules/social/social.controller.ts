@@ -42,6 +42,30 @@ export class SocialController {
     return this.service.accounts();
   }
 
+  @Get("connections")
+  async connections() {
+    return this.service.connections();
+  }
+
+  @Post("connections")
+  async createConnection(@Body() body: { name?: string }) {
+    const name = body.name?.trim() ?? "";
+    if (!name) throw new HttpException("Name is required", 400);
+    return this.service.createConnection(name);
+  }
+
+  @Patch("connections/:id")
+  async renameConnection(@Param("id") id: string, @Body() body: { name?: string }) {
+    const name = body.name?.trim() ?? "";
+    if (!name) throw new HttpException("Name is required", 400);
+    return this.service.renameConnection(id, name);
+  }
+
+  @Delete("connections/:id")
+  async removeConnection(@Param("id") id: string) {
+    return this.service.removeConnection(id);
+  }
+
   @Delete("accounts/:id")
   async removeAccount(@Param("id") id: string) {
     return this.service.removeAccount(id);

@@ -200,22 +200,31 @@ URL from `scope=` to its `config_id=`.
 
 ### Multiple accounts
 
-Every platform can hold multiple connected accounts:
+**Admin → Social agent → Overview → Accounts** is the account list. Each row is
+one client or brand:
+
+1. Click **Add account**, type the account name and confirm.
+2. The new row expands. Use **Connect Meta** for the Facebook Page and its
+   linked Instagram account, then connect LinkedIn and YouTube separately.
+3. Missing platforms stay marked **Pending**; connected platforms show a green
+   chip and the provider name and ID underneath.
+4. **Manage** reopens the row to rename the account, add another platform
+   account, or disconnect a single platform.
+5. Deleting a row removes every platform account connected under it.
+
+Every platform can hold multiple accounts per row:
 
 - **Facebook / Instagram**: one Meta OAuth returns every Page and its linked
   Instagram Business account.
 - **LinkedIn**: run Connect again with another LinkedIn member to add them.
 - **YouTube**: connect each Google account; every channel is stored separately.
 
-Before OAuth starts, the admin asks for an **account name**. It is stored as the
-display label and shown first everywhere (connectors, publish results). The name
-returned by the provider stays underneath with the account ID, so two accounts
-with similar Page names remain distinguishable. Leave the field blank to use the
-provider name. Use the pencil icon on a connected account to rename it later.
+Existing installs are migrated into a row named **Main account** on first start;
+rename it from **Manage**.
 
 Scheduled posts broadcast to **all connected accounts** for each selected
-platform. Accounts can be removed from the Social Agent → Overview connectors.
-YouTube requires a video asset; image-only posts cannot publish to YouTube.
+platform, across every row. YouTube requires a video asset; image-only posts
+cannot publish to YouTube.
 
 Connect links live on the sidecar origin:
 

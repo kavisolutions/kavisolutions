@@ -4,8 +4,17 @@ export type Account = {
   accountId: string;
   accountName?: string | null;
   label?: string | null;
+  connectionId?: string | null;
   expiresAt: number;
   extra?: Record<string, string>;
+};
+
+export type Connection = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  accounts: Account[];
 };
 
 export type MediaItem = {
@@ -107,6 +116,7 @@ export type AgentState = {
   linkedinSettings: ClientCredentialStatus;
   youtubeSettings: ClientCredentialStatus;
   accounts: Account[];
+  connections: Connection[];
   setup: AgentSetup;
   media: { items: MediaItem[]; counts: Record<string, number> };
   posts: { pending: PostRow[]; history: PostRow[]; results: PostResult[] };
