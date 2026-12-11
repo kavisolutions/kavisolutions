@@ -21,6 +21,7 @@ export interface SeriesInput {
   videoLengthSeconds?: number;
   voice?: string;
   outline?: string[];
+  connectionIds?: string[];
 }
 
 export interface FestivalInput {
@@ -30,6 +31,7 @@ export interface FestivalInput {
   greeting?: string;
   theme?: string;
   hashtags?: string[];
+  connectionIds?: string[];
 }
 
 interface SeriesRow {
@@ -42,6 +44,7 @@ interface SeriesRow {
   video_length_seconds: number;
   voice: string;
   status: string;
+  connection_ids: string[];
 }
 
 interface DayRow {
@@ -62,6 +65,7 @@ interface CalendarRow {
   title: string;
   platforms: string[];
   required_bots: SocialBot[];
+  connection_ids: string[];
   series_day_id: string | null;
   publish_date: string;
   publish_time: string;
@@ -330,6 +334,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
              c.title,
              c.platforms,
              c.required_bots as "requiredBots",
+             c.connection_ids as "connectionIds",
              c.asset_kind as "assetKind",
              c.asset_path as "assetPath",
              c.cover_path as "coverPath",
@@ -370,12 +375,12 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
 
     const seriesRows = await this.rows<SeriesRow>(sql`
       insert into social_series
-        (topic, audience, language, total_days, start_date, video_length_seconds, voice)
+        (topic, audience, language, total_days, start_date, video_length_seconds, voice, connection_ids)
       values
         (${input.topic}, ${input.audience ?? 'beginners'}, ${input.language ?? 'en'},
          ${totalDays}, ${startDate}::date, ${input.videoLengthSeconds ?? 60},
-         ${input.voice ?? 'en_US-amy-medium'})
-      returning id, topic, audience, language, total_days, start_date, video_length_seconds, voice, status
+         ${input.voice ?? 'en_US-amy-medium'}, ${sql.param(input.connectionIds ?? [])}::text[])
+      returning id, topic, audience, language, total_days, start_date, video_length_seconds, voice, status, connection_ids
     `);
     const series = seriesRows[0]!;
 
@@ -441,7 +446,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
 
   async activateSeries(id: string): Promise<unknown> {
     const series = (await this.rows<SeriesRow>(sql`
-      select id, topic, audience, language, total_days, start_date, video_length_seconds, voice, status
+      select id, topic, audience, language, total_days, start_date, video_length_seconds, voice, status, connection_ids
         from social_series where id = ${id}
     `))[0];
     if (!series) throw new NotFoundException('Series not found');
@@ -489,11 +494,12 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
       const inserted = await this.rows<{ id: string }>(sql`
         insert into social_calendar
           (publish_date, publish_time, kind, title, series_id, series_day_id,
-           platforms, required_bots, asset_kind, captions, storyboard, status)
+           platforms, required_bots, connection_ids, asset_kind, captions, storyboard, status)
         values
           (${series.start_date}::date + ${day.day_index - 1}::int, '09:00'::time, 'series',
            ${day.title}, ${series.id}, ${day.id},
            '{linkedin,instagram,facebook}'::text[], '{linkedin,video}'::text[],
+           ${sql.param(series.connection_ids ?? [])}::text[],
            'image', ${JSON.stringify(captions)}::jsonb,
            ${JSON.stringify(day.storyboard)}::jsonb, 'planned')
         returning id
@@ -522,7 +528,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
   async listFestivals(): Promise<unknown[]> {
     return this.rows(sql`
       select id, festival_date as "date", name, region, greeting, theme, hashtags, enabled,
-             created_at as "createdAt"
+             connection_ids as "connectionIds", created_at as "createdAt"
         from social_festivals
        order by festival_date, name
     `);
@@ -539,6 +545,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
     assetKind?: 'image' | 'video';
     captions?: Partial<Record<'linkedin' | 'instagram' | 'facebook' | 'youtube', string>>;
     day?: number;
+    connectionIds?: string[];
   }): Promise<unknown> {
     const platforms = input.platforms.filter((platform) =>
       ['linkedin', 'instagram', 'facebook', 'youtube'].includes(platform),
@@ -556,10 +563,11 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.rows<{ id: string }>(sql`
       insert into social_calendar
         (publish_date, publish_time, kind, title, platforms, required_bots,
-         asset_kind, asset_path, cover_path, captions, storyboard, status)
+         connection_ids, asset_kind, asset_path, cover_path, captions, storyboard, status)
       values
         (${input.date}::date, ${input.time ?? '09:00'}::time, 'manual', ${input.title},
          ${sql.param(platforms)}::text[], ${sql.param(requiredBots)}::text[],
+         ${sql.param(input.connectionIds ?? [])}::text[],
          ${input.assetKind ?? 'image'}, ${input.assetPath ?? null}, ${input.coverPath ?? null},
          ${JSON.stringify(captions)}::jsonb,
          ${JSON.stringify({ template: 'manual', title: input.title, ...(input.day ? { day: input.day } : {}) })}::jsonb,
@@ -571,10 +579,11 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
 
   async createFestival(input: FestivalInput): Promise<unknown> {
     const rows = await this.rows(sql`
-      insert into social_festivals (festival_date, name, region, greeting, theme, hashtags)
+      insert into social_festivals (festival_date, name, region, greeting, theme, hashtags, connection_ids)
       values (${input.date}::date, ${input.name}, ${input.region ?? 'India'},
               ${input.greeting ?? `Happy ${input.name}!`}, ${input.theme ?? 'festival'},
-              ${sql.param(input.hashtags ?? [])}::text[])
+              ${sql.param(input.hashtags ?? [])}::text[],
+              ${sql.param(input.connectionIds ?? [])}::text[])
       on conflict (festival_date, name) do update
         set greeting = excluded.greeting, theme = excluded.theme,
             hashtags = excluded.hashtags, enabled = true
@@ -590,8 +599,9 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
       name: string;
       greeting: string;
       hashtags: string[];
+      connectionIds: string[];
     }>(sql`
-      select id, festival_date as date, name, greeting, hashtags
+      select id, festival_date as date, name, greeting, hashtags, connection_ids as "connectionIds"
         from social_festivals where id = ${id}
     `))[0];
     if (!festival) throw new NotFoundException('Festival not found');
@@ -622,10 +632,11 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.rows<{ id: string }>(sql`
       insert into social_calendar
         (publish_date, publish_time, kind, title, festival_id,
-         platforms, required_bots, asset_kind, captions, storyboard, status)
+         platforms, required_bots, connection_ids, asset_kind, captions, storyboard, status)
       values
         (${festival.date}::date, '09:00'::time, 'festival', ${festival.name}, ${festival.id},
          '{linkedin,instagram,facebook}'::text[], '{linkedin,video}'::text[],
+         ${sql.param(festival.connectionIds ?? [])}::text[],
          'image', ${JSON.stringify(captions)}::jsonb,
          ${JSON.stringify({ template: 'festival', name: festival.name, greeting: festival.greeting })}::jsonb,
          'planned')
@@ -711,6 +722,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
         }, {
           title: calendar.title,
           youtubeRefreshToken: platform === 'youtube' ? await this.getSetting('youtube_refresh_token') : null,
+          connectionIds: calendar.connection_ids ?? [],
         });
         const rows = await this.rows(sql`
           insert into social_publish_results (calendar_id, platform, status, external_id, url)
@@ -1267,7 +1279,7 @@ export class SocialService implements OnModuleInit, OnModuleDestroy {
 
   private async getCalendarRow(id: string): Promise<CalendarRow> {
     const rows = await this.rows<CalendarRow>(sql`
-      select id, kind, title, platforms, required_bots, series_day_id,
+      select id, kind, title, platforms, required_bots, connection_ids, series_day_id,
              publish_date, publish_time, asset_kind, asset_path, cover_path,
              ((publish_date + publish_time) at time zone ${plannerEnv.SOCIAL_TIMEZONE}) <= now() as can_push,
              status

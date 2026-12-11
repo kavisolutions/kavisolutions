@@ -31,6 +31,7 @@ type CalendarItem = {
   title: string;
   platforms: string[];
   requiredBots: string[];
+  connectionIds?: string[];
   assetKind: string;
   assetPath: string | null;
   coverPath: string | null;
@@ -67,6 +68,13 @@ type FestivalRow = {
   greeting: string;
   hashtags: string[];
   enabled: boolean;
+  connectionIds?: string[];
+};
+
+type ConnectionOption = {
+  id: string;
+  name: string;
+  accounts: Array<{ platform: string }>;
 };
 
 type Overview = {
@@ -119,6 +127,62 @@ function ToneBadge({ tone = "slate", children }: { tone?: string; children: Reac
   );
 }
 
+function AccountPicker({
+  connections,
+  value,
+  onChange,
+}: {
+  connections: ConnectionOption[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const all = value.length === 0;
+  const toggle = (id: string, checked: boolean) => {
+    const current = all ? [] : value;
+    const next = checked ? [...current, id] : current.filter((item) => item !== id);
+    onChange(next.length === 0 ? [] : next);
+  };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-slate-700 dark:bg-slate-900/40">
+      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+        <input
+          type="checkbox"
+          checked={all}
+          onChange={(event) => onChange(event.target.checked ? [] : connections.map((c) => c.id))}
+        />
+        All accounts
+      </label>
+      <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+        Leave All checked to publish to every connected account for the selected platforms.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {connections.map((connection) => (
+          <label
+            key={connection.id}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300",
+              all && "opacity-50",
+            )}
+          >
+            <input
+              type="checkbox"
+              disabled={all}
+              checked={!all && value.includes(connection.id)}
+              onChange={(event) => toggle(connection.id, event.target.checked)}
+            />
+            {connection.name}
+          </label>
+        ))}
+        {connections.length === 0 && (
+          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+            No named accounts yet. Add them in Social agent → Overview → Accounts.
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PanelCard({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <Card className={cn("rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]", className)}>
@@ -133,6 +197,7 @@ export function SocialPlannerPanel() {
   const [calendar, setCalendar] = useState<CalendarItem[]>([]);
   const [series, setSeries] = useState<SeriesRow[]>([]);
   const [festivals, setFestivals] = useState<FestivalRow[]>([]);
+  const [connections, setConnections] = useState<ConnectionOption[]>([]);
   const [filters, setFilters] = useState({ platform: "", status: "" });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -148,12 +213,14 @@ export function SocialPlannerPanel() {
     totalDays: 30,
     startDate: today(1),
     audience: "beginners",
+    connectionIds: [] as string[],
   });
   const [festivalForm, setFestivalForm] = useState({
     date: today(30),
     name: "",
     greeting: "",
     hashtags: "",
+    connectionIds: [] as string[],
   });
   const [dayForm, setDayForm] = useState({
     date: today(3),
@@ -164,6 +231,7 @@ export function SocialPlannerPanel() {
     assetKind: "image",
     assetPath: "",
     caption: "",
+    connectionIds: [] as string[],
   });
 
   const api = useCallback(async <T,>(path: string, options: RequestInit = {}): Promise<T> => {
@@ -193,16 +261,20 @@ export function SocialPlannerPanel() {
       if (isRefresh) setBusy("refresh");
       setError("");
       try {
-        const [overviewData, calendarData, seriesData, festivalData] = await Promise.all([
+        const [overviewData, calendarData, seriesData, festivalData, connectionData] = await Promise.all([
           api<Overview>("/overview"),
           api<{ items: CalendarItem[] }>(`/calendar?from=${today(-7)}&to=${today(120)}`),
           api<{ series: SeriesRow[] }>("/series"),
           api<{ festivals: FestivalRow[] }>("/festivals"),
+          fetch("/api/admin/social/connections", { credentials: "include", cache: "no-store" })
+            .then((response) => (response.ok ? response.json() : []))
+            .catch(() => []),
         ]);
         setOverview(overviewData);
         setCalendar(calendarData?.items ?? []);
         setSeries(seriesData?.series ?? []);
         setFestivals(festivalData?.festivals ?? []);
+        setConnections(Array.isArray(connectionData) ? (connectionData as ConnectionOption[]) : []);
       } catch (loadError) {
         setError(loadError instanceof Error ? loadError.message : "Could not load the social planner");
       } finally {
@@ -264,6 +336,7 @@ export function SocialPlannerPanel() {
             assetPath: dayForm.assetPath.trim() || undefined,
             caption: dayForm.caption || dayForm.title,
             day: dayForm.day ? Number(dayForm.day) : undefined,
+            connectionIds: dayForm.connectionIds,
           }),
         });
         if (!result?.calendarId) throw new Error("Could not create the day");
@@ -277,6 +350,7 @@ export function SocialPlannerPanel() {
           assetKind: "image",
           assetPath: "",
           caption: "",
+          connectionIds: [],
         });
       },
       "Day created",
@@ -295,6 +369,7 @@ export function SocialPlannerPanel() {
             totalDays: Number(seriesForm.totalDays),
             startDate: seriesForm.startDate,
             audience: seriesForm.audience || "beginners",
+            connectionIds: seriesForm.connectionIds,
           }),
         });
         if (data?.series?.id) {
@@ -321,6 +396,7 @@ export function SocialPlannerPanel() {
               .split(",")
               .map((tag) => tag.trim().replace(/^#/, ""))
               .filter(Boolean),
+            connectionIds: festivalForm.connectionIds,
           }),
         });
         if (data?.id) await api(`/festivals/${data.id}/schedule`, { method: "POST" });
@@ -556,6 +632,14 @@ export function SocialPlannerPanel() {
                           <ToneBadge key={platform} tone="slate">{platform}</ToneBadge>
                         ))}
                       </div>
+                      <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
+                        {(item.connectionIds ?? []).length > 0
+                          ? `Accounts: ${(item.connectionIds ?? [])
+                              .map((id) => connections.find((connection) => connection.id === id)?.name)
+                              .filter(Boolean)
+                              .join(", ")}`
+                          : "Accounts: All"}
+                      </p>
                     </td>
                     <td className="px-3 py-3">
                       <ToneBadge tone={statusTone(item.status)}>{item.status.replace(/_/g, " ")}</ToneBadge>
@@ -688,6 +772,14 @@ export function SocialPlannerPanel() {
                 <span className="mb-1 block text-[11px] text-slate-500">Audience</span>
                 <Input value={seriesForm.audience} onChange={(event) => setSeriesForm({ ...seriesForm, audience: event.target.value })} />
               </label>
+              <div>
+                <span className="mb-1 block text-[11px] text-slate-500">Publish to</span>
+                <AccountPicker
+                  connections={connections}
+                  value={seriesForm.connectionIds}
+                  onChange={(next) => setSeriesForm({ ...seriesForm, connectionIds: next })}
+                />
+              </div>
               <Button type="submit" disabled={busy === "series-create"} className="rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500">
                 <Plus className="h-3.5 w-3.5" /> Create & schedule
               </Button>
@@ -745,6 +837,14 @@ export function SocialPlannerPanel() {
                 <span className="mb-1 block text-[11px] text-slate-500">Hashtags (comma separated)</span>
                 <Input value={festivalForm.hashtags} onChange={(event) => setFestivalForm({ ...festivalForm, hashtags: event.target.value })} placeholder="IndependenceDay, India" />
               </label>
+              <div>
+                <span className="mb-1 block text-[11px] text-slate-500">Publish to</span>
+                <AccountPicker
+                  connections={connections}
+                  value={festivalForm.connectionIds}
+                  onChange={(next) => setFestivalForm({ ...festivalForm, connectionIds: next })}
+                />
+              </div>
               <Button type="submit" disabled={busy === "festival-create"} className="rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500">
                 <Plus className="h-3.5 w-3.5" /> Create & schedule
               </Button>
@@ -760,6 +860,14 @@ export function SocialPlannerPanel() {
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">{festival.name}</p>
                       <p className="mt-1 text-[11px] text-slate-500">{festival.date} · {festival.region}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                        {(festival.connectionIds ?? []).length > 0
+                          ? `Accounts: ${(festival.connectionIds ?? [])
+                              .map((id) => connections.find((connection) => connection.id === id)?.name)
+                              .filter(Boolean)
+                              .join(", ")}`
+                          : "Accounts: All"}
+                      </p>
                     </div>
                     <ToneBadge tone="blue">All platforms</ToneBadge>
                   </div>
@@ -821,6 +929,14 @@ export function SocialPlannerPanel() {
                   {platform}
                 </label>
               ))}
+            </div>
+            <div className="mt-3">
+              <span className="mb-1 block text-[11px] text-slate-500">Publish to</span>
+              <AccountPicker
+                connections={connections}
+                value={dayForm.connectionIds}
+                onChange={(next) => setDayForm({ ...dayForm, connectionIds: next })}
+              />
             </div>
             <label className="mt-3 block text-[11px] text-slate-500">Asset URL (optional)
               <input value={dayForm.assetPath} onChange={(event) => setDayForm({ ...dayForm, assetPath: event.target.value })} placeholder="https://…/video.mp4 or image.jpg" className={inputClass} />

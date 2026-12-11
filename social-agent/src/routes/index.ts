@@ -416,6 +416,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
           imageUrl?: string | null;
           videoSource?: string | null;
           captions?: Record<string, string>;
+          connectionIds?: string[];
         }
       | undefined;
     const platform = body?.platform as 'linkedin' | 'facebook' | 'instagram' | 'youtube' | undefined;
@@ -431,6 +432,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       imageUrl: body.imageUrl?.trim() || null,
       videoSource: body.videoSource?.trim() || null,
       captions: body.captions,
+      connectionIds: Array.isArray(body.connectionIds)
+        ? body.connectionIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50)
+        : undefined,
     });
     if (!result.ok) return reply.code(502).send({ error: result.error || 'Publish failed' });
     return result;

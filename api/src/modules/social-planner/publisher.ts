@@ -10,7 +10,7 @@ export class SocialPublisher {
     platform: "linkedin" | "instagram" | "facebook" | "youtube",
     caption: string,
     assets: { coverUrl: string | null; videoUrl: string | null },
-    options: { title?: string; youtubeRefreshToken?: string | null } = {},
+    options: { title?: string; youtubeRefreshToken?: string | null; connectionIds?: string[] } = {},
   ): Promise<PublishResult> {
     if (platform !== "youtube" && !assets.coverUrl) {
       throw new ConflictException("This item has no generated image yet. Generate assets first.");
@@ -35,6 +35,7 @@ export class SocialPublisher {
         caption,
         imageUrl: assets.coverUrl,
         videoSource: assets.videoUrl,
+        connectionIds: options.connectionIds?.length ? options.connectionIds : undefined,
         captions: options.title ? { [platform]: caption } : undefined,
       }),
       signal: AbortSignal.timeout(180_000),

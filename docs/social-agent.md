@@ -311,13 +311,23 @@ It is separate from the image-calendar sidecar:
 
 - Planner data lives in PostgreSQL tables (`social_series`, `social_calendar`,
   `social_festivals`, `social_approvals`, …) added by migration
-  `0032_social_planner.sql`.
+  `0032_social_planner.sql`; `0033_social_planner_accounts.sql` adds the
+  `connection_ids` target columns.
 - Publishing reuses the social-agent's connected LinkedIn / Facebook /
   Instagram accounts through the sidecar's `/admin/publish-direct` endpoint.
 - Missing images are generated on demand by the sidecar
   (`/admin/generate-image`) using the configured image provider.
 - Script generation uses `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, or an
   OpenAI-compatible endpoint via `SCRIPT_PRIMARY_URL` / `SCRIPT_PRIMARY_KEY`.
+
+**Account targeting:** the Add day, New topic series and New festival post forms
+have a **Publish to** selector. **All accounts** (default) publishes to every
+connected account for the chosen platforms. Uncheck it and pick named accounts
+from Social agent → Overview → Accounts to limit that item; the calendar shows
+`Accounts: <names>` instead of `Accounts: All`. Empty `connection_ids` means All,
+so items created before this change keep publishing everywhere. Publishing to a
+selected account that has no connected platform account fails with
+`No <platform> account is connected for the selected account group`.
 
 Required API values:
 

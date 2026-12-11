@@ -15,6 +15,7 @@ const seriesSchema = z.object({
   videoLengthSeconds: z.coerce.number().int().min(15).max(180).optional(),
   voice: z.string().max(64).optional(),
   outline: z.array(z.string().min(1).max(160)).max(365).optional(),
+  connectionIds: z.array(z.string().min(1).max(80)).max(50).optional(),
 });
 
 const manualItemSchema = z.object({
@@ -27,6 +28,7 @@ const manualItemSchema = z.object({
   assetPath: z.string().max(2048).optional(),
   assetKind: z.enum(["image", "video"]).optional(),
   day: z.coerce.number().int().min(1).max(365).optional(),
+  connectionIds: z.array(z.string().min(1).max(80)).max(50).optional(),
   captions: z
     .object({
       linkedin: z.string().max(5000).optional(),
@@ -44,6 +46,7 @@ const festivalSchema = z.object({
   greeting: z.string().max(400).optional(),
   theme: z.string().max(80).optional(),
   hashtags: z.array(z.string().max(80)).max(30).optional(),
+  connectionIds: z.array(z.string().min(1).max(80)).max(50).optional(),
 });
 
 @ApiTags("social-planner")

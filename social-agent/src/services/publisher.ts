@@ -200,13 +200,14 @@ export function defaultTargets(): Platform[] {
 }
 
 /* Planner publishing path: publish one-off content to every connected account
-   for the platform. */
+   for the platform, optionally limited to the selected named accounts. */
 export async function publishDirect(input: {
   caption: string;
   platform: Platform;
   imageUrl: string | null;
   videoSource?: string | null;
   captions?: Partial<Record<Platform, string>>;
+  connectionIds?: string[];
 }): Promise<{
   ok: boolean;
   externalId?: string;
@@ -218,9 +219,19 @@ export async function publishDirect(input: {
     return { ok: false, error: `Unsupported platform: ${input.platform}`, results: [] };
   }
 
-  const accounts = getAccounts(input.platform);
+  const selected = (input.connectionIds ?? []).filter(Boolean);
+  const all = getAccounts(input.platform);
+  const accounts = selected.length
+    ? all.filter((account) => account.connectionId && selected.includes(account.connectionId))
+    : all;
   if (accounts.length === 0) {
-    return { ok: false, error: `No ${input.platform} account is connected`, results: [] };
+    return {
+      ok: false,
+      error: selected.length
+        ? `No ${input.platform} account is connected for the selected account group`
+        : `No ${input.platform} account is connected`,
+      results: [],
+    };
   }
 
   const caption = input.captions?.[input.platform] ?? input.caption;
