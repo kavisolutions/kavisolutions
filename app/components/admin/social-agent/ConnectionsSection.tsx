@@ -170,11 +170,13 @@ function AccountList({
 function ConnectButton({
   href,
   label,
+  activeLabel,
   disabledReason,
   connected,
 }: {
   href: string;
   label: string;
+  activeLabel?: string;
   disabledReason?: string;
   connected: boolean;
 }) {
@@ -187,7 +189,7 @@ function ConnectButton({
       onClick={() => window.open(href, "_blank", "noopener,noreferrer")}
       className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-1.5 text-[10px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
     >
-      {connected ? "Add another" : label}
+      {connected ? (activeLabel ?? "Add another") : label}
       <ExternalLink className="h-3 w-3" />
     </button>
   );
@@ -287,6 +289,7 @@ function PlatformCard({
   onRemove,
   connectHref,
   connectLabel,
+  connectActiveLabel,
   connectDisabledReason,
   credentialForm,
 }: {
@@ -297,6 +300,7 @@ function PlatformCard({
   onRemove: (account: Account) => void;
   connectHref: string;
   connectLabel: string;
+  connectActiveLabel?: string;
   connectDisabledReason?: string;
   credentialForm: React.ReactNode;
 }) {
@@ -348,6 +352,7 @@ function PlatformCard({
           <ConnectButton
             href={connectHref}
             label={connectLabel}
+            activeLabel={connectActiveLabel}
             connected={connected}
             disabledReason={connectDisabledReason}
           />
@@ -690,6 +695,7 @@ export function ConnectionsSection({
                       onRemove={disconnectAccount}
                       connectHref={`${baseUrl}/auth/meta?connection=${id}`}
                       connectLabel="Connect Meta"
+                      connectActiveLabel="Add another Page"
                       connectDisabledReason={
                         metaAppId && metaSecretSet ? undefined : "Add Meta app credentials below"
                       }
@@ -713,6 +719,7 @@ export function ConnectionsSection({
                       onRemove={disconnectAccount}
                       connectHref={`${baseUrl}/auth/meta?connection=${id}`}
                       connectLabel="Connect Meta"
+                      connectActiveLabel="Add another Instagram"
                       connectDisabledReason={
                         metaAppId && metaSecretSet ? undefined : "Add Meta app credentials below"
                       }
@@ -730,6 +737,7 @@ export function ConnectionsSection({
                       onRemove={disconnectAccount}
                       connectHref={`${baseUrl}/auth/linkedin?connection=${id}`}
                       connectLabel="Connect LinkedIn"
+                      connectActiveLabel="Add another member"
                       connectDisabledReason={
                         linkedinClientId && linkedinSecretSet
                           ? undefined
@@ -755,6 +763,7 @@ export function ConnectionsSection({
                       onRemove={disconnectAccount}
                       connectHref={`${baseUrl}/auth/youtube?connection=${id}`}
                       connectLabel="Connect YouTube"
+                      connectActiveLabel="Add another channel"
                       connectDisabledReason={
                         youtubeClientId && youtubeSecretSet
                           ? undefined
