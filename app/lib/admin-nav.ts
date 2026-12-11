@@ -55,6 +55,7 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "team", label: "Team members", icon: Users, href: "/admin?section=team", permission: "workspace.team" },
     { key: "roles", label: "Job titles", icon: BriefcaseBusiness, href: "/admin?section=roles", permission: "workspace.role_titles" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social", permission: "workspace.social" },
+    { key: "social-planner", label: "Social planner", icon: CalendarDays, href: "/admin/social-planner", permission: "workspace.social" },
     { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings", permission: "workspace.settings" },
   ],
 };

@@ -1,5 +1,6 @@
 import { callbackUrl, config } from '../config.js';
-import { getAccount, saveAccount, type StoredAccount } from '../db.js';
+import { saveAccount, type StoredAccount } from '../db.js';
+import { getLinkedinClientId, getLinkedinClientSecret } from '../services/settings.js';
 
 const AUTH_URL = 'https://www.linkedin.com/oauth/v2/authorization';
 const TOKEN_URL = 'https://www.linkedin.com/oauth/v2/accessToken';
@@ -9,7 +10,7 @@ const POSTS_URL = 'https://api.linkedin.com/rest/posts';
 export function linkedinAuthUrl(state: string): string {
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: config.linkedin.clientId,
+    client_id: getLinkedinClientId(),
     redirect_uri: callbackUrl('linkedin'),
     state,
     scope: config.linkedin.scopes.join(' '),
@@ -28,8 +29,8 @@ export async function linkedinExchangeCode(code: string): Promise<StoredAccount>
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
-    client_id: config.linkedin.clientId,
-    client_secret: config.linkedin.clientSecret,
+    client_id: getLinkedinClientId(),
+    client_secret: getLinkedinClientSecret(),
     redirect_uri: callbackUrl('linkedin'),
   });
 
@@ -65,11 +66,10 @@ export async function linkedinExchangeCode(code: string): Promise<StoredAccount>
 }
 
 export async function linkedinPublish(
+  account: StoredAccount,
   caption: string,
   imageUrl: string | null,
 ): Promise<{ externalId: string }> {
-  const account = getAccount('linkedin');
-  if (!account) throw new Error('LinkedIn account not connected. Visit /auth/linkedin');
   if (account.expiresAt < Date.now() + 60_000) {
     throw new Error('LinkedIn token expired or expiring. Re-authorize at /auth/linkedin');
   }

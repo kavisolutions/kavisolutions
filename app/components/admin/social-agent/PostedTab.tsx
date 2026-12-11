@@ -13,6 +13,7 @@ const filters = [
   { id: "instagram", label: "Instagram" },
   { id: "facebook", label: "Facebook" },
   { id: "linkedin", label: "LinkedIn" },
+  { id: "youtube", label: "YouTube" },
 ];
 
 export function PostedTab({ state }: { state: AgentState }) {

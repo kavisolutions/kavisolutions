@@ -8,15 +8,17 @@ import {
   ExternalLink,
   Loader2,
   Save,
+  Trash2,
   X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-import type { AgentState } from "./types";
+import type { Account, AgentState } from "./types";
 import { ConnectionCard, formatDate, StatCard } from "./ui";
 
 type StepStatus = "done" | "action" | "optional" | "manual";
@@ -51,6 +53,200 @@ function checklistStatus(key: string, state: AgentState): StepStatus {
   if (key === "scheduler") return setup.schedulerEnabled ? "done" : "action";
   if (key === "telegram") return setup.telegram ? "done" : "optional";
   return "manual";
+}
+
+function MultiConnectionCard({
+  label,
+  accounts,
+  detail,
+  action,
+  onRemove,
+}: {
+  label: string;
+  accounts: Account[];
+  detail?: string;
+  action?: React.ReactNode;
+  onRemove?: (account: Account) => void;
+}) {
+  const connected = accounts.length > 0;
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+      <div className="flex items-start gap-2.5">
+        <span
+          className={cn(
+            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+            connected ? "bg-emerald-500" : "bg-rose-500",
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-slate-900 dark:text-white">{label}</p>
+          <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+            {connected ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} connected` : "Not connected"}
+          </p>
+          {connected && (
+            <ul className="mt-1.5 space-y-1">
+              {accounts.map((account) => (
+                <li
+                  key={account.id ?? `${account.platform}:${account.accountId}`}
+                  className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400"
+                  title={account.accountName || account.accountId}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {account.accountName || account.accountId}
+                  </span>
+                  {onRemove && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(account)}
+                      className="shrink-0 text-slate-400 transition-colors hover:text-rose-500"
+                      title="Remove account"
+                      aria-label={`Remove ${account.accountName || account.accountId}`}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {detail && <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-500">{detail}</p>}
+          {action && <div className="mt-2">{action}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppCredentialCard({
+  title,
+  description,
+  settings,
+  endpoint,
+  refresh,
+}: {
+  title: string;
+  description: string;
+  settings: { clientId: string; secretSet: boolean; source: "ui" | "env" | "none"; redirectUri: string };
+  endpoint: string;
+  refresh: () => Promise<void>;
+}) {
+  const [clientIdDraft, setClientIdDraft] = useState<string | null>(null);
+  const clientId = clientIdDraft ?? settings.clientId ?? "";
+  const [clientSecret, setClientSecret] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clientId, clientSecret: clientSecret || undefined }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error || "Could not save credentials");
+      setClientSecret("");
+      setClientIdDraft(null);
+      setMessage("Saved.");
+      await refresh();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : String(saveError));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const copyRedirect = async () => {
+    try {
+      await navigator.clipboard.writeText(settings.redirectUri);
+      setMessage("Redirect URI copied.");
+    } catch {
+      setError("Could not copy the redirect URI");
+    }
+  };
+
+  return (
+    <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+      <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800/80">
+        <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">{title}</CardTitle>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
+      </CardHeader>
+      <CardContent className="space-y-3 pt-4">
+        <form onSubmit={save} className="space-y-3">
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              Client ID
+            </span>
+            <Input value={clientId} onChange={(event) => setClientIdDraft(event.target.value)} autoComplete="off" />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              Client Secret
+            </span>
+            <Input
+              value={clientSecret}
+              onChange={(event) => setClientSecret(event.target.value)}
+              type="password"
+              autoComplete="off"
+              placeholder={settings.secretSet ? "Leave blank to keep current" : "Paste client secret"}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" size="sm" disabled={saving || !clientId}>
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => void copyRedirect()}>
+              <Copy className="h-3.5 w-3.5" /> Redirect URI
+            </Button>
+            <span className="text-[10px] text-slate-500">
+              {settings.secretSet
+                ? `Secret ${settings.source === "ui" ? "saved in admin" : "from env"}`
+                : "Secret not set"}
+            </span>
+          </div>
+        </form>
+        <code className="block truncate rounded-lg bg-slate-50 px-2 py-1 text-[10px] text-slate-500 dark:bg-[#0B101B] dark:text-slate-400">
+          {settings.redirectUri}
+        </code>
+        {message && <p className="text-[11px] text-emerald-600 dark:text-emerald-400">{message}</p>}
+        {error && <p className="text-[11px] text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ConnectLink({
+  href,
+  connected,
+  ready,
+  missingLabel,
+}: {
+  href: string;
+  connected: boolean;
+  ready: boolean;
+  missingLabel: string;
+}) {
+  if (!ready) {
+    return <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">{missingLabel}</span>;
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
+    >
+      {connected ? "Reconnect" : "Connect"}
+      <ExternalLink className="h-3 w-3" />
+    </a>
+  );
 }
 
 export function OverviewTab({
@@ -88,15 +284,19 @@ export function OverviewTab({
 
   const baseUrl = (state.baseUrl || "https://kavisolutions.in").replace(/\/$/, "");
   const connectUrl = `${baseUrl}/auth/meta`;
+  const linkedinConnectUrl = `${baseUrl}/auth/linkedin`;
+  const metaConfigured = Boolean(settings.appId && settings.secretSet);
+  const linkedinConfigured = Boolean(setup.linkedinClient);
   const appDashboard = settings.appId
     ? `https://developers.facebook.com/apps/${encodeURIComponent(settings.appId)}`
     : "https://developers.facebook.com/apps/";
 
   const accounts = useMemo(
     () => ({
-      facebook: state.accounts.find((account) => account.platform === "facebook"),
-      instagram: state.accounts.find((account) => account.platform === "instagram"),
-      linkedin: state.accounts.find((account) => account.platform === "linkedin"),
+      facebook: state.accounts.filter((account) => account.platform === "facebook"),
+      instagram: state.accounts.filter((account) => account.platform === "instagram"),
+      linkedin: state.accounts.filter((account) => account.platform === "linkedin"),
+      youtube: state.accounts.filter((account) => account.platform === "youtube"),
     }),
     [state.accounts],
   );
@@ -258,13 +458,44 @@ export function OverviewTab({
     }
   };
 
+  const removeAccount = async (account: Account) => {
+    if (!account.id) return;
+    const confirmed = await confirmDialog({
+      title: "Remove connected account?",
+      description: `Remove ${account.accountName || account.accountId}? Scheduled posts will stop publishing to it.`,
+      confirmLabel: "Remove account",
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(
+        `/api/admin/social/accounts/${encodeURIComponent(account.id)}`,
+        { method: "DELETE", credentials: "include" },
+      );
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error || "Could not remove the account");
+      setMessage("Account removed.");
+      await refresh();
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : String(removeError));
+    }
+  };
+
   const ready = Boolean(settings.appId && settings.secretSet);
   const doneCount = steps.filter((step) => checklistStatus(step.key, state) === "done").length;
   const actionCount = steps.filter((step) => checklistStatus(step.key, state) === "action").length;
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Connectors</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Connect the accounts the social agent can publish to. Facebook and Instagram share the Meta app.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <ConnectionCard
           label="Meta app"
           account={
@@ -278,23 +509,62 @@ export function OverviewTab({
               : "Secret not set"
           }
         />
-        <ConnectionCard
+        <MultiConnectionCard
           label="Facebook Page"
-          account={accounts.facebook}
-          detail={accounts.facebook ? "" : "Page required"}
-        />
-        <ConnectionCard
-          label="Instagram"
-          account={accounts.instagram}
-          detail={
-            accounts.instagram
-              ? accounts.instagram.extra?.pageId
-                ? `Linked to Page ${accounts.instagram.extra.pageId}`
-                : "No linked Page"
-              : "Professional account required"
+          accounts={accounts.facebook}
+          detail={accounts.facebook.length ? "" : "Page required"}
+          action={
+            <ConnectLink
+              href={connectUrl}
+              connected={accounts.facebook.length > 0}
+              ready={metaConfigured}
+              missingLabel="Save Meta app credentials first"
+            />
           }
+          onRemove={removeAccount}
         />
-        <ConnectionCard label="LinkedIn" account={accounts.linkedin} detail="Optional" optional />
+        <MultiConnectionCard
+          label="Instagram"
+          accounts={accounts.instagram}
+          detail={accounts.instagram.length ? "" : "Professional account required"}
+          action={
+            <ConnectLink
+              href={connectUrl}
+              connected={accounts.instagram.length > 0}
+              ready={metaConfigured}
+              missingLabel="Save Meta app credentials first"
+            />
+          }
+          onRemove={removeAccount}
+        />
+        <MultiConnectionCard
+          label="LinkedIn"
+          accounts={accounts.linkedin}
+          detail={linkedinConfigured ? "Optional" : "Client credentials missing"}
+          action={
+            <ConnectLink
+              href={linkedinConnectUrl}
+              connected={accounts.linkedin.length > 0}
+              ready={linkedinConfigured}
+              missingLabel="Set LINKEDIN_CLIENT_ID / SECRET"
+            />
+          }
+          onRemove={removeAccount}
+        />
+        <MultiConnectionCard
+          label="YouTube"
+          accounts={accounts.youtube}
+          detail={setup.youtubeClient ? "Video posts only" : "YOUTUBE_CLIENT_ID / SECRET missing"}
+          action={
+            <ConnectLink
+              href={`${baseUrl}/auth/youtube`}
+              connected={accounts.youtube.length > 0}
+              ready={Boolean(setup.youtubeClient)}
+              missingLabel="Set YOUTUBE_CLIENT_ID / SECRET"
+            />
+          }
+          onRemove={removeAccount}
+        />
         <ConnectionCard
           label="Telegram approval"
           account={setup.telegram ? { platform: "telegram", accountId: "", accountName: "Configured", expiresAt: 0 } : null}
@@ -459,6 +729,23 @@ export function OverviewTab({
             </CardContent>
           </div>
         </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <AppCredentialCard
+          title="LinkedIn app credentials"
+          description="Used by the Connect button for every LinkedIn member. Stored encrypted on the sidecar."
+          settings={state.linkedinSettings}
+          endpoint="/api/admin/social/settings/linkedin"
+          refresh={refresh}
+        />
+        <AppCredentialCard
+          title="YouTube app credentials"
+          description="Google OAuth client used to connect YouTube channels. Stored encrypted on the sidecar."
+          settings={state.youtubeSettings}
+          endpoint="/api/admin/social/settings/youtube"
+          refresh={refresh}
+        />
       </div>
 
       <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">

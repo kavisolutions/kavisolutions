@@ -1,4 +1,5 @@
 export type Account = {
+  id?: string;
   platform: string;
   accountId: string;
   accountName?: string | null;
@@ -51,6 +52,8 @@ export type PostResult = {
   id: number;
   post_id: number;
   platform: string;
+  account_id: string | null;
+  account_name: string | null;
   status: string;
   external_id: string | null;
   url: string | null;
@@ -67,6 +70,14 @@ export type MetaSettings = {
   scopes: string[];
 };
 
+export type ClientCredentialStatus = {
+  clientId: string;
+  secretSet: boolean;
+  source: "ui" | "env" | "none";
+  redirectUri: string;
+  scopes: string[];
+};
+
 export type AgentSetup = {
   metaAppId: boolean;
   metaSecret: boolean;
@@ -75,6 +86,9 @@ export type AgentSetup = {
   instagram: boolean;
   pageLinked: boolean;
   linkedin: boolean;
+  linkedinClient: boolean;
+  youtube: boolean;
+  youtubeClient: boolean;
   telegram: boolean;
   schedulerEnabled: boolean;
   seriesEnabled: boolean;
@@ -89,6 +103,8 @@ export type AgentSetup = {
 
 export type AgentState = {
   settings: MetaSettings;
+  linkedinSettings: ClientCredentialStatus;
+  youtubeSettings: ClientCredentialStatus;
   accounts: Account[];
   setup: AgentSetup;
   media: { items: MediaItem[]; counts: Record<string, number> };
@@ -112,4 +128,5 @@ export type TabKey =
   | "posted"
   | "facebook"
   | "instagram"
-  | "linkedin";
+  | "linkedin"
+  | "youtube";

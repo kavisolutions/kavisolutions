@@ -78,11 +78,13 @@ export function ConnectionCard({
   account,
   detail,
   optional = false,
+  action,
 }: {
   label: string;
   account?: Account | null;
   detail?: string;
   optional?: boolean;
+  action?: React.ReactNode;
 }) {
   const connected = Boolean(account);
   return (
@@ -109,6 +111,7 @@ export function ConnectionCard({
             </p>
           )}
           {detail && <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-500">{detail}</p>}
+          {action && <div className="mt-2">{action}</div>}
         </div>
       </div>
     </div>
@@ -176,14 +179,15 @@ function ResultChips({ results }: { results: PostResult[] }) {
             key={result.id}
             title={result.external_id || result.error || ""}
             className={cn(
-              "inline-flex max-w-[240px] items-center gap-1 rounded-md border px-1.5 py-1 text-[10px]",
+              "inline-flex max-w-[260px] items-center gap-1 rounded-md border px-1.5 py-1 text-[10px]",
               ok
                 ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/5 dark:text-emerald-300"
                 : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/5 dark:text-rose-300",
             )}
           >
             <span className="truncate">
-              {result.platform}: {ok ? "ok" : result.error || "failed"}
+              {result.platform}
+              {result.account_name ? ` · ${result.account_name}` : ""}: {ok ? "ok" : result.error || "failed"}
             </span>
             {ok && result.url && (
               <a href={result.url} target="_blank" rel="noopener noreferrer" className="shrink-0">

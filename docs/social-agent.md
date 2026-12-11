@@ -198,6 +198,28 @@ Meta app. If Meta still rejects the scopes after the use cases show them as
 enabled, create a Facebook Login for Business configuration and switch the login
 URL from `scope=` to its `config_id=`.
 
+### Multiple accounts
+
+Every platform can hold multiple connected accounts:
+
+- **Facebook / Instagram**: one Meta OAuth returns every Page and its linked
+  Instagram Business account.
+- **LinkedIn**: run Connect again with another LinkedIn member to add them.
+- **YouTube**: connect each Google account; every channel is stored separately.
+
+Scheduled posts broadcast to **all connected accounts** for each selected
+platform. Accounts can be removed from the Social Agent → Overview connectors.
+YouTube requires a video asset; image-only posts cannot publish to YouTube.
+
+Connect links live on the sidecar origin:
+
+```
+/auth/meta
+/auth/linkedin
+/auth/youtube
+```
+
+
 ## 7. Deployment
 
 `deploy/deploy.sh` builds and reloads both apps and, when `social-agent/.env`
@@ -264,7 +286,57 @@ under `/api/admin/social/*` with the normal admin session guard.
 | `POST /admin/reject/:id` | `POST /api/admin/social/reject/:id` | reject a pending draft |
 | `DELETE /admin/posts/:id` | `DELETE /api/admin/social/posts/:id` | delete a draft and free its image |
 
-## 9. Troubleshooting
+## 9. Social planner
+
+**Admin → Social planner** (`/admin/social-planner`) is the Arkasodhara-style
+content planner: calendar, topic series and festival posts with two Telegram
+approval bots.
+
+It is separate from the image-calendar sidecar:
+
+- Planner data lives in PostgreSQL tables (`social_series`, `social_calendar`,
+  `social_festivals`, `social_approvals`, …) added by migration
+  `0032_social_planner.sql`.
+- Publishing reuses the social-agent's connected LinkedIn / Facebook /
+  Instagram accounts through the sidecar's `/admin/publish-direct` endpoint.
+- Missing images are generated on demand by the sidecar
+  (`/admin/generate-image`) using the configured image provider.
+- Script generation uses `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`, or an
+  OpenAI-compatible endpoint via `SCRIPT_PRIMARY_URL` / `SCRIPT_PRIMARY_KEY`.
+
+Required API values:
+
+```bash
+FEATURE_SOCIAL=true
+SOCIAL_TIMEZONE=Asia/Kolkata
+SOCIAL_PUBLIC_URL=https://kavisolutions.in
+SOCIAL_AGENT_URL=http://127.0.0.1:3300
+SOCIAL_AGENT_ADMIN_TOKEN=<social-agent ADMIN_TOKEN>
+```
+
+Optional two-bot approvals:
+
+```bash
+TELEGRAM_LINKEDIN_BOT_TOKEN=
+TELEGRAM_LINKEDIN_CHAT_ID=
+TELEGRAM_LINKEDIN_WEBHOOK_SECRET=
+TELEGRAM_VIDEO_BOT_TOKEN=
+TELEGRAM_VIDEO_CHAT_ID=
+TELEGRAM_VIDEO_WEBHOOK_SECRET=
+```
+
+Webhook URLs:
+
+```
+https://kavisolutions.in/api/telegram/social-planner/linkedin/<secret>
+https://kavisolutions.in/api/telegram/social-planner/video/<secret>
+```
+
+YouTube publishing is not wired to the Kavi sidecar yet; the planner UI only
+offers LinkedIn, Facebook and Instagram.
+
+## 10. Troubleshooting
+
 
 | Symptom | Check |
 |---|---|

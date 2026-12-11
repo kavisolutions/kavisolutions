@@ -127,6 +127,7 @@ import {
   Award,
   RotateCcw,
   Ban,
+  CalendarDays,
   ClipboardList,
   BarChart3,
   FileText,
@@ -2190,6 +2191,7 @@ export default function AdminPage() {
               return { key, label: item.label, icon: item.icon, count: sectionCount(key), permission: item.permission };
             }),
             { key: "social", label: "Social agent", icon: Sparkles, permission: "workspace.social" },
+            { key: "social-planner", label: "Social planner", icon: CalendarDays, href: "/admin/social-planner", permission: "workspace.social" },
             (() => {
               const item = sectionByKey("settings");
               return { key: "settings", label: item.label, icon: item.icon, count: sectionCount("settings"), permission: item.permission };

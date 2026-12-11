@@ -9,7 +9,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 import type { AgentState, PostRow } from "./types";
-import { ConnectionCard, daysLeft, PendingTable, PostTable, StatCard } from "./ui";
+import { daysLeft, PendingTable, PostTable, StatCard } from "./ui";
 
 export function PlatformTab({
   state,
@@ -32,7 +32,7 @@ export function PlatformTab({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const account = state.accounts.find((item) => item.platform === platform);
+  const accounts = state.accounts.filter((item) => item.platform === platform);
   const pending = useMemo(
     () =>
       state.posts.pending.filter((post) =>
@@ -170,12 +170,14 @@ export function PlatformTab({
                 <span
                   className={cn(
                     "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                    account
+                    accounts.length > 0
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
                       : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
                   )}
                 >
-                  {account ? "Connected" : "Not connected"}
+                  {accounts.length > 0
+                    ? `${accounts.length} account${accounts.length === 1 ? "" : "s"}`
+                    : "Not connected"}
                 </span>
               </div>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
@@ -188,17 +190,36 @@ export function PlatformTab({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
             >
-              {account ? "Reconnect" : "Connect"}
+              {accounts.length ? "Add / reconnect" : "Connect"}
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <ConnectionCard
-              label="Account"
-              account={account}
-              detail={account?.expiresAt ? daysLeft(account.expiresAt) : "Not connected"}
-            />
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500">
+                Accounts
+              </p>
+              {accounts.length ? (
+                <ul className="mt-2 space-y-1">
+                  {accounts.map((item) => (
+                    <li
+                      key={item.id ?? `${item.platform}:${item.accountId}`}
+                      className="text-[11px] text-slate-600 dark:text-slate-300"
+                    >
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {item.accountName || item.accountId}
+                      </span>
+                      <span className="ml-1 text-[10px] text-slate-500">
+                        {daysLeft(item.expiresAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm font-semibold text-slate-500">Not connected</p>
+              )}
+            </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500">
                 Pending

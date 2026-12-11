@@ -36,6 +36,7 @@ import { ProjectsModule } from "@/modules/projects/projects.module";
 import { RolesModule } from "@/modules/roles/roles.module";
 import { SettingsModule } from "@/modules/settings/settings.module";
 import { SocialModule } from "@/modules/social/social.module";
+import { SocialPlannerModule } from "@/modules/social-planner/social-planner.module";
 import { SurveyModule } from "@/modules/survey/survey.module";
 import { SurveyorsModule } from "@/modules/surveyors/surveyors.module";
 import { TeamModule } from "@/modules/team/team.module";
@@ -101,6 +102,7 @@ import { WhatsAppModule } from "@/modules/whatsapp/whatsapp.module";
     FarmsModule,
     PagesModule,
     SocialModule,
+    SocialPlannerModule,
   ],
   controllers: [AuthController],
   providers: [

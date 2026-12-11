@@ -123,6 +123,10 @@ export class SocialService {
     return this.request("/admin/accounts");
   }
 
+  async removeAccount(id: string) {
+    return this.request(`/admin/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
   async state() {
     return this.request("/admin/ui/state");
   }
@@ -133,6 +137,28 @@ export class SocialService {
 
   async saveMetaSettings(body: { appId: string; appSecret?: string }) {
     return this.request("/admin/settings/meta", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async linkedinSettings() {
+    return this.request("/admin/settings/linkedin");
+  }
+
+  async saveLinkedinSettings(body: { clientId: string; clientSecret?: string }) {
+    return this.request("/admin/settings/linkedin", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async youtubeSettings() {
+    return this.request("/admin/settings/youtube");
+  }
+
+  async saveYoutubeSettings(body: { clientId: string; clientSecret?: string }) {
+    return this.request("/admin/settings/youtube", {
       method: "POST",
       body: JSON.stringify(body),
     });

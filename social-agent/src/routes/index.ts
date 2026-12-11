@@ -1,7 +1,7 @@
 import { readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { config } from '../config.js';
+import { config, publicMediaUrl } from '../config.js';
 import {
   consumeOAuthState,
   createOAuthState,
@@ -13,13 +13,16 @@ import {
   MEDIA_PLAN_STATUSES,
   mediaFileInUse,
   mediaPlanCounts,
+  removeAccount,
   updateMediaPlan,
   type MediaPlanStatus,
 } from '../db.js';
 import { linkedinAuthUrl, linkedinExchangeCode } from '../platforms/linkedin.js';
 import { metaAuthUrl, metaExchangeCode } from '../platforms/meta.js';
+import { youtubeAuthUrl, youtubeConfigured, youtubeExchangeCode } from '../platforms/youtube.js';
 import { addDays, todayInTimeZone } from '../dates.js';
 import { createDraft } from '../services/drafter.js';
+import { generateImage } from '../services/image.js';
 import { driveConfigured } from '../services/drive.js';
 import {
   draftMediaPlan,
@@ -28,12 +31,16 @@ import {
   startDriveImport,
   uploadImage,
 } from '../services/media-plan.js';
-import { defaultTargets, parseTargets, publishPost } from '../services/publisher.js';
+import { defaultTargets, parseTargets, publishDirect, publishPost } from '../services/publisher.js';
 import {
   getMetaAppSecret,
+  linkedinCredentialStatus,
   metaCredentialStatus,
+  saveLinkedinCredentials,
   saveMetaCredentials,
+  saveYoutubeCredentials,
   verifyMetaCredentials,
+  youtubeCredentialStatus,
 } from '../services/settings.js';
 import { notify } from '../services/telegram.js';
 
@@ -136,9 +143,42 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return reply.type('text/html').send(successPage('Facebook/Instagram connected'));
   });
 
+  app.get('/auth/youtube', async (_req, reply) => {
+    if (!youtubeConfigured()) {
+      return reply.code(503).send({ error: 'YouTube OAuth is not configured' });
+    }
+    const state = createOAuthState('youtube');
+    setOauthStateCookie(reply, state);
+    return reply.redirect(youtubeAuthUrl(state));
+  });
+
+  app.get('/auth/youtube/callback', async (req, reply) => {
+    const query = req.query as { code?: string; state?: string; error?: string };
+    const browserState = readOauthStateCookie(req);
+    clearOauthStateCookie(reply);
+    if (query.error) return reply.code(400).send({ error: query.error });
+    if (
+      !query.code ||
+      !query.state ||
+      browserState !== query.state ||
+      !consumeOAuthState(query.state, 'youtube')
+    ) {
+      return reply.code(400).send({ error: 'Invalid OAuth state or code' });
+    }
+    const channels = await youtubeExchangeCode(query.code);
+    await notify(`YouTube connected: ${channels} channel${channels === 1 ? '' : 's'}`);
+    return reply.type('text/html').send(successPage('YouTube connected'));
+  });
+
   app.get('/admin/accounts', async (req, reply) => {
     if (!requireAdmin(req, reply)) return;
     return listAccounts();
+  });
+
+  app.delete('/admin/accounts/:id', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const { id } = req.params as { id: string };
+    return { ok: removeAccount(decodeURIComponent(id)) };
   });
 
   app.get('/admin/settings/meta', async (req, reply) => {
@@ -167,6 +207,32 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     return saveMetaCredentials(appId, appSecret || undefined);
   });
 
+  app.get('/admin/settings/linkedin', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    return linkedinCredentialStatus();
+  });
+
+  app.post('/admin/settings/linkedin', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const body = req.body as { clientId?: string; clientSecret?: string } | undefined;
+    const clientId = body?.clientId?.trim() ?? '';
+    if (!clientId) return reply.code(400).send({ error: 'Client ID is required' });
+    return saveLinkedinCredentials(clientId, body?.clientSecret?.trim() || undefined);
+  });
+
+  app.get('/admin/settings/youtube', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    return youtubeCredentialStatus();
+  });
+
+  app.post('/admin/settings/youtube', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const body = req.body as { clientId?: string; clientSecret?: string } | undefined;
+    const clientId = body?.clientId?.trim() ?? '';
+    if (!clientId) return reply.code(400).send({ error: 'Client ID is required' });
+    return saveYoutubeCredentials(clientId, body?.clientSecret?.trim() || undefined);
+  });
+
   /* One request for the admin SPA: settings, accounts, calendar and posts. */
   app.get('/admin/ui/state', async (req, reply) => {
     if (!requireAdmin(req, reply)) return;
@@ -176,6 +242,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
     const instagram = accounts.find((account) => account.platform === 'instagram');
     const linkedin = accounts.find((account) => account.platform === 'linkedin');
     const meta = metaCredentialStatus();
+    const linkedinSettings = linkedinCredentialStatus();
+    const youtubeSettings = youtubeCredentialStatus();
 
     const today = todayInTimeZone(config.timezone);
     const media = listMediaPlan({
@@ -195,7 +263,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       .all() as PostRow[];
     const results = db
       .prepare(
-        'SELECT id, post_id, platform, status, external_id, url, error, created_at FROM post_results ORDER BY id DESC LIMIT 400',
+        'SELECT id, post_id, platform, account_id, account_name, status, external_id, url, error, created_at FROM post_results ORDER BY id DESC LIMIT 400',
       )
       .all();
 
@@ -203,6 +271,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
 
     return {
       settings: meta,
+      linkedinSettings,
+      youtubeSettings,
       accounts,
       setup: {
         metaAppId: Boolean(meta.appId),
@@ -212,6 +282,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         instagram: Boolean(instagram),
         pageLinked: Boolean(instagram?.extra?.pageId),
         linkedin: Boolean(linkedin),
+        linkedinClient: Boolean(linkedinSettings.clientId && linkedinSettings.secretSet),
+        youtube: accounts.some((account) => account.platform === 'youtube'),
+        youtubeClient: Boolean(youtubeSettings.clientId && youtubeSettings.secretSet),
         telegram: Boolean(config.telegram.botToken && config.telegram.chatId),
         schedulerEnabled: config.media.schedulerEnabled,
         seriesEnabled: false,
@@ -237,6 +310,49 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       baseUrl: config.publicBaseUrl,
       mediaBaseUrl: config.publicMediaBaseUrl || `${config.publicBaseUrl}/media`,
     };
+  });
+
+  /* One-off image generation for the admin social planner. Returns a public
+     media URL the planner publisher can hand to LinkedIn/Meta. */
+  app.post('/admin/generate-image', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const body = req.body as { prompt?: string } | undefined;
+    const prompt = body?.prompt?.trim();
+    if (!prompt) return reply.code(400).send({ error: 'prompt is required' });
+    const filename = await generateImage(prompt.slice(0, 500));
+    if (!filename) return reply.code(503).send({ error: 'Image provider is not configured' });
+    return { path: filename, url: publicMediaUrl(filename) };
+  });
+
+  /* Publish one-off planner content through the connected accounts without
+     creating a row in the legacy media-plan/posts tables. */
+  app.post('/admin/publish-direct', async (req, reply) => {
+    if (!requireAdmin(req, reply)) return;
+    const body = req.body as
+      | {
+          caption?: string;
+          platform?: string;
+          imageUrl?: string | null;
+          videoSource?: string | null;
+          captions?: Record<string, string>;
+        }
+      | undefined;
+    const platform = body?.platform as 'linkedin' | 'facebook' | 'instagram' | 'youtube' | undefined;
+    if (!platform || !['linkedin', 'facebook', 'instagram', 'youtube'].includes(platform)) {
+      return reply
+        .code(400)
+        .send({ error: 'platform must be linkedin, facebook, instagram or youtube' });
+    }
+    if (!body?.caption?.trim()) return reply.code(400).send({ error: 'caption is required' });
+    const result = await publishDirect({
+      platform,
+      caption: body.caption.trim(),
+      imageUrl: body.imageUrl?.trim() || null,
+      videoSource: body.videoSource?.trim() || null,
+      captions: body.captions,
+    });
+    if (!result.ok) return reply.code(502).send({ error: result.error || 'Publish failed' });
+    return result;
   });
 
   /* --- media plan ------------------------------------------------------- */

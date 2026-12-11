@@ -5,6 +5,10 @@ import { db } from '../db.js';
 const APP_ID_KEY = 'meta_app_id';
 const APP_SECRET_KEY = 'meta_app_secret';
 const VERIFIED_AT_KEY = 'meta_verified_at';
+const LINKEDIN_ID_KEY = 'linkedin_client_id';
+const LINKEDIN_SECRET_KEY = 'linkedin_client_secret';
+const YOUTUBE_ID_KEY = 'youtube_client_id';
+const YOUTUBE_SECRET_KEY = 'youtube_client_secret';
 
 function read(key: string): string | null {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
@@ -102,3 +106,72 @@ export function saveMetaCredentials(appId: string, appSecret?: string): MetaCred
   write(VERIFIED_AT_KEY, String(Date.now()));
   return metaCredentialStatus();
 }
+
+/* --- LinkedIn + YouTube OAuth app credentials ------------------------- */
+
+export type ClientCredentialStatus = {
+  clientId: string;
+  secretSet: boolean;
+  source: 'ui' | 'env' | 'none';
+  redirectUri: string;
+  scopes: string[];
+};
+
+export function getLinkedinClientId(): string {
+  return read(LINKEDIN_ID_KEY) ?? config.linkedin.clientId;
+}
+
+export function getLinkedinClientSecret(): string {
+  return decryptOrNull(read(LINKEDIN_SECRET_KEY)) ?? config.linkedin.clientSecret;
+}
+
+export function getYoutubeClientId(): string {
+  return read(YOUTUBE_ID_KEY) ?? config.youtube.clientId;
+}
+
+export function getYoutubeClientSecret(): string {
+  return decryptOrNull(read(YOUTUBE_SECRET_KEY)) ?? config.youtube.clientSecret;
+}
+
+export function linkedinCredentialStatus(): ClientCredentialStatus {
+  const clientId = getLinkedinClientId();
+  const secretSet = Boolean(getLinkedinClientSecret());
+  return {
+    clientId,
+    secretSet,
+    source: read(LINKEDIN_SECRET_KEY) ? 'ui' : clientId && secretSet ? 'env' : 'none',
+    redirectUri: callbackUrl('linkedin'),
+    scopes: [...config.linkedin.scopes],
+  };
+}
+
+export function youtubeCredentialStatus(): ClientCredentialStatus {
+  const clientId = getYoutubeClientId();
+  const secretSet = Boolean(getYoutubeClientSecret());
+  return {
+    clientId,
+    secretSet,
+    source: read(YOUTUBE_SECRET_KEY) ? 'ui' : clientId && secretSet ? 'env' : 'none',
+    redirectUri: callbackUrl('youtube'),
+    scopes: [...config.youtube.scopes],
+  };
+}
+
+export function saveLinkedinCredentials(
+  clientId: string,
+  clientSecret?: string,
+): ClientCredentialStatus {
+  write(LINKEDIN_ID_KEY, clientId);
+  if (clientSecret) write(LINKEDIN_SECRET_KEY, encrypt(clientSecret));
+  return linkedinCredentialStatus();
+}
+
+export function saveYoutubeCredentials(
+  clientId: string,
+  clientSecret?: string,
+): ClientCredentialStatus {
+  write(YOUTUBE_ID_KEY, clientId);
+  if (clientSecret) write(YOUTUBE_SECRET_KEY, encrypt(clientSecret));
+  return youtubeCredentialStatus();
+}
+

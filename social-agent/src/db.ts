@@ -25,6 +25,24 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
 
+  /* Multiple connected accounts per platform. The legacy accounts table above
+     is migrated once on startup. */
+  CREATE TABLE IF NOT EXISTS social_accounts (
+    id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT,
+    expires_at INTEGER NOT NULL,
+    account_id TEXT NOT NULL,
+    account_name TEXT,
+    extra TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (platform, account_id)
+  );
+  CREATE INDEX IF NOT EXISTS social_accounts_platform_idx
+    ON social_accounts(platform, account_name);
+
   CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     topic TEXT NOT NULL,
@@ -108,6 +126,16 @@ db.exec(`
     ON media_plan(source, source_id) WHERE source_id IS NOT NULL;
 `);
 
+/* Migrate the legacy single-account rows into the multi-account table. */
+db.prepare(
+  `INSERT OR IGNORE INTO social_accounts
+     (id, platform, access_token, refresh_token, expires_at, account_id, account_name, extra, created_at, updated_at)
+   SELECT platform || ':' || account_id, platform, access_token, refresh_token,
+          expires_at, account_id, account_name, extra, updated_at, updated_at
+     FROM accounts`,
+).run();
+db.prepare('DELETE FROM accounts').run();
+
 /* Older databases were created before live post links were stored. Keep the
    migration additive so existing installs start without a manual step. */
 const postResultColumns = db
@@ -116,15 +144,22 @@ const postResultColumns = db
 if (!postResultColumns.some((column) => column.name === 'url')) {
   db.exec('ALTER TABLE post_results ADD COLUMN url TEXT');
 }
+if (!postResultColumns.some((column) => column.name === 'account_id')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN account_id TEXT');
+}
+if (!postResultColumns.some((column) => column.name === 'account_name')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN account_name TEXT');
+}
 
 /* A process killed between publishPost's "publishing" claim and its final
    status update would leave the post unrecoverable (no webhook or admin retry
    accepts that status). Reset such rows on startup so they can be retried. */
 db.prepare("UPDATE posts SET status = 'failed' WHERE status = 'publishing'").run();
 
-export type Platform = 'linkedin' | 'facebook' | 'instagram';
+export type Platform = 'linkedin' | 'facebook' | 'instagram' | 'youtube';
 
 export type AccountRow = {
+  id: string;
   platform: Platform;
   access_token: string;
   refresh_token: string | null;
@@ -146,13 +181,13 @@ export type StoredAccount = {
 };
 
 const upsertAccountStmt = db.prepare(`
-  INSERT INTO accounts (platform, access_token, refresh_token, expires_at, account_id, account_name, extra, updated_at)
-  VALUES (@platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @extra, @updated_at)
-  ON CONFLICT(platform) DO UPDATE SET
+  INSERT INTO social_accounts
+    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, extra, created_at, updated_at)
+  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @extra, @now, @now)
+  ON CONFLICT(platform, account_id) DO UPDATE SET
     access_token = excluded.access_token,
     refresh_token = excluded.refresh_token,
     expires_at = excluded.expires_at,
-    account_id = excluded.account_id,
     account_name = excluded.account_name,
     extra = excluded.extra,
     updated_at = excluded.updated_at
@@ -160,6 +195,7 @@ const upsertAccountStmt = db.prepare(`
 
 export function saveAccount(account: StoredAccount): void {
   upsertAccountStmt.run({
+    id: `${account.platform}:${account.accountId}`,
     platform: account.platform,
     access_token: encrypt(account.accessToken),
     refresh_token: account.refreshToken ? encrypt(account.refreshToken) : null,
@@ -167,15 +203,15 @@ export function saveAccount(account: StoredAccount): void {
     account_id: account.accountId,
     account_name: account.accountName,
     extra: JSON.stringify(account.extra),
-    updated_at: Date.now(),
+    now: Date.now(),
   });
 }
 
-const getAccountStmt = db.prepare<[string], AccountRow>('SELECT * FROM accounts WHERE platform = ?');
+const accountsByPlatformStmt = db.prepare<[string], AccountRow>(
+  'SELECT * FROM social_accounts WHERE platform = ? ORDER BY account_name, account_id',
+);
 
-export function getAccount(platform: Platform): StoredAccount | null {
-  const row = getAccountStmt.get(platform);
-  if (!row) return null;
+function rowToStoredAccount(row: AccountRow): StoredAccount {
   return {
     platform: row.platform,
     accessToken: decrypt(row.access_token),
@@ -187,14 +223,33 @@ export function getAccount(platform: Platform): StoredAccount | null {
   };
 }
 
-export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refreshToken'>> {
-  return (db.prepare('SELECT * FROM accounts').all() as AccountRow[]).map((row) => ({
-    platform: row.platform,
-    expiresAt: row.expires_at,
-    accountId: row.account_id,
-    accountName: row.account_name,
-    extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
-  }));
+/** Legacy helper: first connected account for a platform. */
+export function getAccount(platform: Platform): StoredAccount | null {
+  const row = accountsByPlatformStmt.get(platform);
+  return row ? rowToStoredAccount(row) : null;
+}
+
+export function getAccounts(platform?: Platform): StoredAccount[] {
+  if (platform) return accountsByPlatformStmt.all(platform).map(rowToStoredAccount);
+  return (db.prepare('SELECT * FROM social_accounts ORDER BY platform, account_name').all() as AccountRow[])
+    .map(rowToStoredAccount);
+}
+
+export function removeAccount(id: string): boolean {
+  return db.prepare('DELETE FROM social_accounts WHERE id = ?').run(id).changes > 0;
+}
+
+export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refreshToken'> & { id: string }> {
+  return (db.prepare('SELECT * FROM social_accounts ORDER BY platform, account_name').all() as AccountRow[]).map(
+    (row) => ({
+      id: row.id,
+      platform: row.platform,
+      expiresAt: row.expires_at,
+      accountId: row.account_id,
+      accountName: row.account_name,
+      extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
+    }),
+  );
 }
 
 export function createOAuthState(platform: Platform): string {

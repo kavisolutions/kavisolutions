@@ -12,6 +12,7 @@ import {
   Send,
   Sparkles,
   Users,
+  Video,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> 
   { key: "facebook", label: "Facebook", icon: Users },
   { key: "instagram", label: "Instagram", icon: Camera },
   { key: "linkedin", label: "LinkedIn", icon: Briefcase },
+  { key: "youtube", label: "YouTube", icon: Video },
 ];
 
 function ConnectionPill({ state }: { state: AgentState | null }) {
@@ -260,6 +262,21 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
             "The social agent token expires after about 60 days; reconnect when it expires.",
             "LinkedIn supports text and single-image posts through this integration.",
             "Profile editing is not available through the API.",
+          ]}
+          refresh={refresh}
+        />
+      )}
+      {tab === "youtube" && (
+        <PlatformTab
+          state={state}
+          platform="youtube"
+          title="YouTube"
+          connectPlatform="youtube"
+          description="Connect one or more Google accounts. Each channel is stored separately and receives every scheduled video post."
+          notes={[
+            "YouTube requires a video asset. Image-only posts will fail for YouTube.",
+            "Configure YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET on the social agent.",
+            "Private or unlisted uploads stay hidden from the public until you publish them.",
           ]}
           refresh={refresh}
         />

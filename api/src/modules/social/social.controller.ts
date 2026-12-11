@@ -42,6 +42,11 @@ export class SocialController {
     return this.service.accounts();
   }
 
+  @Delete("accounts/:id")
+  async removeAccount(@Param("id") id: string) {
+    return this.service.removeAccount(id);
+  }
+
   @Get("state")
   async state() {
     return this.service.state();
@@ -60,6 +65,38 @@ export class SocialController {
     return this.service.saveMetaSettings({
       appId,
       appSecret: appSecret || undefined,
+    });
+  }
+
+  @Get("settings/linkedin")
+  async linkedinSettings() {
+    return this.service.linkedinSettings();
+  }
+
+  @Post("settings/linkedin")
+  async saveLinkedinSettings(@Body() body: { clientId?: string; clientSecret?: string }) {
+    const clientId = body.clientId?.trim() ?? "";
+    const clientSecret = body.clientSecret?.trim() ?? "";
+    if (!clientId) throw new HttpException("Client ID is required", 400);
+    return this.service.saveLinkedinSettings({
+      clientId,
+      clientSecret: clientSecret || undefined,
+    });
+  }
+
+  @Get("settings/youtube")
+  async youtubeSettings() {
+    return this.service.youtubeSettings();
+  }
+
+  @Post("settings/youtube")
+  async saveYoutubeSettings(@Body() body: { clientId?: string; clientSecret?: string }) {
+    const clientId = body.clientId?.trim() ?? "";
+    const clientSecret = body.clientSecret?.trim() ?? "";
+    if (!clientId) throw new HttpException("Client ID is required", 400);
+    return this.service.saveYoutubeSettings({
+      clientId,
+      clientSecret: clientSecret || undefined,
     });
   }
 
