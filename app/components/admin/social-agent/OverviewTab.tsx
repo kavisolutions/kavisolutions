@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 import { ConnectionsSection } from "./ConnectionsSection";
 import type { AgentState } from "./types";
-import { ConnectionCard, formatDate, StatCard } from "./ui";
+import { formatDate, StatCard } from "./ui";
 
 type StepStatus = "done" | "action" | "optional" | "manual";
 
@@ -193,7 +193,6 @@ export function OverviewTab({
   }, [guideOpen]);
 
   const baseUrl = (state.baseUrl || "https://kavisolutions.in").replace(/\/$/, "");
-  const connectUrl = `${baseUrl}/auth/meta`;
   const metaConfigured = Boolean(settings.appId && settings.secretSet);
   const linkedinConfigured = Boolean(setup.linkedinClient);
   const appDashboard = settings.appId
@@ -357,7 +356,6 @@ export function OverviewTab({
     }
   };
 
-  const ready = Boolean(settings.appId && settings.secretSet);
   const doneCount = steps.filter((step) => checklistStatus(step.key, state) === "done").length;
   const actionCount = steps.filter((step) => checklistStatus(step.key, state) === "action").length;
 
@@ -371,28 +369,6 @@ export function OverviewTab({
         youtubeConfigured={Boolean(setup.youtubeClient)}
         refresh={refresh}
       />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <ConnectionCard
-          label="Meta app"
-          account={
-            settings.appId
-              ? { platform: "meta", accountId: settings.appId, accountName: settings.appId, expiresAt: 0 }
-              : null
-          }
-          detail={
-            settings.secretSet
-              ? `Secret ${settings.source === "ui" ? "saved in admin" : "from env"}`
-              : "Secret not set"
-          }
-        />
-        <ConnectionCard
-          label="Telegram approval"
-          account={setup.telegram ? { platform: "telegram", accountId: "", accountName: "Configured", expiresAt: 0 } : null}
-          detail={setup.telegram ? "Approve / reject in chat" : "Optional"}
-          optional
-        />
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Scheduled images" value={state.stats.planned} hint="Waiting for their day" />
@@ -478,29 +454,6 @@ export function OverviewTab({
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <a
-                href={connectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all",
-                  ready
-                    ? "bg-indigo-600 text-white hover:bg-indigo-500"
-                    : "pointer-events-none border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-600",
-                )}
-              >
-                Connect Facebook + Instagram
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              <span className="text-[11px] text-slate-500 dark:text-slate-500">
-                {ready
-                  ? setup.facebook && setup.instagram
-                    ? "Connected. Reconnect only if you change accounts."
-                    : "Opens Meta OAuth in a new tab. Return here and refresh."
-                  : "Save and verify credentials first."}
-              </span>
-            </div>
           </CardContent>
         </Card>
 

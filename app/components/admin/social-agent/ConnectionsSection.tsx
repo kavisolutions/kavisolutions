@@ -1,16 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  CircleDashed,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { CheckCircle2, CircleDashed, ExternalLink, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { confirmDialog, promptDialog } from "@/components/ui/confirm-dialog";
@@ -25,13 +16,6 @@ const PLATFORMS = [
   { key: "linkedin", label: "LinkedIn" },
   { key: "youtube", label: "YouTube" },
 ] as const;
-
-const PLATFORM_LABEL: Record<string, string> = {
-  facebook: "Facebook Page",
-  instagram: "Instagram",
-  linkedin: "LinkedIn",
-  youtube: "YouTube",
-};
 
 function accountsFor(connection: Connection, platform: string): Account[] {
   return connection.accounts.filter((account) => account.platform === platform);
@@ -57,7 +41,7 @@ function ConnectButton({
     <button
       type="button"
       onClick={() => window.open(href, "_blank", "noopener,noreferrer")}
-      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-semibold text-white transition-colors hover:bg-indigo-500"
     >
       {label}
       <ExternalLink className="h-3 w-3" />
@@ -65,7 +49,16 @@ function ConnectButton({
   );
 }
 
-function AccountRow({
+function PendingBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+      <CircleDashed className="h-3 w-3" />
+      Pending
+    </span>
+  );
+}
+
+function AccountLine({
   account,
   onRemove,
 }: {
@@ -73,7 +66,8 @@ function AccountRow({
   onRemove: (account: Account) => void;
 }) {
   return (
-    <li className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-900/60">
+    <div className="flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5 dark:bg-slate-900/60">
+      <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-500" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
           {account.label || account.accountName || account.accountId}
@@ -84,12 +78,54 @@ function AccountRow({
         type="button"
         onClick={() => onRemove(account)}
         className="shrink-0 text-slate-400 transition-colors hover:text-rose-500"
-        title="Disconnect account"
+        title="Disconnect"
         aria-label={`Disconnect ${account.accountName || account.accountId}`}
       >
         <Trash2 className="h-3 w-3" />
       </button>
-    </li>
+    </div>
+  );
+}
+
+function AccountList({
+  accounts,
+  onRemove,
+}: {
+  accounts: Account[];
+  onRemove: (account: Account) => void;
+}) {
+  if (accounts.length === 0) return <PendingBadge />;
+  return (
+    <div className="space-y-1">
+      {accounts.map((account) => (
+        <AccountLine key={account.id ?? account.accountId} account={account} onRemove={onRemove} />
+      ))}
+    </div>
+  );
+}
+
+function PlatformGroup({
+  title,
+  hint,
+  action,
+  children,
+}: {
+  title: string;
+  hint: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="px-3 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold text-slate-900 dark:text-white">{title}</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">{hint}</p>
+        </div>
+        {action}
+      </div>
+      <div className="mt-2 space-y-1.5">{children}</div>
+    </div>
   );
 }
 
@@ -108,22 +144,23 @@ export function ConnectionsSection({
   youtubeConfigured: boolean;
   refresh: () => Promise<void>;
 }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const openConnection = (connection: Connection) => {
-    setExpanded((current) => (current === connection.id ? null : connection.id));
+  const toggleEdit = (connection: Connection) => {
+    setEditing((current) => (current === connection.id ? null : connection.id));
     setNameDraft(connection.name);
+    setError("");
+    setMessage("");
   };
 
   const addConnection = async () => {
     const name = await promptDialog({
       title: "Add account",
-      description:
-        "Name this account profile first (for example the client or brand). You can connect Facebook, Instagram, LinkedIn and YouTube after it is created.",
+      description: "Name the client or brand. You can connect its apps after it is created.",
       label: "Account name",
       placeholder: "e.g. Arkasodhara",
       confirmLabel: "Create account",
@@ -148,7 +185,7 @@ export function ConnectionsSection({
         | { id?: string; error?: string }
         | null;
       if (!response.ok) throw new Error(data?.error || "Could not create the account");
-      if (data?.id) setExpanded(data.id);
+      if (data?.id) setEditing(data.id);
       setNameDraft(trimmed);
       setMessage(`“${trimmed}” created. Connect its apps below.`);
       await refresh();
@@ -180,7 +217,7 @@ export function ConnectionsSection({
       );
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(data?.error || "Could not rename the account");
-      setMessage("Account renamed.");
+      setMessage("Name saved.");
       await refresh();
     } catch (renameError) {
       setError(renameError instanceof Error ? renameError.message : String(renameError));
@@ -208,7 +245,7 @@ export function ConnectionsSection({
       );
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(data?.error || "Could not delete the account");
-      if (expanded === connection.id) setExpanded(null);
+      if (editing === connection.id) setEditing(null);
       setMessage("Account deleted.");
       await refresh();
     } catch (removeError) {
@@ -252,8 +289,7 @@ export function ConnectionsSection({
         <div>
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Accounts</h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            One row per client or brand. Name it first, then connect Facebook, Instagram, LinkedIn and
-            YouTube underneath.
+            One row per client or brand. Click Edit to connect Facebook, Instagram, LinkedIn and YouTube.
           </p>
         </div>
         <Button type="button" size="sm" onClick={addConnection} disabled={busy}>
@@ -274,17 +310,11 @@ export function ConnectionsSection({
       )}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <div className="hidden grid-cols-[1.2fr_1.4fr_auto] gap-3 border-b border-slate-200 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:grid">
-          <span>Name</span>
-          <span>Apps connected</span>
-          <span className="text-right">Status</span>
-        </div>
-
         {connections.length === 0 && (
           <div className="px-4 py-8 text-center">
             <p className="text-xs text-slate-500 dark:text-slate-400">
               No accounts yet. Click <span className="font-semibold">Add account</span>, name it, then
-              connect its apps.
+              click Edit to connect its apps.
             </p>
           </div>
         )}
@@ -292,15 +322,14 @@ export function ConnectionsSection({
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {connections.map((connection) => {
             const connected = appCount(connection);
-            const isOpen = expanded === connection.id;
-            const metaUrl = `${baseUrl}/auth/meta?connection=${encodeURIComponent(connection.id)}`;
-            const linkedinUrl = `${baseUrl}/auth/linkedin?connection=${encodeURIComponent(connection.id)}`;
-            const youtubeUrl = `${baseUrl}/auth/youtube?connection=${encodeURIComponent(connection.id)}`;
+            const pending = PLATFORMS.length - connected;
+            const isEditing = editing === connection.id;
+            const id = encodeURIComponent(connection.id);
 
             return (
               <li key={connection.id}>
-                <div className="px-4 py-3 sm:grid sm:grid-cols-[1.2fr_1.4fr_auto] sm:items-center sm:gap-3">
-                  <div className="min-w-0">
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                       {connection.name}
                     </p>
@@ -309,195 +338,135 @@ export function ConnectionsSection({
                       {connection.accounts.length === 1 ? "" : "s"}
                     </p>
                   </div>
-
-                  <div className="mt-2 flex flex-wrap gap-1.5 sm:mt-0">
-                    {PLATFORMS.map((platform) => {
-                      const count = accountsFor(connection, platform.key).length;
-                      return (
-                        <span
-                          key={platform.key}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
-                            count > 0
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
-                          )}
-                          title={count > 0 ? `${count} connected` : "Pending"}
-                        >
-                          {count > 0 ? (
-                            <CheckCircle2 className="h-3 w-3" />
-                          ) : (
-                            <CircleDashed className="h-3 w-3" />
-                          )}
-                          {platform.label}
-                          {count > 1 ? ` (${count})` : ""}
-                        </span>
-                      );
-                    })}
-                  </div>
-
-                  <div className="mt-2 flex items-center gap-2 sm:mt-0 sm:justify-end">
-                    <span
-                      className={cn(
-                        "text-[10px] font-medium",
-                        connected === PLATFORMS.length
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-amber-600 dark:text-amber-400",
-                      )}
-                    >
-                      {connected}/{PLATFORMS.length} connected
+                  <div className="flex items-center gap-3 text-[10px] font-medium">
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3 w-3" />
+                      {connected} connected
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => openConnection(connection)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white"
-                    >
-                      {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-                      Manage
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeConnection(connection)}
-                      className="text-slate-400 transition-colors hover:text-rose-500"
-                      title="Delete account"
-                      aria-label={`Delete ${connection.name}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                      <CircleDashed className="h-3 w-3" />
+                      {pending} pending
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleEdit(connection)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold transition-colors",
+                      isEditing
+                        ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white",
+                    )}
+                  >
+                    {isEditing ? <X className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+                    {isEditing ? "Close" : "Edit"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeConnection(connection)}
+                    className="shrink-0 text-slate-400 transition-colors hover:text-rose-500"
+                    title="Delete account"
+                    aria-label={`Delete ${connection.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
 
-                {isOpen && (
-                  <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/40">
-                    <div className="flex flex-wrap items-end gap-2">
-                      <label className="min-w-[200px] flex-1">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          Account name
-                        </span>
-                        <Input
-                          value={nameDraft}
-                          onChange={(event) => setNameDraft(event.target.value)}
-                          maxLength={80}
-                          className="mt-1 h-8 text-xs"
-                        />
-                      </label>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => renameConnection(connection.id)}
-                        disabled={busy || !nameDraft.trim()}
-                      >
-                        <Pencil className="mr-1.5 h-3 w-3" />
-                        Save name
-                      </Button>
-                    </div>
-
-                    <div className="mt-4 space-y-3">
-                      <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#111726]">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                              Facebook + Instagram
-                            </p>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                              One Meta login connects the Page and its linked Instagram account.
-                            </p>
-                          </div>
-                          <ConnectButton
-                            href={metaUrl}
-                            label={accountsFor(connection, "facebook").length ? "Add another Page" : "Connect Meta"}
-                            disabledReason={
-                              metaConfigured ? undefined : "Save Meta app credentials first"
-                            }
+                {isEditing && (
+                  <div className="border-t border-slate-200 bg-slate-50/80 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/40">
+                    <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]">
+                      <div className="flex flex-wrap items-end gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-800">
+                        <label className="min-w-[200px] flex-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Account name
+                          </span>
+                          <Input
+                            value={nameDraft}
+                            onChange={(event) => setNameDraft(event.target.value)}
+                            maxLength={80}
+                            className="mt-1 h-8 text-xs"
                           />
-                        </div>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {PLATFORMS.slice(0, 2).map((platform) => {
-                            const accounts = accountsFor(connection, platform.key);
-                            return (
-                              <div key={platform.key}>
-                                <p className="mb-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                                  {PLATFORM_LABEL[platform.key]}
-                                </p>
-                                {accounts.length > 0 ? (
-                                  <ul className="space-y-1">
-                                    {accounts.map((account) => (
-                                      <AccountRow
-                                        key={account.id ?? account.accountId}
-                                        account={account}
-                                        onRemove={disconnectAccount}
-                                      />
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <p className="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                                    Pending
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+                        </label>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => renameConnection(connection.id)}
+                          disabled={busy || !nameDraft.trim()}
+                        >
+                          <Pencil className="mr-1.5 h-3 w-3" />
+                          Save name
+                        </Button>
                       </div>
 
-                      {(
-                        [
-                          {
-                            key: "linkedin",
-                            href: linkedinUrl,
-                            ready: linkedinConfigured,
-                            missing: "Set LINKEDIN_CLIENT_ID / SECRET",
-                            hint: "Each LinkedIn member is stored separately.",
-                          },
-                          {
-                            key: "youtube",
-                            href: youtubeUrl,
-                            ready: youtubeConfigured,
-                            missing: "Set YOUTUBE_CLIENT_ID / SECRET",
-                            hint: "Video posts only; connect each Google account separately.",
-                          },
-                        ] as const
-                      ).map((platform) => {
-                        const accounts = accountsFor(connection, platform.key);
-                        return (
-                          <div
-                            key={platform.key}
-                            className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#111726]"
-                          >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                                  {PLATFORM_LABEL[platform.key]}
-                                </p>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                                  {platform.hint}
-                                </p>
-                              </div>
-                              <ConnectButton
-                                href={platform.href}
-                                label={accounts.length ? "Add another" : "Connect"}
-                                disabledReason={platform.ready ? undefined : platform.missing}
+                      <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                        <PlatformGroup
+                          title="Facebook + Instagram"
+                          hint="One Meta login connects the Page and its linked Instagram account."
+                          action={
+                            <ConnectButton
+                              href={`${baseUrl}/auth/meta?connection=${id}`}
+                              label={accountsFor(connection, "facebook").length ? "Add another Page" : "Connect Meta"}
+                              disabledReason={metaConfigured ? undefined : "Save Meta app credentials first"}
+                            />
+                          }
+                        >
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <div>
+                              <p className="mb-1 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                Facebook Page
+                              </p>
+                              <AccountList
+                                accounts={accountsFor(connection, "facebook")}
+                                onRemove={disconnectAccount}
                               />
                             </div>
-                            {accounts.length > 0 ? (
-                              <ul className="mt-3 space-y-1">
-                                {accounts.map((account) => (
-                                  <AccountRow
-                                    key={account.id ?? account.accountId}
-                                    account={account}
-                                    onRemove={disconnectAccount}
-                                  />
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className="mt-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                                Pending
+                            <div>
+                              <p className="mb-1 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                                Instagram
                               </p>
-                            )}
+                              <AccountList
+                                accounts={accountsFor(connection, "instagram")}
+                                onRemove={disconnectAccount}
+                              />
+                            </div>
                           </div>
-                        );
-                      })}
+                        </PlatformGroup>
+
+                        <PlatformGroup
+                          title="LinkedIn"
+                          hint="Each LinkedIn member is stored separately."
+                          action={
+                            <ConnectButton
+                              href={`${baseUrl}/auth/linkedin?connection=${id}`}
+                              label={accountsFor(connection, "linkedin").length ? "Add another" : "Connect"}
+                              disabledReason={linkedinConfigured ? undefined : "Set LINKEDIN_CLIENT_ID / SECRET"}
+                            />
+                          }
+                        >
+                          <AccountList
+                            accounts={accountsFor(connection, "linkedin")}
+                            onRemove={disconnectAccount}
+                          />
+                        </PlatformGroup>
+
+                        <PlatformGroup
+                          title="YouTube"
+                          hint="Video posts only; connect each Google account separately."
+                          action={
+                            <ConnectButton
+                              href={`${baseUrl}/auth/youtube?connection=${id}`}
+                              label={accountsFor(connection, "youtube").length ? "Add another" : "Connect"}
+                              disabledReason={youtubeConfigured ? undefined : "Set YOUTUBE_CLIENT_ID / SECRET"}
+                            />
+                          }
+                        >
+                          <AccountList
+                            accounts={accountsFor(connection, "youtube")}
+                            onRemove={disconnectAccount}
+                          />
+                        </PlatformGroup>
+                      </div>
                     </div>
                   </div>
                 )}
