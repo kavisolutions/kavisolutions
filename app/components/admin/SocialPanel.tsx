@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
-  Briefcase,
   Camera,
   LayoutDashboard,
   ListChecks,
@@ -31,7 +30,6 @@ const TABS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> 
   { key: "posted", label: "Posted", icon: Send },
   { key: "facebook", label: "Facebook", icon: Users },
   { key: "instagram", label: "Instagram", icon: Camera },
-  { key: "linkedin", label: "LinkedIn", icon: Briefcase },
   { key: "youtube", label: "YouTube", icon: Video },
 ];
 
@@ -197,17 +195,17 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-[#0C121E]/60">
+      <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-[#0A101B]">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+              "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors",
               tab === key
-                ? "bg-white text-indigo-700 shadow-sm dark:bg-[#111726] dark:text-indigo-300"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white",
+                ? "bg-gradient-to-r from-indigo-600/20 to-violet-600/20 text-indigo-700 ring-1 ring-inset ring-indigo-500/30 dark:text-indigo-200"
+                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white",
             )}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -245,21 +243,6 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
             "Connect uses the same Facebook OAuth flow as Facebook Page publishing.",
             "If the account is not linked to a Page, the social agent will not save an Instagram account.",
             "Publishing limit is 100 API posts per rolling 24 hours.",
-          ]}
-          refresh={refresh}
-        />
-      )}
-      {tab === "linkedin" && (
-        <PlatformTab
-          state={state}
-          platform="linkedin"
-          title="LinkedIn"
-          connectPlatform="linkedin"
-          description="LinkedIn publishing uses the LinkedIn REST API. Credentials come from the social agent's environment, while account status and posts are shown here."
-          notes={[
-            "The social agent token expires after about 60 days; reconnect when it expires.",
-            "LinkedIn supports text and single-image posts through this integration.",
-            "Profile editing is not available through the API.",
           ]}
           refresh={refresh}
         />
