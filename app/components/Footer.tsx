@@ -126,6 +126,16 @@ export default function Footer() {
                     Admin Portal
                   </Link>
                 </li>
+                <li>
+                  <Link href="/privacy" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                    Terms &amp; Conditions
+                  </Link>
+                </li>
                 <li className="text-xs text-slate-500 dark:text-[#7889A0] pt-1">
                   Private &amp; Confidential
                 </li>
