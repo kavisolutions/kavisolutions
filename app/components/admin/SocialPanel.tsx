@@ -216,9 +216,7 @@ SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
         ))}
       </div>
 
-      {tab === "overview" && (
-        <OverviewTab state={state} refresh={refresh} onOpenQueue={() => setTab("queue")} />
-      )}
+      {tab === "overview" && <OverviewTab state={state} refresh={refresh} />}
       {tab === "queue" && <QueueTab state={state} refresh={refresh} />}
       {tab === "posted" && <PostedTab state={state} />}
       {tab === "facebook" && (

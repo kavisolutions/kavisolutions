@@ -1,24 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  BookOpen,
-  Check,
-  Copy,
-  ExternalLink,
-  Loader2,
-  Save,
-  X,
-} from "lucide-react";
+import { Check, ExternalLink, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { ConnectionsSection } from "./ConnectionsSection";
 import type { AgentState } from "./types";
-import { formatDate, StatCard } from "./ui";
 
 type StepStatus = "done" | "action" | "optional" | "manual";
 
@@ -28,154 +16,31 @@ type SetupStep = {
   description: string;
   bullets?: readonly string[];
   warning?: string;
-  code?: string;
   link?: string;
   linkLabel?: string;
+  code?: string;
 };
 
 function checklistStatus(key: string, state: AgentState): StepStatus {
-  const { settings, setup, stats } = state;
-  if (key === "credentials") {
-    return settings.appId &&
-      settings.secretSet &&
-      (settings.verifiedAt || (setup.facebook && setup.instagram))
-      ? "done"
-      : "action";
-  }
-  if (key === "instagram") return setup.instagram && setup.pageLinked ? "done" : "action";
+  const { settings, setup } = state;
+  if (key === "meta-app") return settings.appId && settings.secretSet ? "done" : "action";
+  if (key === "credentials") return settings.secretSet ? "done" : "action";
+  if (key === "redirect") return settings.redirectUri ? "done" : "action";
+  if (key === "domains") return "manual";
+  if (key === "permissions") return "manual";
+  if (key === "instagram") return setup.pageLinked ? "done" : "action";
   if (key === "connect") return setup.facebook && setup.instagram ? "done" : "action";
-  if (key === "verify") {
-    return setup.facebook && setup.instagram && setup.pageLinked ? "done" : "action";
-  }
+  if (key === "verify") return setup.facebook && setup.instagram ? "done" : "action";
+  if (key === "review") return "manual";
   if (key === "drive") return setup.drive ? "done" : "optional";
-  if (key === "media") return stats.totalMedia > 0 ? "done" : "action";
+  if (key === "media") return state.stats.totalMedia > 0 ? "done" : "action";
   if (key === "scheduler") return setup.schedulerEnabled ? "done" : "action";
   if (key === "telegram") return setup.telegram ? "done" : "optional";
   return "manual";
 }
 
-function AppCredentialCard({
-  title,
-  description,
-  settings,
-  endpoint,
-  refresh,
-}: {
-  title: string;
-  description: string;
-  settings: { clientId: string; secretSet: boolean; source: "ui" | "env" | "none"; redirectUri: string };
-  endpoint: string;
-  refresh: () => Promise<void>;
-}) {
-  const [clientIdDraft, setClientIdDraft] = useState<string | null>(null);
-  const clientId = clientIdDraft ?? settings.clientId ?? "";
-  const [clientSecret, setClientSecret] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ clientId, clientSecret: clientSecret || undefined }),
-      });
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      if (!response.ok) throw new Error(data?.error || "Could not save credentials");
-      setClientSecret("");
-      setClientIdDraft(null);
-      setMessage("Saved.");
-      await refresh();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : String(saveError));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const copyRedirect = async () => {
-    try {
-      await navigator.clipboard.writeText(settings.redirectUri);
-      setMessage("Redirect URI copied.");
-    } catch {
-      setError("Could not copy the redirect URI");
-    }
-  };
-
-  return (
-    <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-      <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800/80">
-        <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">{title}</CardTitle>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-4">
-        <form onSubmit={save} className="space-y-3">
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              Client ID
-            </span>
-            <Input value={clientId} onChange={(event) => setClientIdDraft(event.target.value)} autoComplete="off" />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-              Client Secret
-            </span>
-            <Input
-              value={clientSecret}
-              onChange={(event) => setClientSecret(event.target.value)}
-              type="password"
-              autoComplete="off"
-              placeholder={settings.secretSet ? "Leave blank to keep current" : "Paste client secret"}
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" disabled={saving || !clientId}>
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              Save
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => void copyRedirect()}>
-              <Copy className="h-3.5 w-3.5" /> Redirect URI
-            </Button>
-            <span className="text-[10px] text-slate-500">
-              {settings.secretSet
-                ? `Secret ${settings.source === "ui" ? "saved in admin" : "from env"}`
-                : "Secret not set"}
-            </span>
-          </div>
-        </form>
-        <code className="block truncate rounded-lg bg-slate-50 px-2 py-1 text-[10px] text-slate-500 dark:bg-[#0B101B] dark:text-slate-400">
-          {settings.redirectUri}
-        </code>
-        {message && <p className="text-[11px] text-emerald-600 dark:text-emerald-400">{message}</p>}
-        {error && <p className="text-[11px] text-destructive">{error}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function OverviewTab({
-  state,
-  refresh,
-  onOpenQueue,
-}: {
-  state: AgentState;
-  refresh: () => Promise<void>;
-  onOpenQueue: () => void;
-}) {
+export function OverviewTab({ state, refresh }: { state: AgentState; refresh: () => Promise<void> }) {
   const { settings, setup } = state;
-  const [appIdDraft, setAppIdDraft] = useState<string | null>(null);
-  const [appSecret, setAppSecret] = useState("");
-  const appId = appIdDraft ?? settings.appId ?? "";
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
@@ -193,8 +58,6 @@ export function OverviewTab({
   }, [guideOpen]);
 
   const baseUrl = (state.baseUrl || "https://kavisolutions.in").replace(/\/$/, "");
-  const metaConfigured = Boolean(settings.appId && settings.secretSet);
-  const linkedinConfigured = Boolean(setup.linkedinClient);
   const appDashboard = settings.appId
     ? `https://developers.facebook.com/apps/${encodeURIComponent(settings.appId)}`
     : "https://developers.facebook.com/apps/";
@@ -219,7 +82,7 @@ export function OverviewTab({
       key: "credentials",
       title: "Save App ID and App Secret",
       description:
-        "Copy them from App settings → Basic, paste them in the form, and click Save & verify. The secret is stored encrypted on the social agent.",
+        "Open an account → Edit and paste the Meta App ID and App Secret in the Facebook + Instagram block, then click Save. The secret is stored encrypted on the social agent.",
     },
     {
       key: "redirect",
@@ -280,12 +143,12 @@ export function OverviewTab({
       key: "connect",
       title: "Connect Facebook and Instagram",
       description:
-        "Click Connect Facebook + Instagram, sign in with the Facebook account that manages the Page, and approve every Page and Instagram account.",
+        "Open the client row → Edit → Connect Meta, sign in with the Facebook account that manages the Page, and approve every Page and Instagram account.",
     },
     {
       key: "verify",
       title: "Verify the accounts",
-      description: "The cards above should show the Facebook Page and the Instagram username.",
+      description: "The account row should show 2 connected and the remaining platforms pending.",
     },
     {
       key: "drive",
@@ -320,229 +183,20 @@ export function OverviewTab({
     },
   ];
 
-  const saveCredentials = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch("/api/admin/social/settings/meta", {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ appId, appSecret }),
-      });
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      if (!response.ok) throw new Error(data?.error || "Could not save credentials");
-      setAppSecret("");
-      setAppIdDraft(null);
-      setMessage("Saved and verified with Meta.");
-      await refresh();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : String(saveError));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const copyRedirect = async () => {
-    if (!settings.redirectUri) return;
-    try {
-      await navigator.clipboard.writeText(settings.redirectUri);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setError("Could not copy the redirect URI");
-    }
-  };
-
-  const doneCount = steps.filter((step) => checklistStatus(step.key, state) === "done").length;
-  const actionCount = steps.filter((step) => checklistStatus(step.key, state) === "action").length;
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ConnectionsSection
         connections={state.connections}
         baseUrl={baseUrl}
-        metaConfigured={metaConfigured}
-        linkedinConfigured={linkedinConfigured}
-        youtubeConfigured={Boolean(setup.youtubeClient)}
+        metaAppId={settings.appId}
+        metaSecretSet={settings.secretSet}
+        linkedinClientId={state.linkedinSettings.clientId}
+        linkedinSecretSet={state.linkedinSettings.secretSet}
+        youtubeClientId={state.youtubeSettings.clientId}
+        youtubeSecretSet={state.youtubeSettings.secretSet}
+        onOpenGuide={() => setGuideOpen(true)}
         refresh={refresh}
       />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Scheduled images" value={state.stats.planned} hint="Waiting for their day" />
-        <StatCard label="Pending drafts" value={state.stats.pending} hint="Waiting for approval" />
-        <StatCard label="Published" value={state.stats.published} hint="All time" />
-        <StatCard label="Failed" value={state.stats.failed} hint="Needs attention" />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
-        <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-          <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800/80">
-            <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Meta app credentials
-            </CardTitle>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Saving tests the App ID and App Secret against Meta before storing them encrypted on the
-              social agent.
-            </p>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <form onSubmit={saveCredentials} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    App ID
-                  </span>
-                  <Input
-                    value={appId}
-                    onChange={(event) => setAppIdDraft(event.target.value)}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="123456789012345"
-                    className="border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white dark:placeholder:text-slate-600"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    App Secret
-                  </span>
-                  <Input
-                    value={appSecret}
-                    onChange={(event) => setAppSecret(event.target.value)}
-                    type="password"
-                    autoComplete="off"
-                    placeholder={settings.secretSet ? "Leave blank to keep current" : "Paste App Secret"}
-                    className="border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white dark:placeholder:text-slate-600"
-                  />
-                </label>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="submit"
-                  disabled={saving || !appId}
-                  className="rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-500"
-                >
-                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                  {saving ? "Testing with Meta..." : "Save & verify"}
-                </Button>
-                {message && <span className="text-xs text-emerald-600 dark:text-emerald-300">{message}</span>}
-                {error && <span className="text-xs text-rose-600 dark:text-rose-300">{error}</span>}
-              </div>
-            </form>
-
-            <div className="my-5 h-px bg-slate-200 dark:bg-slate-800" />
-
-            <div>
-              <p className="mb-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                Redirect URI — add this in Meta
-              </p>
-              <div className="flex gap-2">
-                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] text-indigo-700 dark:border-slate-700 dark:bg-[#0B101B] dark:text-indigo-300">
-                  {settings.redirectUri || "—"}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => void copyRedirect()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? "Copied" : "Copy"}
-                </button>
-              </div>
-            </div>
-
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col justify-between rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-          <div>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-                Setup guide
-              </CardTitle>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Step-by-step Meta app, Page, Instagram and calendar setup.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                Open the guide to see what is done, what needs action, and what must be checked manually
-                in Meta.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {doneCount > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                    {doneCount} done
-                  </span>
-                )}
-                {actionCount > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                    {actionCount} action
-                  </span>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setGuideOpen(true)}
-                className="w-full rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                Open setup guide
-              </Button>
-              <Button
-                type="button"
-                onClick={onOpenQueue}
-                className="w-full rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
-              >
-                Go to the queue
-              </Button>
-            </CardContent>
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <AppCredentialCard
-          title="LinkedIn app credentials"
-          description="Used by the Connect button for every LinkedIn member. Stored encrypted on the sidecar."
-          settings={state.linkedinSettings}
-          endpoint="/api/admin/social/settings/linkedin"
-          refresh={refresh}
-        />
-        <AppCredentialCard
-          title="YouTube app credentials"
-          description="Google OAuth client used to connect YouTube channels. Stored encrypted on the sidecar."
-          settings={state.youtubeSettings}
-          endpoint="/api/admin/social/settings/youtube"
-          refresh={refresh}
-        />
-      </div>
-
-      <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800/80">
-          <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-            Permissions requested
-          </CardTitle>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            These scopes are sent when Connect is clicked. All six must be enabled on the app&apos;s
-            use cases; otherwise Meta shows &ldquo;Invalid Scopes&rdquo;.
-          </p>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2 pt-4">
-          {(settings.scopes || []).map((scope) => (
-            <code
-              key={scope}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-600 dark:border-slate-700 dark:bg-[#0B101B] dark:text-slate-300"
-            >
-              {scope}
-            </code>
-          ))}
-        </CardContent>
-      </Card>
 
       {guideOpen && (
         <div
@@ -646,19 +300,19 @@ export function OverviewTab({
                           {step.warning}
                         </p>
                       )}
-                      {"code" in step && step.code && (
+                      {step.code && (
                         <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] text-indigo-700 dark:border-slate-700 dark:bg-[#0B101B] dark:text-indigo-300">
                           {step.code}
                         </code>
                       )}
-                      {"link" in step && step.link && (
+                      {step.link && (
                         <a
                           href={step.link}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200"
                         >
-                          {"linkLabel" in step ? step.linkLabel : "Open"}
+                          {step.linkLabel ?? "Open"}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
@@ -669,12 +323,6 @@ export function OverviewTab({
             </ol>
           </div>
         </div>
-      )}
-
-      {settings.verifiedAt && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-500">
-          Meta credentials last verified {formatDate(settings.verifiedAt)}.
-        </p>
       )}
     </div>
   );
