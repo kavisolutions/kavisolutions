@@ -89,6 +89,38 @@ jobs:
           fi
           cleanup_survey_auth
           trap - EXIT
+
+          # Career is a separate PRIVATE repo, sibling clone. Optional while the
+          # repo/token is new: an inaccessible career repo must not block the
+          # main deploy, and deploy.sh skips a missing career checkout.
+          CAREER_REPO_URL="https://github.com/kavi-solutions/career"
+          CAREER_DIR="/var/www/kavi-career"
+          export CAREER_DIR
+          CAREER_REPO_TOKEN="${CAREER_REPO_TOKEN:-${SURVEY_REPO_TOKEN}}"
+          CAREER_CLONE_URL="https://x-access-token:${CAREER_REPO_TOKEN}@github.com/kavi-solutions/career.git"
+          cleanup_career_auth() {
+            if [ -d "${CAREER_DIR}/.git" ]; then
+              git -C "${CAREER_DIR}" remote set-url origin "${CAREER_REPO_URL}" 2>/dev/null || true
+            fi
+          }
+          if git ls-remote "${CAREER_CLONE_URL}" HEAD >/dev/null 2>&1; then
+            trap cleanup_career_auth EXIT
+            if [ -d "${CAREER_DIR}/.git" ]; then
+              git -C "${CAREER_DIR}" remote set-url origin "${CAREER_CLONE_URL}"
+              git -C "${CAREER_DIR}" fetch --prune --no-tags origin main
+              git -C "${CAREER_DIR}" checkout -B main origin/main
+              git -C "${CAREER_DIR}" reset --hard origin/main
+              git -C "${CAREER_DIR}" clean -fd -e .env -e .env.local -e .env.production
+            else
+              rm -rf "${CAREER_DIR}"
+              git clone --branch main "${CAREER_CLONE_URL}" "${CAREER_DIR}"
+            fi
+            cleanup_career_auth
+            trap - EXIT
+          else
+            echo "WARN: career repo is not accessible (set CAREER_REPO_TOKEN); skipping career sync"
+          fi
+
           rm -rf .next/types .next/dev
 
           bash deploy/deploy.sh --no-pull

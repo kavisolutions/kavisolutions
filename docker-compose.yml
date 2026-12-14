@@ -117,7 +117,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-kavi}:${POSTGRES_PASSWORD:-kavi}@postgres:5432/${POSTGRES_DB:-kavi_solutions}
       BETTER_AUTH_URL: http://localhost:${WEB_PORT:-2600}
       FRONTEND_URL: http://localhost:${WEB_PORT:-2600}
-      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-2600},http://127.0.0.1:${WEB_PORT:-2600}
+      CORS_ALLOWED_ORIGINS: http://localhost:${WEB_PORT:-2600},http://127.0.0.1:${WEB_PORT:-2600},http://localhost:${SURVEY_PORT:-2603},http://127.0.0.1:${SURVEY_PORT:-2603},http://localhost:${CAREER_PORT:-2608},http://localhost:2615
       S3_ENDPOINT: http://minio:9000
       S3_PUBLIC_URL: http://localhost:${MINIO_PORT:-2605}/avatars
       S3_FORCE_PATH_STYLE: "true"
@@ -219,12 +219,38 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Career frontend: separate repo cloned beside this checkout (../career).
+  # It has no API of its own; the browser calls the main API directly (CORS).
+  career:
+    build:
+      context: ${CAREER_DIR:-../career}
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_PORT:-2601}
+    container_name: kavi-solutions-career
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      PORT: "3005"
+    ports:
+      - "${CAREER_PORT:-2608}:3005"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3005/career >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
   web:
     build:
       context: ./app
       args:
         BACKEND_URL: http://api:3200
         SURVEY_SERVICE_URL: http://survey:3004
+        CAREER_SERVICE_URL: http://career:3005
         MINIO_PUBLIC_URL: http://minio:9000
     container_name: kavi-solutions-web
     environment:
@@ -232,6 +258,7 @@ services:
       PORT: "3000"
       BACKEND_URL: http://api:3200
       SURVEY_SERVICE_URL: http://survey:3004
+      CAREER_SERVICE_URL: http://career:3005
       MINIO_PUBLIC_URL: http://minio:9000
     ports:
       - "${WEB_PORT:-2600}:3000"

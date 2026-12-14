@@ -18,6 +18,7 @@ import {
   ArrowRight,
   BookOpen,
   PenTool,
+  Briefcase,
 } from "lucide-react";
 import MobileMenu from "./MobileMenu";
 import NavAuth from "./NavAuth";
@@ -113,6 +114,12 @@ const verticals: VerticalItem[] = [
     page: "survey",
     icon: BarChart3,
     desc: "Field surveys, market research and data",
+  },
+  {
+    label: "Careers",
+    href: "/career",
+    icon: Briefcase,
+    desc: "Open roles across engineering, design and research",
   },
   {
     label: "Financial",

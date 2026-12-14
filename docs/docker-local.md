@@ -16,15 +16,16 @@ MinIO on the host.
 | `minio-init` | `kavi-solutions-minio-init` | — | Creates `avatars` + `certificates` buckets |
 | `api-migrate` | `kavi-solutions-api-migrate` | — | Applies Drizzle migrations once |
 | `social-agent` | `kavi-solutions-social-agent` | `2607` | Optional sidecar |
+| `career` | `kavi-solutions-career` | `2608` | Career frontend (separate repo) |
 
 Local host ports are reserved in one block: **2600–2699**. Do not use another
 project on these ports. Production ports (PM2 + nginx) are different:
 `:3111` web, `:3200` API, `:3201` survey API, `:3004` survey frontend,
-`:3300` social agent.
+`:3005` career frontend, `:3300` social agent.
 
 Auxiliary local stacks use the same block: `api/docker-compose.yml` uses
 `2611` Postgres and `2612` / `2613` MinIO; the standalone survey compose uses
-`2614`.
+`2614`, the standalone career compose uses `2615`.
 
 ## Verified locally
 

@@ -172,7 +172,8 @@ Count: **5 application services** (plus infrastructure dependencies). A "service
 | 2 | Main API | NestJS, `:3200` | `api/` | Shared Postgres, MinIO | Owns auth, content, all core modules, cron, WhatsApp |
 | 3 | Survey API | Same NestJS code, `:3201` | `api/` (2nd PM2 process) | Same Postgres, same MinIO | Isolates Survey uptime from main API restarts; automations disabled |
 | 4 | Survey frontend | Next.js 16, `:3004` | separate repo, cloned beside this checkout | No DB client | Separate deployment; can be released independently |
-| 5 | Social agent | Fastify, `:3300` (localhost only) | `social-agent/` | **Own SQLite** DB | Optional sidecar for scheduled social posts; talks to external platforms |
+| 5 | Career frontend | Next.js 16, `:3005` | separate repo, cloned beside this checkout | No DB client | Public careers UI at `/career`; no API of its own, calls the main API through `/career-api` |
+| 6 | Social agent | Fastify, `:3300` (localhost only) | `social-agent/` | **Own SQLite** DB | Optional sidecar for scheduled social posts; talks to external platforms |
 
 ### 5.1 Infrastructure dependencies
 

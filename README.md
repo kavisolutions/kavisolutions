@@ -117,13 +117,14 @@ cp social-agent/.env.example social-agent/.env   # fill in
 npm run dev:social                               # :2607
 ```
 
-Prefer containers? A full local stack (web, survey frontend, API, Postgres,
-MinIO and optional social-agent) is documented in
+Prefer containers? A full local stack (web, survey and career frontends, API,
+Postgres, MinIO and optional social-agent) is documented in
 [`docs/docker-local.md`](docs/docker-local.md):
 
 ```bash
 git clone https://github.com/kavi-solutions/kavi-survey-research ../survey  # survey frontend, sibling repo
-docker compose up --build                 # web :2600, survey :2603, API :2601
+git clone https://github.com/kavi-solutions/career ../career                # career frontend, sibling repo
+docker compose up --build                 # web :2600, survey :2603, career :2608, API :2601
 ```
 
 Full local/production map: [`docs/ports.md`](docs/ports.md).
@@ -139,6 +140,7 @@ Local host ports are reserved in one block, **2600–2699**:
 | Postgres | `2604` |
 | MinIO API / console | `2605` / `2606` |
 | Social agent | `2607` |
+| Career frontend | `2608` |
 
 Production keeps its own ports (`:3111` web, `:3200` API, `:3201` survey API,
 `:3004` survey, `:3300` social agent); only local defaults changed.
@@ -174,10 +176,10 @@ Actions tab (`workflow_dispatch`).
 On the VPS the deploy does:
 
 1. `git fetch` + `git reset --hard origin/main` (GitHub `main` is the source of truth)
-2. syncs the separate survey repo (latest `main`) into `/var/www/kavi-survey`, beside the main checkout
-3. `npm ci` (falls back to `npm install`) and `npm run build` for API, app and survey
+2. syncs the separate survey repo (latest `main`) into `/var/www/kavi-survey` and the career repo into `/var/www/kavi-career`, beside the main checkout
+3. `npm ci` (falls back to `npm install`) and `npm run build` for API, app, survey and career
 4. `pm2 startOrReload ecosystem.config.js` + `pm2 save`
-5. health checks for `:3200` (main API), `:3201` (survey API), `:3111` (main web) and `:3004/survey` (survey frontend)
+5. health checks for `:3200` (main API), `:3201` (survey API), `:3111` (main web), `:3004/survey` (survey frontend) and `:3005/career` (career frontend)
 
 Before building, `deploy/deploy.sh` pulls the runtime env from Env Manager
 (`kavi-solutions-be/be-production` and `kavi-solutions/fe-production`) and
@@ -185,13 +187,15 @@ writes `api/.env` + `app/.env.production`. Tokens live outside the repo in
 `~/.config/kavi/`; see [`docs/env-manager.md`](docs/env-manager.md). Set
 `ENV_PULL=0` only for an emergency fallback to the existing files.
 
-`deploy/deploy.sh` deploys the main apps, the survey frontend/API and, when
-`social-agent/.env` exists, the social-agent sidecar: it installs, migrates
-(`api/npm run db:migrate`), builds and reloads `kavi-solutions-be` (:3200),
-`kavi-solutions-survey-be` (:3201), the Next.js site `kavi-solutions` (:3111),
-the survey frontend `kavi-survey` (:3004) and `kavi-social-agent` (:3300).
-nginx must have the `/survey` and `/survey-api/` locations from
-`deploy/nginx.conf`; CI does not reload nginx, so install that change once on
+`deploy/deploy.sh` deploys the main apps, the survey frontend/API, the career
+frontend and, when `social-agent/.env` exists, the social-agent sidecar: it
+installs, migrates (`api/npm run db:migrate`), builds and reloads
+`kavi-solutions-be` (:3200), `kavi-solutions-survey-be` (:3201), the Next.js
+site `kavi-solutions` (:3111), the survey frontend `kavi-survey` (:3004), the
+career frontend `kavi-career` (:3005) and `kavi-social-agent` (:3300).
+nginx must have the `/survey`, `/survey-api/`, `/career` and `/career-api/`
+locations from `deploy/nginx.conf`; CI does not reload nginx, so install that
+change once on
 the server with `sudo nginx -t && sudo systemctl reload nginx`. Next.js
 rewrites are baked in at build time, so
 `BACKEND_URL` must be set for the build and the running process; the script
@@ -216,7 +220,7 @@ Files in `deploy/`:
 
 - `deploy/nginx.conf` — Nginx reverse proxy config (HTTP→HTTPS redirect, SSL, gzip, static caching)
 - `deploy/deploy.sh` — one-shot deploy script
-- `app/ecosystem.config.js` — web on port 3111; `api/ecosystem.config.js` — main API :3200 and survey API :3201; `survey/ecosystem.config.js` — survey frontend :3004; `social-agent/ecosystem.config.js` — sidecar :3300
+- `app/ecosystem.config.js` — web on port 3111; `api/ecosystem.config.js` — main API :3200 and survey API :3201; `survey/ecosystem.config.js` — survey frontend :3004; `career/ecosystem.config.js` — career frontend :3005; `social-agent/ecosystem.config.js` — sidecar :3300
 
 ### Steps
 
@@ -252,4 +256,8 @@ Update the `server_name` and cert paths in `deploy/nginx.conf` to match your act
 - The workflow resets the checkout to `origin/main` while preserving runtime
   `.env` files (`.env.production`, `api/.env`) and then runs
   `deploy/deploy.sh --no-pull`, which builds and reloads the main web, main
-  API, survey frontend and survey API PM2 apps
+  API, survey frontend/API and career frontend PM2 apps
+- Career frontend source is cloned to `/var/www/kavi-career` using
+  `CAREER_REPO_TOKEN`; when that secret is unset the workflow reuses
+  `SURVEY_REPO_TOKEN`. If neither can read the private career repo, the deploy
+  logs a warning and skips the career build instead of failing the main site

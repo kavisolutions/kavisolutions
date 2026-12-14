@@ -18,6 +18,10 @@ SURVEY_DIR="${SURVEY_DIR:-${APP_DIR}/../kavi-survey}"
 # Survey is its own repository (kavi-solutions/kavi-survey-research), cloned as
 # a sibling of this checkout: /var/www/kavi-survey next to /var/www/kavi-solutions.
 # The CI workflow keeps that clone in sync before running this script.
+CAREER_DIR="${CAREER_DIR:-${APP_DIR}/../kavi-career}"
+# Career is likewise a separate repository (kavi-solutions/career), cloned as
+# /var/www/kavi-career. It has no API process of its own: the browser calls the
+# main kavi-solutions API through nginx (/career-api -> :3200).
 # Fixed ports: PM2 ecosystem configs and deploy/nginx.conf hardcode these too.
 # Do not allow shell overrides here — the build would bake a BACKEND_URL for a
 # port nothing listens on and the health checks would poll the wrong ports.
@@ -30,6 +34,8 @@ FE_APP="kavi-solutions"
 BE_APP="kavi-solutions-be"
 SURVEY_APP="kavi-survey"
 SURVEY_BE_APP="kavi-solutions-survey-be"
+CAREER_APP="kavi-career"
+CAREER_PORT=3005
 SOCIAL_APP="kavi-social-agent"
 SOCIAL_PORT=3300
 BRANCH="${BRANCH:-main}"
@@ -46,6 +52,7 @@ PULL=1
 # Survey lives outside APP_DIR (separate repo), so it is snapshot separately.
 BUILD_DIRS=(api/dist app/.next)
 SURVEY_BUILD_REL=".next/standalone"
+CAREER_BUILD_REL=".next/standalone"
 BACKUP_ROOT="${TMPDIR:-/tmp}"
 # Old failed deploys left multi-GB kavi-deploy-backup.* directories behind.
 # Deploys are serialized by the GitHub concurrency group, so anything matching
@@ -71,6 +78,10 @@ snapshot_builds() {
     mkdir -p "${BACKUP_DIR}/survey"
     cp -a "${SURVEY_DIR}/${SURVEY_BUILD_REL}" "${BACKUP_DIR}/survey/standalone"
   fi
+  if [ -e "${CAREER_DIR}/${CAREER_BUILD_REL}" ]; then
+    mkdir -p "${BACKUP_DIR}/career"
+    cp -a "${CAREER_DIR}/${CAREER_BUILD_REL}" "${BACKUP_DIR}/career/standalone"
+  fi
 }
 
 restore_builds() {
@@ -89,16 +100,25 @@ restore_builds() {
     mkdir -p "$(dirname "${dest}")"
     cp -a "${BACKUP_DIR}/survey/standalone" "${dest}"
   fi
+  if [ -e "${BACKUP_DIR}/career/standalone" ]; then
+    dest="${CAREER_DIR}/${CAREER_BUILD_REL}"
+    rm -rf "${dest}"
+    mkdir -p "$(dirname "${dest}")"
+    cp -a "${BACKUP_DIR}/career/standalone" "${dest}"
+  fi
 }
 
 rollback() {
   [ "${SWITCHED}" = "1" ] || return 0
   echo "==> Deployment failed after process restart; rolling back previous build"
   restore_builds || true
-  pm2 delete "${FE_APP}" "${BE_APP}" "${SURVEY_APP}" "${SURVEY_BE_APP}" >/dev/null 2>&1 || true
+  pm2 delete "${FE_APP}" "${BE_APP}" "${SURVEY_APP}" "${SURVEY_BE_APP}" "${CAREER_APP}" >/dev/null 2>&1 || true
   (cd "${API_DIR}" && PORT="${BE_PORT}" pm2 start ecosystem.config.js --update-env) || true
   (cd "${FE_DIR}" && PORT="${FE_PORT}" pm2 start ecosystem.config.js --update-env) || true
   (cd "${SURVEY_DIR}" && PORT="${SURVEY_PORT}" pm2 start ecosystem.config.js --update-env) || true
+  if [ -f "${CAREER_DIR}/ecosystem.config.js" ]; then
+    (cd "${CAREER_DIR}" && PORT="${CAREER_PORT}" pm2 start ecosystem.config.js --update-env) || true
+  fi
   pm2 save || true
   SWITCHED=0
 }
@@ -117,6 +137,12 @@ if [ "${PULL}" = "1" ]; then
     echo "==> Pulling latest survey"
     GIT_TERMINAL_PROMPT=0 git -C "${SURVEY_DIR}" pull --ff-only origin "${BRANCH}" \
       || echo "WARN: survey pull failed; building the existing survey checkout"
+  fi
+
+  if [ -d "${CAREER_DIR}/.git" ]; then
+    echo "==> Pulling latest career"
+    GIT_TERMINAL_PROMPT=0 git -C "${CAREER_DIR}" pull --ff-only origin "${BRANCH}" \
+      || echo "WARN: career pull failed; building the existing career checkout"
   fi
 fi
 
@@ -223,6 +249,34 @@ pm2 delete "${SURVEY_APP}" >/dev/null 2>&1 || true
 PORT="${SURVEY_PORT}" pm2 start ecosystem.config.js --update-env
 pm2 save
 
+# ------------------------------------------------------------- career ----
+# Separate frontend served at /career. It has no API process: browser calls go
+# to the main API through nginx at /career-api. Skip cleanly when the sibling
+# clone is absent so a missing optional app never blocks the main deploy.
+CAREER_READY=0
+if [ -f "${CAREER_DIR}/package.json" ]; then
+  echo "==> [career] Installing dependencies"
+  cd "${CAREER_DIR}"
+  npm ci || npm install
+
+  echo "==> [career] Building production bundle"
+  export NEXT_PUBLIC_API_BASE_URL="${CAREER_PUBLIC_API_PATH:-/career-api}"
+  npm run build
+
+  # `output: "standalone"` does not copy these into the standalone directory.
+  rm -rf .next/standalone/.next/static .next/standalone/public
+  cp -a .next/static .next/standalone/.next/static
+  if [ -d public ]; then cp -a public .next/standalone/public; fi
+
+  echo "==> [career] Reloading ${CAREER_APP} on port ${CAREER_PORT}"
+  pm2 delete "${CAREER_APP}" >/dev/null 2>&1 || true
+  PORT="${CAREER_PORT}" pm2 start ecosystem.config.js --update-env
+  pm2 save
+  CAREER_READY=1
+else
+  echo "==> [career] Skipped (${CAREER_DIR} is not cloned)"
+fi
+
 # ---------------------------------------------------------- social agent ----
 # Optional sidecar: image calendar + scheduled captions + publishing.
 # Its runtime config lives in social-agent/.env, which is untracked and
@@ -298,6 +352,20 @@ for attempt in $(seq 1 15); do
   fi
   sleep 2
 done
+
+if [ "${CAREER_READY}" = "1" ]; then
+  for attempt in $(seq 1 15); do
+    if curl -fsS -o /dev/null "http://127.0.0.1:${CAREER_PORT}/career" 2>/dev/null; then
+      echo "    career frontend OK (:${CAREER_PORT})"
+      break
+    fi
+    if [ "${attempt}" = "15" ]; then
+      echo "ERROR: career frontend did not respond on port ${CAREER_PORT}. Check: pm2 logs ${CAREER_APP}"
+      exit 1
+    fi
+    sleep 2
+  done
+fi
 
 if [ "${SOCIAL_READY}" = "1" ]; then
   for attempt in $(seq 1 15); do

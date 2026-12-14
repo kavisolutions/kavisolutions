@@ -6,19 +6,20 @@ import Image from "next/image";
 import { usePageVisibility } from "@/lib/use-page-visibility";
 import type { GatedPage } from "@/lib/public-pages";
 
-const footerServices: { href: string; label: string; page: GatedPage }[] = [
+const footerServices: { href: string; label: string; page?: GatedPage }[] = [
   { href: "/web", label: "Web Development", page: "web" },
   { href: "/mobile", label: "Mobile Products", page: "mobile" },
   { href: "/product", label: "Product Design", page: "product" },
   { href: "/marketing", label: "Growth & SEO", page: "marketing" },
   { href: "/ai-blockchain", label: "AI & Blockchain", page: "aiBlockchain" },
   { href: "/survey", label: "Survey & Research", page: "survey" },
+  { href: "/career", label: "Careers" },
 ];
 
 export default function Footer() {
   const pageVisibility = usePageVisibility();
   const visibleFooterServices = footerServices.filter(
-    (service) => pageVisibility?.[service.page] !== false,
+    (service) => !service.page || pageVisibility?.[service.page] !== false,
   );
 
   return (

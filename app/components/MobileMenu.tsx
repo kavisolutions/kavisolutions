@@ -33,7 +33,7 @@ import type { GatedPage } from "@/lib/public-pages";
 type ServiceLink = {
   href: string;
   label: string;
-  page: GatedPage;
+  page?: GatedPage;
   icon: typeof Globe;
 };
 
@@ -48,6 +48,7 @@ const serviceLinks: ServiceLink[] = [
   { href: "/financial", label: "Financial Services", page: "financial", icon: Layers },
   { href: "/farms", label: "Kavi Farms", page: "farms", icon: Sprout },
   { href: "/gurukulam", label: "Kavi Gurukulam", page: "gurukulam", icon: BookOpen },
+  { href: "/career", label: "Careers", icon: Briefcase },
 ];
 
 const mainLinks = [
@@ -64,7 +65,7 @@ export default function MobileMenu() {
   const [mounted, setMounted] = useState(false);
   const pageVisibility = usePageVisibility();
   const visibleServiceLinks = serviceLinks.filter(
-    (service) => pageVisibility?.[service.page] !== false,
+    (service) => !service.page || pageVisibility?.[service.page] !== false,
   );
 
   useEffect(() => {

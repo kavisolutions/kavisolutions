@@ -21,6 +21,14 @@ const surveyUrl = (
   (process.env.NODE_ENV === "development" ? "http://localhost:2603" : "")
 ).replace(/\/+$/, "");
 
+/* `/career` is owned by the standalone kavi-career app. Production nginx
+   proxies it before Next.js; locally and in Docker the main app proxies it so
+   the public URL stays the same. */
+const careerUrl = (
+  process.env.CAREER_SERVICE_URL ??
+  (process.env.NODE_ENV === "development" ? "http://localhost:2608" : "")
+).replace(/\/+$/, "");
+
 /* Browser-visible uploads use same-origin /avatars paths. Production nginx
    serves that location; local/dev and Docker use this rewrite to reach MinIO. */
 const minioUrl = (
@@ -42,6 +50,13 @@ const nextConfig: NextConfig = {
       beforeFiles.push(
         { source: "/survey", destination: `${surveyUrl}/survey` },
         { source: "/survey/:path*", destination: `${surveyUrl}/survey/:path*` },
+      );
+    }
+
+    if (careerUrl) {
+      beforeFiles.push(
+        { source: "/career", destination: `${careerUrl}/career` },
+        { source: "/career/:path*", destination: `${careerUrl}/career/:path*` },
       );
     }
 
