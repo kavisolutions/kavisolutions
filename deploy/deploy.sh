@@ -14,7 +14,10 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_DIR="${APP_DIR}/api"
 FE_DIR="${APP_DIR}/app"
-SURVEY_DIR="${APP_DIR}/survey"
+SURVEY_DIR="${SURVEY_DIR:-${APP_DIR}/../kavi-survey}"
+# Survey is its own repository (kavi-solutions/kavi-survey-research), cloned as
+# a sibling of this checkout: /var/www/kavi-survey next to /var/www/kavi-solutions.
+# The CI workflow keeps that clone in sync before running this script.
 # Fixed ports: PM2 ecosystem configs and deploy/nginx.conf hardcode these too.
 # Do not allow shell overrides here — the build would bake a BACKEND_URL for a
 # port nothing listens on and the health checks would poll the wrong ports.
@@ -40,7 +43,9 @@ PULL=1
 # Survey runs from .next/standalone, so backing up the whole survey/.next
 # duplicates the standalone output plus build cache. That copy is large enough
 # to exhaust /tmp quotas on a full VPS. Back up only the runtime directory.
-BUILD_DIRS=(api/dist app/.next survey/.next/standalone)
+# Survey lives outside APP_DIR (separate repo), so it is snapshot separately.
+BUILD_DIRS=(api/dist app/.next)
+SURVEY_BUILD_REL=".next/standalone"
 BACKUP_ROOT="${TMPDIR:-/tmp}"
 # Old failed deploys left multi-GB kavi-deploy-backup.* directories behind.
 # Deploys are serialized by the GitHub concurrency group, so anything matching
@@ -62,6 +67,10 @@ snapshot_builds() {
       cp -a "${src}" "${BACKUP_DIR}/${rel}"
     fi
   done
+  if [ -e "${SURVEY_DIR}/${SURVEY_BUILD_REL}" ]; then
+    mkdir -p "${BACKUP_DIR}/survey"
+    cp -a "${SURVEY_DIR}/${SURVEY_BUILD_REL}" "${BACKUP_DIR}/survey/standalone"
+  fi
 }
 
 restore_builds() {
@@ -74,6 +83,12 @@ restore_builds() {
       cp -a "${BACKUP_DIR}/${rel}" "${dest}"
     fi
   done
+  if [ -e "${BACKUP_DIR}/survey/standalone" ]; then
+    dest="${SURVEY_DIR}/${SURVEY_BUILD_REL}"
+    rm -rf "${dest}"
+    mkdir -p "$(dirname "${dest}")"
+    cp -a "${BACKUP_DIR}/survey/standalone" "${dest}"
+  fi
 }
 
 rollback() {
@@ -95,32 +110,13 @@ snapshot_builds
 if [ "${PULL}" = "1" ]; then
   echo "==> Pulling latest ${BRANCH}"
   git pull --ff-only origin "${BRANCH}"
-fi
 
-if [ -f .gitmodules ]; then
-  echo "==> Syncing submodules"
-  git submodule sync --recursive
-
-  # CI exports a read token for the private survey submodule.
-  if [ -n "${SURVEY_REPO_TOKEN:-}" ]; then
-    SURVEY_REPO_URL="https://github.com/kavi-solutions/kavi-survey-research"
-    SURVEY_AUTH_URL="https://x-access-token:${SURVEY_REPO_TOKEN}@github.com/kavi-solutions/kavi-survey-research.git"
-    cleanup_survey_auth() {
-      git config submodule.survey.url "${SURVEY_REPO_URL}" 2>/dev/null || true
-      if [ -e survey/.git ]; then
-        git -C survey remote set-url origin "${SURVEY_REPO_URL}" 2>/dev/null || true
-      fi
-    }
-    trap cleanup_survey_auth EXIT
-    if [ -e survey/.git ]; then
-      git -C survey remote set-url origin "${SURVEY_AUTH_URL}"
-    fi
-    git config submodule.survey.url "${SURVEY_AUTH_URL}"
-    GIT_TERMINAL_PROMPT=0 git submodule update --init --recursive
-    cleanup_survey_auth
-    trap - EXIT
-  else
-    git submodule update --init --recursive
+  # Survey is a separate private repo. Best effort: CI passes --no-pull and
+  # syncs it itself; a manual run without credentials keeps the current clone.
+  if [ -d "${SURVEY_DIR}/.git" ]; then
+    echo "==> Pulling latest survey"
+    GIT_TERMINAL_PROMPT=0 git -C "${SURVEY_DIR}" pull --ff-only origin "${BRANCH}" \
+      || echo "WARN: survey pull failed; building the existing survey checkout"
   fi
 fi
 
@@ -201,7 +197,8 @@ pm2 save
 # Separate frontend, own API process (same codebase/database). Browser calls
 # use the same-origin /survey-api path handled by nginx.
 if [ ! -f "${SURVEY_DIR}/package.json" ]; then
-  echo "ERROR: survey frontend is missing. Run: git submodule update --init --recursive"
+  echo "ERROR: survey frontend is missing at ${SURVEY_DIR}."
+  echo "       Clone it: git clone https://github.com/kavi-solutions/kavi-survey-research ${SURVEY_DIR}"
   exit 1
 fi
 

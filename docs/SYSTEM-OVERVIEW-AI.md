@@ -85,9 +85,9 @@ services:
     status: live
     port: 3004
     process: kavi-survey
-    code: survey/
-    git: "git submodule -> https://github.com/kavi-solutions/kavi-survey-research"
-    pinned_sha_source: "git ls-tree HEAD survey during deploy"
+    code: ../kavi-survey (separate repo kavi-solutions/kavi-survey-research)
+    git: "https://github.com/kavi-solutions/kavi-survey-research"
+    version_source: "latest origin/main at deploy time"
     stack: [Next.js 16, React 19, Tailwind CSS 4]
     basePath: /survey
     database: none         # no DB client in this codebase
@@ -505,14 +505,14 @@ ci:
   vars: {DEPLOY_HOST: 129.225.126.53, DEPLOY_USER: ubuntu}
   steps:
     - "configure pinned SSH known_hosts from DEPLOY_HOST_KEY"
-    - "rewrite survey submodule URL with SURVEY_REPO_TOKEN"
+    - "rewrite survey repo URL with SURVEY_REPO_TOKEN"
     - "git fetch --prune origin main (no submodule recursion)"
     - "git clean -fd preserving .env* and social-agent/data"
     - "git reset --hard origin/main"
-    - "checkout pinned survey SHA"
-    - "deploy/deploy.sh --no-pull"
+    - "clone or fast-forward /var/www/kavi-survey to latest main"
+    - "deploy/deploy.sh --no-pull (SURVEY_DIR=/var/www/kavi-survey)"
 deploy_sh:
-  rollback: "snapshot api/dist, app/.next, survey/.next; restore + PM2 restart on failure"
+  rollback: "snapshot api/dist, app/.next, survey .next/standalone; restore + PM2 restart on failure"
   env_pull: "Env Manager production (kavi-solutions-be/be-production, kavi-solutions/fe-production)"
   emergency_fallback: "ENV_PULL=0 uses existing files"
   builds:

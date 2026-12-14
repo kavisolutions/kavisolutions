@@ -122,7 +122,7 @@ MinIO and optional social-agent) is documented in
 [`docs/docker-local.md`](docs/docker-local.md):
 
 ```bash
-git submodule update --init --recursive   # survey frontend
+git clone https://github.com/kavi-solutions/kavi-survey-research ../survey  # survey frontend, sibling repo
 docker compose up --build                 # web :2600, survey :2603, API :2601
 ```
 
@@ -174,7 +174,7 @@ Actions tab (`workflow_dispatch`).
 On the VPS the deploy does:
 
 1. `git fetch` + `git reset --hard origin/main` (GitHub `main` is the source of truth)
-2. `git submodule update --init --recursive` for the survey frontend
+2. syncs the separate survey repo (latest `main`) into `/var/www/kavi-survey`, beside the main checkout
 3. `npm ci` (falls back to `npm install`) and `npm run build` for API, app and survey
 4. `pm2 startOrReload ecosystem.config.js` + `pm2 save`
 5. health checks for `:3200` (main API), `:3201` (survey API), `:3111` (main web) and `:3004/survey` (survey frontend)

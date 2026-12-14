@@ -186,9 +186,11 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Survey frontend lives in its own repository, cloned next to this checkout
+  # (../survey). Override with SURVEY_DIR when it is elsewhere.
   survey:
     build:
-      context: ./survey
+      context: ${SURVEY_DIR:-../survey}
       args:
         NEXT_PUBLIC_API_BASE_URL: ${SURVEY_PUBLIC_API_URL:-http://localhost:2602}
         NEXT_PUBLIC_APP_URL: ${SURVEY_AUTH_PUBLIC_URL:-http://localhost:2600}

@@ -61,8 +61,9 @@ in production.
 
 ## Production auto-deploy
 
-A push to `main` runs `.github/workflows/deploy.yml`, which updates the `survey`
-submodule and calls `deploy/deploy.sh` on the VPS. That script:
+A push to `main` runs `.github/workflows/deploy.yml`, which syncs the separate
+survey repo (`kavi-solutions/kavi-survey-research`, cloned at
+`/var/www/kavi-survey`) and calls `deploy/deploy.sh` on the VPS. That script:
 
 1. builds the shared API once and starts two PM2 processes:
    `kavi-solutions-be` (:3200) and `kavi-solutions-survey-be` (:3201);
@@ -87,7 +88,7 @@ browser calls stay same-origin and bypass the main web process.
 | `survey_content` | Shared NestJS code | `api/src/modules/survey` |
 | `survey_enquiries` | Shared NestJS code | `api/src/modules/survey` |
 | `surveyors` registry | Shared NestJS code | `api/src/modules/surveyors` |
-| Page rendering | Survey frontend | `survey/` submodule |
+| Page rendering | Survey frontend | separate repo, cloned at `../kavi-survey` |
 
 Both API containers run the same Drizzle migrations. Only `api-migrate` writes
 schema changes; both API processes read/write the same tables.
@@ -193,7 +194,7 @@ and the first saved service creates the content row.
 ## Local Docker
 
 ```bash
-git submodule update --init --recursive
+git clone https://github.com/kavi-solutions/kavi-survey-research ../survey
 docker compose up -d --build
 ```
 
