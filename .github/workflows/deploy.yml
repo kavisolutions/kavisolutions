@@ -34,11 +34,14 @@ jobs:
           set -euo pipefail
           cd /var/www/kavi-solutions
 
-          # The survey repo is PRIVATE. Normalise its URLs to the current token
-          # BEFORE any git command that may recurse into submodules: a stale
-          # token URL left by a previous failed run makes git prompt for
-          # credentials and aborts the whole deploy. Always clean it up after.
+          # Survey is a separate PRIVATE repo, cloned beside this checkout
+          # (/var/www/kavi-survey). Normalise its URL to the current token BEFORE
+          # any git command: a stale token URL left by a previous failed run
+          # makes git prompt for credentials and aborts the whole deploy. Always
+          # clean it up after.
           SURVEY_REPO_URL="https://github.com/kavi-solutions/kavi-survey-research"
+          SURVEY_DIR="/var/www/kavi-survey"
+          export SURVEY_DIR
           export SURVEY_REPO_TOKEN='${{ secrets.SURVEY_REPO_TOKEN }}'
           if [ -z "${SURVEY_REPO_TOKEN}" ]; then
             echo "ERROR: SURVEY_REPO_TOKEN is not set"
@@ -46,17 +49,12 @@ jobs:
           fi
           SURVEY_CLONE_URL="https://x-access-token:${SURVEY_REPO_TOKEN}@github.com/kavi-solutions/kavi-survey-research.git"
           cleanup_survey_auth() {
-            git config submodule.survey.url "${SURVEY_REPO_URL}" 2>/dev/null || true
-            if [ -e survey/.git ]; then
-              git -C survey remote set-url origin "${SURVEY_REPO_URL}" 2>/dev/null || true
+            if [ -d "${SURVEY_DIR}/.git" ]; then
+              git -C "${SURVEY_DIR}" remote set-url origin "${SURVEY_REPO_URL}" 2>/dev/null || true
             fi
           }
           trap cleanup_survey_auth EXIT
           export GIT_TERMINAL_PROMPT=0
-          git config submodule.survey.url "${SURVEY_CLONE_URL}"
-          if [ -e survey/.git ]; then
-            git -C survey remote set-url origin "${SURVEY_CLONE_URL}"
-          fi
 
           if ! git ls-remote "${SURVEY_CLONE_URL}" HEAD >/dev/null; then
             echo "ERROR: cannot access the survey repository"
@@ -65,24 +63,64 @@ jobs:
 
           # Preserve untracked runtime config (.env files) while syncing sources.
           git -c fetch.recurseSubmodules=no fetch --prune origin main
-          git clean -fd -e .env -e .env.local -e .env.production -e api/.env -e app/.env -e app/.env.local -e app/.env.production -e survey/.env -e survey/.env.local -e survey/.env.production -e social-agent/.env -e social-agent/data
+          git clean -fd -e .env -e .env.local -e .env.production -e api/.env -e app/.env -e app/.env.local -e app/.env.production -e social-agent/.env -e social-agent/data
           mkdir -p app
           if [ -f .env.production ] && [ ! -f app/.env.production ]; then cp .env.production app/.env.production; fi
 
           git reset --hard origin/main
-          SURVEY_TARGET="$(git ls-tree HEAD survey | awk '{print $3}')"
-          if [ -e survey/.git ]; then
-            git -C survey remote set-url origin "${SURVEY_CLONE_URL}"
-            git -C survey fetch --no-tags origin main
-            git -C survey checkout --detach "${SURVEY_TARGET}"
+
+          # One-time migration from the old layout where survey was a submodule
+          # of this repo. Remove the stale nested checkout and its admin data.
+          if [ -z "$(git ls-files survey)" ]; then
+            rm -rf survey .git/modules/survey
+          fi
+
+          # Survey keeps its own history and deploys from latest main, in sync
+          # with the main repo checkout that runs this deploy.
+          if [ -d "${SURVEY_DIR}/.git" ]; then
+            git -C "${SURVEY_DIR}" remote set-url origin "${SURVEY_CLONE_URL}"
+            git -C "${SURVEY_DIR}" fetch --prune --no-tags origin main
+            git -C "${SURVEY_DIR}" checkout -B main origin/main
+            git -C "${SURVEY_DIR}" reset --hard origin/main
+            git -C "${SURVEY_DIR}" clean -fd -e .env -e .env.local -e .env.production
           else
-            git config submodule.survey.url "${SURVEY_CLONE_URL}"
-            git submodule update --init --recursive
+            rm -rf "${SURVEY_DIR}"
+            git clone --branch main "${SURVEY_CLONE_URL}" "${SURVEY_DIR}"
           fi
           cleanup_survey_auth
           trap - EXIT
-          # Keep the token exported: deploy.sh --no-pull still syncs submodules
-          # and may need auth if the submodule checkout needs refreshing.
+
+          # Career is a separate PRIVATE repo, sibling clone. Optional while the
+          # repo/token is new: an inaccessible career repo must not block the
+          # main deploy, and deploy.sh skips a missing career checkout.
+          CAREER_REPO_URL="https://github.com/kavi-solutions/career"
+          CAREER_DIR="/var/www/kavi-career"
+          export CAREER_DIR
+          CAREER_REPO_TOKEN="${CAREER_REPO_TOKEN:-${SURVEY_REPO_TOKEN}}"
+          CAREER_CLONE_URL="https://x-access-token:${CAREER_REPO_TOKEN}@github.com/kavi-solutions/career.git"
+          cleanup_career_auth() {
+            if [ -d "${CAREER_DIR}/.git" ]; then
+              git -C "${CAREER_DIR}" remote set-url origin "${CAREER_REPO_URL}" 2>/dev/null || true
+            fi
+          }
+          if git ls-remote "${CAREER_CLONE_URL}" HEAD >/dev/null 2>&1; then
+            trap cleanup_career_auth EXIT
+            if [ -d "${CAREER_DIR}/.git" ]; then
+              git -C "${CAREER_DIR}" remote set-url origin "${CAREER_CLONE_URL}"
+              git -C "${CAREER_DIR}" fetch --prune --no-tags origin main
+              git -C "${CAREER_DIR}" checkout -B main origin/main
+              git -C "${CAREER_DIR}" reset --hard origin/main
+              git -C "${CAREER_DIR}" clean -fd -e .env -e .env.local -e .env.production
+            else
+              rm -rf "${CAREER_DIR}"
+              git clone --branch main "${CAREER_CLONE_URL}" "${CAREER_DIR}"
+            fi
+            cleanup_career_auth
+            trap - EXIT
+          else
+            echo "WARN: career repo is not accessible (set CAREER_REPO_TOKEN); skipping career sync"
+          fi
+
           rm -rf .next/types .next/dev
 
           bash deploy/deploy.sh --no-pull

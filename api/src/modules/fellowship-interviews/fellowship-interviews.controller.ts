@@ -19,7 +19,7 @@ import {
   sendFellowshipInterviewCandidateEmail,
   sendFellowshipInterviewerEmail,
 } from "@/_shared/mailer";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -51,6 +51,7 @@ export class FellowshipInterviewsController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(@Query("applicationId") applicationId?: string) {
     return this.service.list({ applicationId });
@@ -58,6 +59,7 @@ export class FellowshipInterviewsController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async create(
     @Body() body: CreateFellowshipInterviewDto,
@@ -120,6 +122,7 @@ export class FellowshipInterviewsController {
 
   @Patch(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async update(
     @Param("id") id: string,
@@ -196,6 +199,7 @@ export class FellowshipInterviewsController {
 
   @Post(":id/scorecard")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async scorecard(
     @Param("id") id: string,
@@ -218,6 +222,7 @@ export class FellowshipInterviewsController {
 
   @Patch(":id/panel")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async updatePanel(
     @Param("id") id: string,
@@ -250,6 +255,7 @@ export class FellowshipInterviewsController {
 
   @Post(":id/panel/:panelId/rotate")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async rotateToken(
     @Param("id") id: string,
@@ -284,6 +290,7 @@ export class FellowshipInterviewsController {
 
   @Post(":id/panel/:panelId/revoke")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async revokeToken(
     @Param("id") id: string,
@@ -303,6 +310,7 @@ export class FellowshipInterviewsController {
 
   @Post(":id/panel/:panelId/resend")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async resendPanel(
     @Param("panelId") panelId: string,
@@ -327,6 +335,7 @@ export class FellowshipInterviewsController {
 
   @Get("reminders/upcoming")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async upcomingReminders() {
     return this.service.upcomingReminders(48);
@@ -334,6 +343,7 @@ export class FellowshipInterviewsController {
 
   @Post("reminders/run")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async runReminders(@CurrentUser() user: SessionUser | null) {
     const { interviews } = await this.service.upcomingReminders(48);

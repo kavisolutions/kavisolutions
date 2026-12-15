@@ -14,7 +14,14 @@ set -euo pipefail
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_DIR="${APP_DIR}/api"
 FE_DIR="${APP_DIR}/app"
-SURVEY_DIR="${APP_DIR}/survey"
+SURVEY_DIR="${SURVEY_DIR:-${APP_DIR}/../kavi-survey}"
+# Survey is its own repository (kavi-solutions/kavi-survey-research), cloned as
+# a sibling of this checkout: /var/www/kavi-survey next to /var/www/kavi-solutions.
+# The CI workflow keeps that clone in sync before running this script.
+CAREER_DIR="${CAREER_DIR:-${APP_DIR}/../kavi-career}"
+# Career is likewise a separate repository (kavi-solutions/career), cloned as
+# /var/www/kavi-career. It has no API process of its own: the browser calls the
+# main kavi-solutions API through nginx (/career-api -> :3200).
 # Fixed ports: PM2 ecosystem configs and deploy/nginx.conf hardcode these too.
 # Do not allow shell overrides here — the build would bake a BACKEND_URL for a
 # port nothing listens on and the health checks would poll the wrong ports.
@@ -27,6 +34,8 @@ FE_APP="kavi-solutions"
 BE_APP="kavi-solutions-be"
 SURVEY_APP="kavi-survey"
 SURVEY_BE_APP="kavi-solutions-survey-be"
+CAREER_APP="kavi-career"
+CAREER_PORT=3005
 SOCIAL_APP="kavi-social-agent"
 SOCIAL_PORT=3300
 BRANCH="${BRANCH:-main}"
@@ -36,9 +45,25 @@ PULL=1
 # Snapshot the current build output once, before any build overwrites it. If a
 # later step fails after processes have been switched, we restore these bytes
 # and restart PM2 instead of leaving a half-deployed site online.
-BUILD_DIRS=(api/dist app/.next survey/.next)
-BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/kavi-deploy-backup.XXXXXX")"
+#
+# Survey runs from .next/standalone, so backing up the whole survey/.next
+# duplicates the standalone output plus build cache. That copy is large enough
+# to exhaust /tmp quotas on a full VPS. Back up only the runtime directory.
+# Survey lives outside APP_DIR (separate repo), so it is snapshot separately.
+BUILD_DIRS=(api/dist app/.next)
+SURVEY_BUILD_REL=".next/standalone"
+CAREER_BUILD_REL=".next/standalone"
+BACKUP_ROOT="${TMPDIR:-/tmp}"
+# Old failed deploys left multi-GB kavi-deploy-backup.* directories behind.
+# Deploys are serialized by the GitHub concurrency group, so anything matching
+# this prefix before we start is stale.
+find "${BACKUP_ROOT}" -maxdepth 1 -type d -name 'kavi-deploy-backup.*' -exec rm -rf {} + 2>/dev/null || true
+BACKUP_DIR="$(mktemp -d "${BACKUP_ROOT}/kavi-deploy-backup.XXXXXX")"
 SWITCHED=0
+
+cleanup_backup() {
+  rm -rf "${BACKUP_DIR}" 2>/dev/null || true
+}
 
 snapshot_builds() {
   local rel src
@@ -49,6 +74,14 @@ snapshot_builds() {
       cp -a "${src}" "${BACKUP_DIR}/${rel}"
     fi
   done
+  if [ -e "${SURVEY_DIR}/${SURVEY_BUILD_REL}" ]; then
+    mkdir -p "${BACKUP_DIR}/survey"
+    cp -a "${SURVEY_DIR}/${SURVEY_BUILD_REL}" "${BACKUP_DIR}/survey/standalone"
+  fi
+  if [ -e "${CAREER_DIR}/${CAREER_BUILD_REL}" ]; then
+    mkdir -p "${BACKUP_DIR}/career"
+    cp -a "${CAREER_DIR}/${CAREER_BUILD_REL}" "${BACKUP_DIR}/career/standalone"
+  fi
 }
 
 restore_builds() {
@@ -61,16 +94,31 @@ restore_builds() {
       cp -a "${BACKUP_DIR}/${rel}" "${dest}"
     fi
   done
+  if [ -e "${BACKUP_DIR}/survey/standalone" ]; then
+    dest="${SURVEY_DIR}/${SURVEY_BUILD_REL}"
+    rm -rf "${dest}"
+    mkdir -p "$(dirname "${dest}")"
+    cp -a "${BACKUP_DIR}/survey/standalone" "${dest}"
+  fi
+  if [ -e "${BACKUP_DIR}/career/standalone" ]; then
+    dest="${CAREER_DIR}/${CAREER_BUILD_REL}"
+    rm -rf "${dest}"
+    mkdir -p "$(dirname "${dest}")"
+    cp -a "${BACKUP_DIR}/career/standalone" "${dest}"
+  fi
 }
 
 rollback() {
   [ "${SWITCHED}" = "1" ] || return 0
   echo "==> Deployment failed after process restart; rolling back previous build"
   restore_builds || true
-  pm2 delete "${FE_APP}" "${BE_APP}" "${SURVEY_APP}" "${SURVEY_BE_APP}" >/dev/null 2>&1 || true
+  pm2 delete "${FE_APP}" "${BE_APP}" "${SURVEY_APP}" "${SURVEY_BE_APP}" "${CAREER_APP}" >/dev/null 2>&1 || true
   (cd "${API_DIR}" && PORT="${BE_PORT}" pm2 start ecosystem.config.js --update-env) || true
   (cd "${FE_DIR}" && PORT="${FE_PORT}" pm2 start ecosystem.config.js --update-env) || true
   (cd "${SURVEY_DIR}" && PORT="${SURVEY_PORT}" pm2 start ecosystem.config.js --update-env) || true
+  if [ -f "${CAREER_DIR}/ecosystem.config.js" ]; then
+    (cd "${CAREER_DIR}" && PORT="${CAREER_PORT}" pm2 start ecosystem.config.js --update-env) || true
+  fi
   pm2 save || true
   SWITCHED=0
 }
@@ -82,32 +130,19 @@ snapshot_builds
 if [ "${PULL}" = "1" ]; then
   echo "==> Pulling latest ${BRANCH}"
   git pull --ff-only origin "${BRANCH}"
-fi
 
-if [ -f .gitmodules ]; then
-  echo "==> Syncing submodules"
-  git submodule sync --recursive
+  # Survey is a separate private repo. Best effort: CI passes --no-pull and
+  # syncs it itself; a manual run without credentials keeps the current clone.
+  if [ -d "${SURVEY_DIR}/.git" ]; then
+    echo "==> Pulling latest survey"
+    GIT_TERMINAL_PROMPT=0 git -C "${SURVEY_DIR}" pull --ff-only origin "${BRANCH}" \
+      || echo "WARN: survey pull failed; building the existing survey checkout"
+  fi
 
-  # CI exports a read token for the private survey submodule.
-  if [ -n "${SURVEY_REPO_TOKEN:-}" ]; then
-    SURVEY_REPO_URL="https://github.com/kavi-solutions/kavi-survey-research"
-    SURVEY_AUTH_URL="https://x-access-token:${SURVEY_REPO_TOKEN}@github.com/kavi-solutions/kavi-survey-research.git"
-    cleanup_survey_auth() {
-      git config submodule.survey.url "${SURVEY_REPO_URL}" 2>/dev/null || true
-      if [ -e survey/.git ]; then
-        git -C survey remote set-url origin "${SURVEY_REPO_URL}" 2>/dev/null || true
-      fi
-    }
-    trap cleanup_survey_auth EXIT
-    if [ -e survey/.git ]; then
-      git -C survey remote set-url origin "${SURVEY_AUTH_URL}"
-    fi
-    git config submodule.survey.url "${SURVEY_AUTH_URL}"
-    GIT_TERMINAL_PROMPT=0 git submodule update --init --recursive
-    cleanup_survey_auth
-    trap - EXIT
-  else
-    git submodule update --init --recursive
+  if [ -d "${CAREER_DIR}/.git" ]; then
+    echo "==> Pulling latest career"
+    GIT_TERMINAL_PROMPT=0 git -C "${CAREER_DIR}" pull --ff-only origin "${BRANCH}" \
+      || echo "WARN: career pull failed; building the existing career checkout"
   fi
 fi
 
@@ -122,6 +157,23 @@ if [ "${ENV_PULL}" = "1" ]; then
   "${APP_DIR}/scripts/env-manager.sh" pull production
 else
   echo "==> Env Manager pull skipped (ENV_PULL=0)"
+fi
+
+# The social-agent sidecar is not stored in Env Manager yet, so the API bridge
+# must be synced from the sidecar's local .env after the pull. Otherwise the
+# next deploy would drop SOCIAL_AGENT_URL/ADMIN_TOKEN from api/.env.
+SOCIAL_ENV_FILE="${APP_DIR}/social-agent/.env"
+if [ -f "${SOCIAL_ENV_FILE}" ]; then
+  SOCIAL_ADMIN_TOKEN="$(sed -n 's/^ADMIN_TOKEN=//p' "${SOCIAL_ENV_FILE}" | head -n1)"
+  if [ -n "${SOCIAL_ADMIN_TOKEN}" ]; then
+    SOCIAL_ENV_TMP="$(mktemp)"
+    grep -v -E '^SOCIAL_AGENT_(URL|ADMIN_TOKEN)=' "${API_DIR}/.env" > "${SOCIAL_ENV_TMP}" || true
+    printf 'SOCIAL_AGENT_URL=http://127.0.0.1:%s\nSOCIAL_AGENT_ADMIN_TOKEN=%s\n' \
+      "${SOCIAL_PORT}" "${SOCIAL_ADMIN_TOKEN}" >> "${SOCIAL_ENV_TMP}"
+    install -m 600 "${SOCIAL_ENV_TMP}" "${API_DIR}/.env"
+    rm -f "${SOCIAL_ENV_TMP}"
+    echo "==> [social] Synced API bridge from social-agent/.env"
+  fi
 fi
 
 if ! command -v pm2 >/dev/null 2>&1; then
@@ -171,7 +223,8 @@ pm2 save
 # Separate frontend, own API process (same codebase/database). Browser calls
 # use the same-origin /survey-api path handled by nginx.
 if [ ! -f "${SURVEY_DIR}/package.json" ]; then
-  echo "ERROR: survey frontend is missing. Run: git submodule update --init --recursive"
+  echo "ERROR: survey frontend is missing at ${SURVEY_DIR}."
+  echo "       Clone it: git clone https://github.com/kavi-solutions/kavi-survey-research ${SURVEY_DIR}"
   exit 1
 fi
 
@@ -196,6 +249,34 @@ pm2 delete "${SURVEY_APP}" >/dev/null 2>&1 || true
 PORT="${SURVEY_PORT}" pm2 start ecosystem.config.js --update-env
 pm2 save
 
+# ------------------------------------------------------------- career ----
+# Separate frontend served at /career. It has no API process: browser calls go
+# to the main API through nginx at /career-api. Skip cleanly when the sibling
+# clone is absent so a missing optional app never blocks the main deploy.
+CAREER_READY=0
+if [ -f "${CAREER_DIR}/package.json" ]; then
+  echo "==> [career] Installing dependencies"
+  cd "${CAREER_DIR}"
+  npm ci || npm install
+
+  echo "==> [career] Building production bundle"
+  export NEXT_PUBLIC_API_BASE_URL="${CAREER_PUBLIC_API_PATH:-/career-api}"
+  npm run build
+
+  # `output: "standalone"` does not copy these into the standalone directory.
+  rm -rf .next/standalone/.next/static .next/standalone/public
+  cp -a .next/static .next/standalone/.next/static
+  if [ -d public ]; then cp -a public .next/standalone/public; fi
+
+  echo "==> [career] Reloading ${CAREER_APP} on port ${CAREER_PORT}"
+  pm2 delete "${CAREER_APP}" >/dev/null 2>&1 || true
+  PORT="${CAREER_PORT}" pm2 start ecosystem.config.js --update-env
+  pm2 save
+  CAREER_READY=1
+else
+  echo "==> [career] Skipped (${CAREER_DIR} is not cloned)"
+fi
+
 # ---------------------------------------------------------- social agent ----
 # Optional sidecar: image calendar + scheduled captions + publishing.
 # Its runtime config lives in social-agent/.env, which is untracked and
@@ -208,11 +289,14 @@ if [ -f "${SOCIAL_DIR}/package.json" ] && [ -f "${SOCIAL_DIR}/.env" ]; then
   npm ci || npm install
 
   echo "==> [social] Building"
+  # A stale dist from an earlier deploy can otherwise survive a tsc run that
+  # decides nothing changed, leaving old routes in production.
+  rm -rf dist
   npm run build
 
   echo "==> [social] Reloading ${SOCIAL_APP} on port ${SOCIAL_PORT}"
   pm2 delete "${SOCIAL_APP}" >/dev/null 2>&1 || true
-  PORT="${SOCIAL_PORT}" pm2 start ecosystem.config.js --update-env
+  PORT="${SOCIAL_PORT}" pm2 start ecosystem.config.cjs --update-env
   pm2 save
   SOCIAL_READY=1
 else
@@ -268,6 +352,20 @@ for attempt in $(seq 1 15); do
   fi
   sleep 2
 done
+
+if [ "${CAREER_READY}" = "1" ]; then
+  for attempt in $(seq 1 15); do
+    if curl -fsS -o /dev/null "http://127.0.0.1:${CAREER_PORT}/career" 2>/dev/null; then
+      echo "    career frontend OK (:${CAREER_PORT})"
+      break
+    fi
+    if [ "${attempt}" = "15" ]; then
+      echo "ERROR: career frontend did not respond on port ${CAREER_PORT}. Check: pm2 logs ${CAREER_APP}"
+      exit 1
+    fi
+    sleep 2
+  done
+fi
 
 if [ "${SOCIAL_READY}" = "1" ]; then
   for attempt in $(seq 1 15); do

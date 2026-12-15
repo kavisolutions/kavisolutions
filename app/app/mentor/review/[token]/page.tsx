@@ -287,8 +287,8 @@ export default function MentorReviewPage() {
                       onClick={() => setRecommendation(value)}
                       className={`rounded-lg border px-3 py-2 text-xs ${
                         recommendation === value
-                          ? "border-[#91B4FF] bg-[#175CD3]/30 text-white"
-                          : "border-[rgba(148,163,184,0.24)] bg-[#0B1220] text-[#A5B3C7]"
+                          ? "border-[#175CD3] dark:border-[#91B4FF] bg-[#175CD3] dark:bg-[#175CD3]/30 text-white"
+                          : "border-slate-200 dark:border-[rgba(148,163,184,0.24)] bg-slate-50 dark:bg-[#0B1220] text-slate-700 dark:text-[#A5B3C7]"
                       }`}
                     >
                       {label}

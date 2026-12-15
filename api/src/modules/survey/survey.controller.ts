@@ -18,7 +18,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import { sendSurveyEnquiryEmail } from "@/_shared/mailer";
 import { sanitizeText } from "@/_shared/text";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { LeadsService } from "@/modules/leads/leads.service";
 import { CreateSurveyEnquiryDto } from "@/modules/survey/dto/survey-enquiry.dto";
 import { UpdateSurveyEnquiryDto } from "@/modules/survey/dto/update-survey-enquiry.dto";
@@ -138,6 +138,7 @@ export class SurveyController {
 
   @Put("content")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async saveContent(@Body() body: unknown) {
     return { content: await this.service.saveContent(body) };
@@ -147,6 +148,7 @@ export class SurveyController {
      on the public site or to unauthenticated API callers. */
   @Get("opportunities")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async opportunities() {
     return { opportunities: await this.settings.surveyOpportunities() };
@@ -154,6 +156,7 @@ export class SurveyController {
 
   @Get("enquiries")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async listEnquiries(@Query("status") status?: string, @Query("search") search?: string) {
     return this.service.listEnquiries({ status, search });
@@ -161,6 +164,7 @@ export class SurveyController {
 
   @Get("enquiries/export.csv")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   @Header("Content-Type", "text/csv; charset=utf-8")
   @Header("Content-Disposition", 'attachment; filename="survey-enquiries.csv"')
@@ -170,6 +174,7 @@ export class SurveyController {
 
   @Patch("enquiries/:id")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async updateEnquiry(@Param("id") id: string, @Body() body: UpdateSurveyEnquiryDto) {
     return this.service.updateEnquiry(id, body);
@@ -177,6 +182,7 @@ export class SurveyController {
 
   @Delete("enquiries/:id")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async removeEnquiry(@Param("id") id: string) {
     return this.service.removeEnquiry(id);

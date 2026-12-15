@@ -13,7 +13,7 @@ import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import { sendFellowshipAlumniFollowUpEmail } from "@/_shared/mailer";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -42,6 +42,7 @@ export class FellowshipAlumniController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(@Query("search") search?: string, @Query("cohort") cohort?: string) {
     return this.service.list({ search, cohort });
@@ -49,6 +50,7 @@ export class FellowshipAlumniController {
 
   @Get("summary")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async summary() {
     return this.service.summary();
@@ -56,6 +58,7 @@ export class FellowshipAlumniController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async create(
     @Body() body: CreateFellowshipAlumniDto,
@@ -75,6 +78,7 @@ export class FellowshipAlumniController {
 
   @Patch(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async update(
     @Param("id") id: string,
@@ -95,6 +99,7 @@ export class FellowshipAlumniController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async remove(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.service.remove(id);
@@ -109,6 +114,7 @@ export class FellowshipAlumniController {
 
   @Get("follow-ups/due")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async dueFollowUps() {
     return this.service.dueFollowUps();
@@ -116,6 +122,7 @@ export class FellowshipAlumniController {
 
   @Post("follow-ups/run")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async runFollowUps(@CurrentUser() user: SessionUser | null) {
     const { alumni } = await this.service.dueFollowUps();

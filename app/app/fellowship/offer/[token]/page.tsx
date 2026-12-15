@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSupportEmail } from "@/lib/support-email";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 type Application = {
   reference: string;
@@ -56,11 +57,15 @@ export default function CandidateOfferPage() {
 
   const respond = async (decision: "accept" | "decline") => {
     if (!token || saving) return;
-    if (
-      decision === "decline" &&
-      !window.confirm("Decline this offer? The team will close your application.")
-    ) {
-      return;
+    if (decision === "decline") {
+      const confirmed = await confirmDialog({
+        title: "Decline this offer?",
+        description: "The team will close your application.",
+        confirmLabel: "Decline offer",
+        cancelLabel: "Keep offer",
+        tone: "danger",
+      });
+      if (!confirmed) return;
     }
     setSaving(true);
     setError("");

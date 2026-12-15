@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { SettingsService, type SettingsPayload } from "@/modules/settings/settings.service";
 
 @ApiTags("settings")
 @Controller("settings")
 @AdminOnly()
+@RequirePermission("workspace.settings")
 @ApiBearerAuth()
 export class SettingsController {
   constructor(private readonly service: SettingsService) {}

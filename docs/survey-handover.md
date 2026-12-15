@@ -10,7 +10,7 @@ API deployment. This document explains how to enable, update and integrate it.
 | Live page | `https://kavisolutions.in/survey` |
 | Admin (content + enquiries) | `https://kavisolutions.in/survey/admin` |
 | Survey API health | `https://kavisolutions.in/survey-api/api/health` |
-| Frontend code | `survey/` (git submodule) |
+| Frontend code | separate repo `kavi-solutions/kavi-survey-research`, cloned at `../kavi-survey` |
 | API code | `api/src/modules/survey/`, `api/src/modules/surveyors/` |
 | Content reference | `docs/survey-page.md` |
 | Roadmap / future dependencies | `docs/survey-roadmap.md` |

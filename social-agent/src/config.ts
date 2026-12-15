@@ -141,7 +141,7 @@ export const config = {
     targets: optional('PUBLISH_TARGETS', 'linkedin')
       .split(',')
       .map((t) => t.trim())
-      .filter(Boolean) as Array<'linkedin' | 'facebook' | 'instagram'>,
+      .filter(Boolean) as Array<'linkedin' | 'facebook' | 'instagram' | 'youtube'>,
   },
 
   linkedin: {
@@ -149,6 +149,16 @@ export const config = {
     clientSecret: optional('LINKEDIN_CLIENT_SECRET'),
     version: optional('LINKEDIN_VERSION', '202501'),
     scopes: ['openid', 'profile', 'w_member_social'],
+  },
+
+  youtube: {
+    clientId: optional('YOUTUBE_CLIENT_ID', optional('GOOGLE_CLIENT_ID')),
+    clientSecret: optional('YOUTUBE_CLIENT_SECRET', optional('GOOGLE_CLIENT_SECRET')),
+    privacy: optional('YOUTUBE_PRIVACY', 'unlisted'),
+    scopes: [
+      'https://www.googleapis.com/auth/youtube.upload',
+      'https://www.googleapis.com/auth/youtube.readonly',
+    ],
   },
 
   meta: {

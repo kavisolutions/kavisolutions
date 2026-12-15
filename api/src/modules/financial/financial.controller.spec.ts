@@ -6,6 +6,7 @@ import type { SettingsService } from "@/modules/settings/settings.service";
 jest.mock("@/auth/auth.decorators", () => ({
   Public: () => () => undefined,
   AdminOnly: () => () => undefined,
+  RequirePermission: () => () => undefined,
   OptionalAuth: () => () => undefined,
 }));
 

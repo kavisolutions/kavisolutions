@@ -22,12 +22,14 @@ export type OrgRole = {
   id: string
   name: string
   sortOrder: number
+  createdAt?: string
 }
 
 export type OrgTeam = {
   id: string
   name: string
   sortOrder: number
+  createdAt?: string
 }
 
 export const slugify = (value: string) =>
@@ -52,12 +54,14 @@ export type TeamMemberRow = {
   linkedin_url?: string | null
   team_id?: string | null
   team?: { name: string } | null
+  email?: string | null
   created_at?: string
   updated_at?: string
 }
 
 export type TeamMember = {
   id: string
+  createdAt?: string
   name: string
   role: string
   initials: string
@@ -69,6 +73,7 @@ export type TeamMember = {
   sortOrder: number
   teamId: string | null
   teamName: string | null
+  email?: string | null
 }
 
 export type TeamSettings = {
@@ -110,6 +115,7 @@ export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valu
 
 export const toTeamMember = (row: TeamMemberRow): TeamMember => ({
   id: row.id,
+  createdAt: row.created_at,
   name: row.name,
   role: row.role,
   initials: row.initials,
@@ -121,6 +127,7 @@ export const toTeamMember = (row: TeamMemberRow): TeamMember => ({
   sortOrder: row.sort_order,
   teamId: row.team_id ?? null,
   teamName: row.team?.name ?? null,
+  email: row.email ?? null,
 })
 
 export type ProjectRow = {
@@ -138,7 +145,9 @@ export type ProjectRow = {
 }
 
 export type Project = {
-  id: string;
+  id: string
+  service?: string;
+  createdAt?: string;
   name: string;
   description: string;
   appLink: string;
@@ -178,3 +187,10 @@ export const COMMON_SKILLS = [
   "Auth.js",
   "Vercel",
 ] as const
+
+export type TeamTrends = {
+  members: number[];
+  assigned: number[];
+  unassigned: number[];
+  teams: number[];
+};

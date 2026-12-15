@@ -146,7 +146,7 @@ export default function ProfilePage() {
 
   if (authLoading || (session && !loaded)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-ink text-slate-900 dark:text-white">
         Loading...
       </div>
     );
@@ -154,7 +154,7 @@ export default function ProfilePage() {
 
   if (!session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink px-6 text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-ink px-6 text-slate-900 dark:text-white">
         <div className="w-full max-w-md rounded-3xl glass p-8 text-center">
           <h1 className="mb-2 font-display text-2xl font-bold">My Profile</h1>
           <p className="mb-6 text-sm text-mist">Sign in to edit your team profile.</p>
@@ -164,7 +164,7 @@ export default function ProfilePage() {
           >
             Login
           </Link>
-          <Link href="/team" className="mt-4 block text-xs text-mist hover:text-white">
+          <Link href="/team" className="mt-4 block text-xs text-mist hover:text-slate-900 dark:hover:text-white">
             ← Back to team page
           </Link>
         </div>
@@ -174,14 +174,14 @@ export default function ProfilePage() {
 
   if (!me?.member) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ink px-6 text-white">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-ink px-6 text-slate-900 dark:text-white">
         <div className="w-full max-w-md rounded-3xl glass p-8 text-center">
           <h1 className="mb-2 font-display text-2xl font-bold">No team profile</h1>
           <p className="mb-6 text-sm text-mist">
             {session.user.email} is not linked to a team member yet. Ask an admin to add you to
             the team.
           </p>
-          <Link href="/team" className="text-xs text-mist hover:text-white">
+          <Link href="/team" className="text-xs text-mist hover:text-slate-900 dark:hover:text-white">
             ← Back to team page
           </Link>
         </div>
@@ -190,7 +190,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-ink font-sans text-[#F7F9FC] flex flex-col justify-between">
+    <div className="min-h-screen bg-slate-50 dark:bg-ink font-sans text-slate-900 dark:text-[#F7F9FC] flex flex-col justify-between">
       <Navbar />
 
       <main className="px-6 pt-36 pb-20 flex-grow">
@@ -211,13 +211,13 @@ export default function ProfilePage() {
                 />
               ) : (
                 <div
-                  className={`flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br ${gradient} font-display text-2xl font-bold`}
+                  className={`flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br ${gradient} font-display text-2xl font-bold text-white`}
                 >
                   {name.trim().slice(0, 1).toUpperCase()}
                 </div>
               )}
             </div>
-            <label className="rounded-xl bg-white/5 px-4 py-2 text-xs text-mist transition-colors hover:bg-white/10 hover:text-white">
+            <label className="cursor-pointer rounded-xl bg-slate-100 dark:bg-white/5 px-4 py-2 text-xs text-slate-700 dark:text-mist transition-colors hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white">
               {uploading ? "Uploading..." : "Change photo"}
               <input
                 type="file"
@@ -270,8 +270,8 @@ export default function ProfilePage() {
               onChange={(e) => setLinkedinUrl(e.target.value)}
             />
             {me?.member?.teamName && (
-              <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-mist">
-                Team: <span className="font-semibold text-white">{me.member.teamName}</span>
+              <p className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-4 py-2.5 text-sm text-slate-600 dark:text-mist">
+                Team: <span className="font-semibold text-slate-900 dark:text-white">{me.member.teamName}</span>
               </p>
             )}
             <div>
@@ -287,26 +287,26 @@ export default function ProfilePage() {
             />
           </div>
 
-          {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-          {message && <p className="mt-3 text-sm text-emerald-300">{message}</p>}
+          {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {message && <p className="mt-3 text-sm text-emerald-600 dark:text-emerald-300">{message}</p>}
 
           <div className="mt-5 flex gap-3">
             <button
               onClick={save}
               disabled={saving}
-              className="rounded-xl bg-gradient-to-r from-violet-600 to-sky-500 px-5 py-2.5 text-sm font-semibold shadow-glow transition-all hover:scale-[1.02] disabled:opacity-60"
+              className="rounded-xl bg-gradient-to-r from-violet-600 to-sky-500 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all hover:scale-[1.02] disabled:opacity-60"
             >
               {saving ? "Saving..." : "Save profile"}
             </button>
             <Link
               href="/team"
-              className="rounded-xl bg-white/5 px-5 py-2.5 text-sm font-semibold text-mist transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-xl bg-slate-100 dark:bg-white/5 px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-mist transition-colors hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
             >
               View team page
             </Link>
             <button
               onClick={() => authClient.signOut()}
-              className="ml-auto rounded-xl bg-white/5 px-5 py-2.5 text-sm font-semibold text-mist transition-colors hover:bg-white/10 hover:text-white"
+              className="ml-auto rounded-xl bg-slate-100 dark:bg-white/5 px-5 py-2.5 text-sm font-semibold text-slate-700 dark:text-mist transition-colors hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
             >
               Sign out
             </button>

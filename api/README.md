@@ -47,7 +47,7 @@ All prefixed with `/api`. Auth routes are Better Auth: `/api/auth/*`.
 | PATCH | `/team/:id` | owner or admin | update profile |
 | DELETE | `/team/:id` | admin | remove member |
 | GET | `/me` | optional | current user + member + org options |
-| GET/POST | `/roles` | admin | list / create |
+| GET/POST | `/roles` | admin | list / create team role titles (`team_roles`) |
 | PATCH/DELETE | `/roles/:id` | admin | rename (updates members) / delete |
 | GET/POST | `/teams` | admin | list / create |
 | PATCH/DELETE | `/teams/:id` | admin | rename / delete |
@@ -85,7 +85,7 @@ All prefixed with `/api`. Auth routes are Better Auth: `/api/auth/*`.
 | DELETE | `/surveyors/:id` | admin | remove a profile |
 | POST | `/surveyors/:id/resend` | admin | re-send the notification email |
 | GET | `/pages` | public, uncached | which public pages are switched on |
-| PATCH | `/pages` | admin | publish/unpublish `financial`, `government` and `farms` |
+| PATCH | `/pages` | admin | publish/unpublish any public service page (`web`, `mobile`, `product`, `marketing`, `aiBlockchain`, `government`, `survey`, `financial`, `farms`, `gurukulam`) |
 | GET | `/fellowship-programme/public/faqs` | public | published field questions |
 | POST | `/fellowship-programme/public/inquiries` | public, throttled | fellowship enquiry queue |
 | POST | `/fellowship-programme/public/gurukulam-interests` | public, throttled | Gurukulam / returner lead |
@@ -119,8 +119,9 @@ session cookie (same origin). Sign-in: `POST /api/auth/sign-in/email`.
 ## MinIO
 
 `docker-compose.yml` starts MinIO and creates the `avatars` bucket with public read.
-In production point `S3_ENDPOINT` at your MinIO instance and set `S3_PUBLIC_URL` to the
-public URL served by Nginx (e.g. `https://cdn.kavisolutions.in/avatars`).
+Avatar uploads return same-origin `/avatars/<key>` URLs. Production Nginx must
+proxy `location /avatars/` to MinIO; local Next.js proxies it through
+`MINIO_PUBLIC_URL`. `S3_PUBLIC_URL` remains only as a legacy configuration key.
 
 Certificate PDFs use a second bucket, `S3_CERTIFICATES_BUCKET` (default
 `certificates`). It is created automatically and is **deliberately private**:

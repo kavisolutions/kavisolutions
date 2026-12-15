@@ -7,6 +7,7 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "@/auth/auth.module";
 import { AuthController } from "@/auth/auth.controller";
 import { DrizzleModule } from "@/db/drizzle/drizzle.module";
+import { AccessModule } from "@/modules/access/access.module";
 import { AdminsModule } from "@/modules/admins/admins.module";
 import { CertificatesModule } from "@/modules/certificates/certificates.module";
 import { ContactModule } from "@/modules/contact/contact.module";
@@ -35,6 +36,7 @@ import { ProjectsModule } from "@/modules/projects/projects.module";
 import { RolesModule } from "@/modules/roles/roles.module";
 import { SettingsModule } from "@/modules/settings/settings.module";
 import { SocialModule } from "@/modules/social/social.module";
+import { SocialPlannerModule } from "@/modules/social-planner/social-planner.module";
 import { SurveyModule } from "@/modules/survey/survey.module";
 import { SurveyorsModule } from "@/modules/surveyors/surveyors.module";
 import { TeamModule } from "@/modules/team/team.module";
@@ -64,6 +66,7 @@ import { WhatsAppModule } from "@/modules/whatsapp/whatsapp.module";
     }),
     ScheduleModule.forRoot(),
     DrizzleModule,
+    AccessModule,
     AuthModule,
     HealthModule,
     TeamModule,
@@ -99,6 +102,7 @@ import { WhatsAppModule } from "@/modules/whatsapp/whatsapp.module";
     FarmsModule,
     PagesModule,
     SocialModule,
+    SocialPlannerModule,
   ],
   controllers: [AuthController],
   providers: [

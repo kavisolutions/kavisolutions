@@ -9,6 +9,7 @@ Use line breaks for readability. Max 3 hashtags at the very end. No emojis unles
 Ask a question at the end. Max 2 hashtags. No emojis unless brand tone allows.`,
   instagram: `Write an Instagram caption. 60-120 words. First line must hook in under 8 words.
 Line breaks allowed. End with a call to action and 5-8 relevant hashtags on separate lines.`,
+  youtube: `Write a YouTube Shorts description. 40-100 words. First line is the hook. Short paragraphs. End with one question.`,
 };
 
 export async function composePost(
@@ -216,7 +217,11 @@ Keywords:`;
 
 function fallbackCaption(topic: string, platform: Platform): string {
   const base = `${topic}\n\nWhat's your take?`;
-  return platform === 'instagram'
-    ? `${base}\n\n#buildinpublic #software #startup #engineering`
-    : base;
+  if (platform === 'instagram') {
+    return `${base}\n\n#buildinpublic #software #startup #engineering`;
+  }
+  if (platform === 'youtube') {
+    return `${topic}\n\nWatch the full breakdown.`;
+  }
+  return base;
 }

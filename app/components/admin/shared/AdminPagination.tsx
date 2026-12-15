@@ -43,14 +43,14 @@ export function AdminPagination({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 text-xs text-slate-400 border-t border-slate-800/80 bg-[#111726]/40",
+        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between px-6 py-4 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/80 dark:bg-[#111726]/40",
         className,
       )}
     >
       <div>
-        Showing <span className="font-semibold text-slate-200">{startItem}</span> –{" "}
-        <span className="font-semibold text-slate-200">{endItem}</span> of{" "}
-        <span className="font-semibold text-slate-200">{totalItems}</span> {entityName}
+        Showing <span className="font-semibold text-slate-900 dark:text-slate-200">{startItem}</span> –{" "}
+        <span className="font-semibold text-slate-900 dark:text-slate-200">{endItem}</span> of{" "}
+        <span className="font-semibold text-slate-900 dark:text-slate-200">{totalItems}</span> {entityName}
       </div>
 
       <div className="flex items-center gap-1.5">
@@ -59,7 +59,7 @@ export function AdminPagination({
           disabled={currentPage <= 1}
           onClick={() => onPageChange(currentPage - 1)}
           aria-label="Previous page"
-          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-[#111726] text-slate-400 transition-colors hover:border-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 transition-colors hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -73,7 +73,7 @@ export function AdminPagination({
               "flex h-7 min-w-7 px-2 items-center justify-center rounded-lg text-xs font-semibold transition-all",
               p === currentPage
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30 font-bold"
-                : "border border-slate-800/60 bg-[#111726]/60 text-slate-400 hover:border-slate-700 hover:text-white",
+                : "border border-slate-200 dark:border-slate-800/60 bg-white dark:bg-[#111726]/60 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-white",
             )}
           >
             {p}
@@ -85,7 +85,7 @@ export function AdminPagination({
           disabled={currentPage >= totalPages}
           onClick={() => onPageChange(currentPage + 1)}
           aria-label="Next page"
-          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-[#111726] text-slate-400 transition-colors hover:border-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 transition-colors hover:border-slate-300 dark:hover:border-slate-700 hover:text-slate-900 dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

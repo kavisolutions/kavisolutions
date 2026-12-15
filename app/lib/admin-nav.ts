@@ -1,28 +1,46 @@
 import {
+  AlertOctagon,
   Award,
   BarChart3,
   BookOpen,
   BrainCircuit,
   BriefcaseBusiness,
   Building2,
+  CalendarClock,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
   FolderKanban,
   Globe,
   GraduationCap,
+  HandCoins,
+  Headset,
+  Image as ImageIcon,
   Inbox,
+  KeyRound,
+  IndianRupee,
   Landmark,
   Layers3,
+  LayoutDashboard,
+  Mail,
   Megaphone,
+  MessageSquareText,
   PenTool,
   Settings2,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Sprout,
+  Trophy,
+  UserCheck,
+  UserCog,
+  UserRound,
   Users,
   Wallet,
 } from "lucide-react";
 
 import type { AdminNavGroup } from "@/components/admin/shared/AdminShell";
+import { LEAD_SERVICES, LEAD_SERVICE_LABELS, type LeadService } from "@/lib/leads";
 
 /* Shared admin navigation so every admin route shows the same workspace and
    service inventory. Keep keys stable: `activeKey` in each page matches them. */
@@ -30,88 +48,150 @@ import type { AdminNavGroup } from "@/components/admin/shared/AdminShell";
 export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
   label: "Workspace",
   items: [
-    { key: "team", label: "Team members", icon: Users, href: "/admin?section=team" },
-    { key: "roles", label: "Roles", icon: BriefcaseBusiness, href: "/admin?section=roles" },
-    { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams" },
-    { key: "projects", label: "Projects", icon: FolderKanban, href: "/admin?section=projects" },
-    { key: "certificates", label: "Certificates", icon: Award, href: "/admin?section=certificates" },
-    { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins" },
-    { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings" },
+    { key: "access", label: "Access roles", icon: KeyRound, href: "/admin/access", permission: "access.roles.manage" },
+    { key: "admins", label: "Administrators", icon: ShieldCheck, href: "/admin?section=admins", permission: "access.admins.manage" },
+    { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
+    { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams", permission: "workspace.teams" },
+    { key: "team", label: "Team members", icon: Users, href: "/admin?section=team", permission: "workspace.team" },
+    { key: "roles", label: "Job titles", icon: BriefcaseBusiness, href: "/admin?section=roles", permission: "workspace.role_titles" },
+    { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social", permission: "workspace.social" },
+    { key: "social-planner", label: "Social planner", icon: CalendarDays, href: "/admin/social-planner", permission: "workspace.social" },
+    { key: "settings", label: "Settings", icon: Settings2, href: "/admin?section=settings", permission: "workspace.settings" },
   ],
 };
 
-/* Every public service plus the admin screens that back them. Services with no
-   admin screen open their live page in a new tab (`external: true`). */
+/* Every service opens an admin screen. Services without their own data screen
+   open Settings → Live pages, where their public route is published/hidden. */
 export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
   label: "Services",
   items: [
     {
+      key: "service-admin",
+      label: "Admin management",
+      icon: Settings2,
+      href: "/admin",
+      permission: "admin.portal",
+    },
+    {
       key: "service-web",
       label: "Web Development",
       icon: Globe,
-      href: "/web",
-      external: true,
+      href: "/admin/web",
+      permission: "service.web",
     },
     {
       key: "service-mobile",
       label: "Mobile Development",
       icon: Smartphone,
-      href: "/mobile",
-      external: true,
+      href: "/admin/mobile",
+      permission: "service.mobile",
     },
     {
       key: "service-product",
       label: "Product Design",
       icon: PenTool,
-      href: "/product",
-      external: true,
+      href: "/admin/product",
+      permission: "service.product",
     },
     {
       key: "service-marketing",
       label: "Digital Marketing",
       icon: Megaphone,
-      href: "/marketing",
-      external: true,
+      href: "/admin/marketing",
+      permission: "service.marketing",
     },
     {
       key: "service-ai",
       label: "AI & Blockchain",
       icon: BrainCircuit,
-      href: "/ai-blockchain",
-      external: true,
+      href: "/admin/ai-blockchain",
+      permission: "service.ai_blockchain",
     },
     {
       key: "service-financial",
       label: "Financial Services",
       icon: Wallet,
-      href: "/financial",
-      external: true,
+      href: "/admin/financial",
+      permission: "service.financial",
     },
     {
       key: "service-government",
       label: "Government Technology",
       icon: Landmark,
-      href: "/government",
-      external: true,
+      href: "/admin/government",
+      permission: "service.government",
     },
     {
       key: "service-farms",
       label: "Kavi Farms",
       icon: Sprout,
-      href: "/farms",
-      external: true,
+      href: "/admin/farms",
+      permission: "service.farms",
     },
-    { key: "survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey" },
-    { key: "fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship" },
-    { key: "gurukulam", label: "Gurukulam", icon: BookOpen, href: "/admin/programme" },
-    {
-      key: "programme",
-      label: "Programme operations",
-      icon: Building2,
-      href: "/admin/programme",
-    },
-    { key: "leads", label: "Lead inbox", icon: Inbox, href: "/admin/leads" },
-    { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social" },
+    { key: "service-survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey", permission: "service.survey" },
+    { key: "service-fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship", permission: "service.fellowship" },
+    { key: "service-gurukulam", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
+  ],
+};
+
+const LEAD_SERVICE_ICONS: Record<LeadService, typeof BarChart3> = {
+  survey: BarChart3,
+  fellow: GraduationCap,
+  financial: Wallet,
+  government: Landmark,
+  farms: Sprout,
+  gurukulam: BookOpen,
+  contact: Mail,
+};
+
+export const FELLOWSHIP_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "applications", label: "Applications", icon: ClipboardList },
+    { key: "reviews", label: "Reviews", icon: ClipboardCheck },
+    { key: "interviews", label: "Interviews", icon: CalendarClock },
+    { key: "mentors", label: "Mentors", icon: UserRound },
+    { key: "fellowship", label: "Fellowship", icon: UserCheck },
+    { key: "onboarding", label: "Onboarding", icon: UserCheck },
+    { key: "alumni", label: "Alumni", icon: GraduationCap },
+    { key: "cases", label: "Cases", icon: AlertOctagon },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "certificates", label: "Certificates", icon: Award },
+    { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
+  ],
+};
+
+export const PROGRAMME_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "colleges", label: "Colleges", icon: GraduationCap },
+    { key: "sessions", label: "Sessions", icon: CalendarDays },
+    { key: "questions", label: "Field FAQs", icon: MessageSquareText },
+    { key: "content", label: "Content", icon: ImageIcon },
+    { key: "inquiries", label: "Care queue", icon: Headset },
+    { key: "fees", label: "Fees", icon: IndianRupee },
+    { key: "stipends", label: "Payroll", icon: Wallet },
+    { key: "clients", label: "Client work", icon: BriefcaseBusiness },
+    { key: "placements", label: "Placements", icon: Trophy },
+    { key: "donations", label: "Donations", icon: HandCoins },
+    { key: "gurukulam", label: "Gurukulam", icon: Sprout },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "certificates", label: "Certificates", icon: Award },
+    { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
+  ],
+};
+
+export const LEADS_WORKSPACE_GROUP: AdminNavGroup = {
+  label: "Workspace",
+  items: [
+    { key: "all", label: "All leads", icon: LayoutDashboard },
+    ...LEAD_SERVICES.map((key) => ({
+      key,
+      label: LEAD_SERVICE_LABELS[key],
+      icon: LEAD_SERVICE_ICONS[key],
+    })),
   ],
 };
 

@@ -6,6 +6,30 @@ import { IsBoolean, IsOptional } from "class-validator";
 export class UpdatePagesDto {
   @IsOptional()
   @IsBoolean()
+  web?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  mobile?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  product?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  marketing?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  aiBlockchain?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  government?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   survey?: boolean;
 
   @IsOptional()
@@ -14,9 +38,9 @@ export class UpdatePagesDto {
 
   @IsOptional()
   @IsBoolean()
-  government?: boolean;
+  farms?: boolean;
 
   @IsOptional()
   @IsBoolean()
-  farms?: boolean;
+  gurukulam?: boolean;
 }

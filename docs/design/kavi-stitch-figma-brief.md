@@ -716,7 +716,7 @@ Two management screens sharing a pattern:
 Two cards:
 
 1. **Company profile** — tagline, description, contact email, Save.
-2. **Live pages** — three rows: Financial Services, Government Technology, Kavi Farms. Each has route, blurb, and a Published toggle that saves immediately. Explain that hidden pages return 404 and have no nav link; publishing takes effect on the next request. Survey & Research is not in this list; it is served by the standalone survey service.
+2. **Live pages** — one row per public service: Web Systems, Mobile Platforms, Product Design, Growth Systems, Applied AI & Deep Tech, Government Technology, Survey & Research, Financial Services, Kavi Farms and Kavi Gurukulam. Each has route, blurb, and a Published toggle that saves immediately. Explain that hidden pages return 404 and are removed from the desktop/mobile navigation and footer; publishing takes effect on the next request. Survey & Research is served by the standalone survey service but uses the same shared switch.
 
 ---
 
@@ -935,7 +935,7 @@ flowchart LR
 | Surveyor | Add modal (arrives applied) | Filtered table | Edit modal + status transitions | Confirm → permanent delete |
 | Admin | Email input | Source-labelled list | — | Confirm → remove (db only) |
 | Settings | — | Form | Save | — |
-| Live pages | — | Four toggles | Immediate PATCH | — |
+| Live pages | — | One toggle per public service | Immediate PATCH | — |
 
 ---
 

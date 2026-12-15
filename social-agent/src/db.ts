@@ -25,6 +25,37 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
 
+  /* Multiple connected accounts per platform. The legacy accounts table above
+     is migrated once on startup. */
+  CREATE TABLE IF NOT EXISTS social_accounts (
+    id TEXT PRIMARY KEY,
+    platform TEXT NOT NULL,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT,
+    expires_at INTEGER NOT NULL,
+    account_id TEXT NOT NULL,
+    account_name TEXT,
+    /* Optional admin-chosen display name. Provider names are still stored in
+       account_name so the UI can show both. */
+    label TEXT,
+    extra TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (platform, account_id)
+  );
+  CREATE INDEX IF NOT EXISTS social_accounts_platform_idx
+    ON social_accounts(platform, account_name);
+
+  /* A named group of connected platform accounts (one client / brand). The
+     admin creates the name first, then connects Facebook, Instagram, LinkedIn
+     and YouTube under it. */
+  CREATE TABLE IF NOT EXISTS social_connections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     topic TEXT NOT NULL,
@@ -69,6 +100,14 @@ db.exec(`
     finished_at INTEGER
   );
 
+  /* Small key/value store for credentials saved from the admin UI. Env values
+     remain the fallback so existing deployments keep working unchanged. */
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   /* One image per calendar day. Rows are imported ahead of time (Drive folder,
      local folder or single upload) and the scheduler drafts the row whose date
      has arrived. */
@@ -100,20 +139,75 @@ db.exec(`
     ON media_plan(source, source_id) WHERE source_id IS NOT NULL;
 `);
 
+/* Migrate the legacy single-account rows into the multi-account table. */
+db.prepare(
+  `INSERT OR IGNORE INTO social_accounts
+     (id, platform, access_token, refresh_token, expires_at, account_id, account_name, extra, created_at, updated_at)
+   SELECT platform || ':' || account_id, platform, access_token, refresh_token,
+          expires_at, account_id, account_name, extra, updated_at, updated_at
+     FROM accounts`,
+).run();
+db.prepare('DELETE FROM accounts').run();
+
+/* Older databases were created before live post links were stored. Keep the
+   migration additive so existing installs start without a manual step. */
+const postResultColumns = db
+  .prepare('PRAGMA table_info(post_results)')
+  .all() as Array<{ name: string }>;
+if (!postResultColumns.some((column) => column.name === 'url')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN url TEXT');
+}
+if (!postResultColumns.some((column) => column.name === 'account_id')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN account_id TEXT');
+}
+if (!postResultColumns.some((column) => column.name === 'account_name')) {
+  db.exec('ALTER TABLE post_results ADD COLUMN account_name TEXT');
+}
+
+/* Account labels are optional names the admin types before connecting, so
+   several accounts on the same platform stay distinguishable. Keep the
+   provider name in account_name. */
+const socialAccountColumns = db
+  .prepare('PRAGMA table_info(social_accounts)')
+  .all() as Array<{ name: string }>;
+if (!socialAccountColumns.some((column) => column.name === 'label')) {
+  db.exec('ALTER TABLE social_accounts ADD COLUMN label TEXT');
+}
+if (!socialAccountColumns.some((column) => column.name === 'connection_id')) {
+  db.exec('ALTER TABLE social_accounts ADD COLUMN connection_id TEXT');
+}
+
+/* Existing installs connected accounts before named groups existed. Put those
+   rows in one renameable profile so the new list never shows orphan accounts. */
+const unassignedAccounts = (
+  db.prepare('SELECT COUNT(*) AS count FROM social_accounts WHERE connection_id IS NULL').get() as {
+    count: number;
+  }
+).count;
+if (unassignedAccounts > 0) {
+  const fallback = ensureDefaultConnection();
+  db.prepare('UPDATE social_accounts SET connection_id = ? WHERE connection_id IS NULL').run(
+    fallback.id,
+  );
+}
+
 /* A process killed between publishPost's "publishing" claim and its final
    status update would leave the post unrecoverable (no webhook or admin retry
    accepts that status). Reset such rows on startup so they can be retried. */
 db.prepare("UPDATE posts SET status = 'failed' WHERE status = 'publishing'").run();
 
-export type Platform = 'linkedin' | 'facebook' | 'instagram';
+export type Platform = 'linkedin' | 'facebook' | 'instagram' | 'youtube';
 
 export type AccountRow = {
+  id: string;
   platform: Platform;
   access_token: string;
   refresh_token: string | null;
   expires_at: number;
   account_id: string;
   account_name: string | null;
+  label: string | null;
+  connection_id: string | null;
   extra: string | null;
   updated_at: number;
 };
@@ -125,40 +219,47 @@ export type StoredAccount = {
   expiresAt: number;
   accountId: string;
   accountName: string | null;
+  label?: string | null;
+  connectionId?: string | null;
   extra: Record<string, string>;
 };
 
 const upsertAccountStmt = db.prepare(`
-  INSERT INTO accounts (platform, access_token, refresh_token, expires_at, account_id, account_name, extra, updated_at)
-  VALUES (@platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @extra, @updated_at)
-  ON CONFLICT(platform) DO UPDATE SET
+  INSERT INTO social_accounts
+    (id, platform, access_token, refresh_token, expires_at, account_id, account_name, label, connection_id, extra, created_at, updated_at)
+  VALUES (@id, @platform, @access_token, @refresh_token, @expires_at, @account_id, @account_name, @label, @connection_id, @extra, @now, @now)
+  ON CONFLICT(platform, account_id) DO UPDATE SET
     access_token = excluded.access_token,
     refresh_token = excluded.refresh_token,
     expires_at = excluded.expires_at,
-    account_id = excluded.account_id,
     account_name = excluded.account_name,
+    label = COALESCE(excluded.label, social_accounts.label),
+    connection_id = COALESCE(excluded.connection_id, social_accounts.connection_id),
     extra = excluded.extra,
     updated_at = excluded.updated_at
 `);
 
 export function saveAccount(account: StoredAccount): void {
   upsertAccountStmt.run({
+    id: `${account.platform}:${account.accountId}`,
     platform: account.platform,
     access_token: encrypt(account.accessToken),
     refresh_token: account.refreshToken ? encrypt(account.refreshToken) : null,
     expires_at: account.expiresAt,
     account_id: account.accountId,
     account_name: account.accountName,
+    label: account.label ?? null,
+    connection_id: account.connectionId ?? null,
     extra: JSON.stringify(account.extra),
-    updated_at: Date.now(),
+    now: Date.now(),
   });
 }
 
-const getAccountStmt = db.prepare<[string], AccountRow>('SELECT * FROM accounts WHERE platform = ?');
+const accountsByPlatformStmt = db.prepare<[string], AccountRow>(
+  'SELECT * FROM social_accounts WHERE platform = ? ORDER BY account_name, account_id',
+);
 
-export function getAccount(platform: Platform): StoredAccount | null {
-  const row = getAccountStmt.get(platform);
-  if (!row) return null;
+function rowToStoredAccount(row: AccountRow): StoredAccount {
   return {
     platform: row.platform,
     accessToken: decrypt(row.access_token),
@@ -166,18 +267,146 @@ export function getAccount(platform: Platform): StoredAccount | null {
     expiresAt: row.expires_at,
     accountId: row.account_id,
     accountName: row.account_name,
+    label: row.label,
+    connectionId: row.connection_id,
     extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
   };
 }
 
-export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refreshToken'>> {
-  return (db.prepare('SELECT * FROM accounts').all() as AccountRow[]).map((row) => ({
-    platform: row.platform,
-    expiresAt: row.expires_at,
-    accountId: row.account_id,
-    accountName: row.account_name,
-    extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
-  }));
+/** Rename a connected account. An empty label falls back to the provider name. */
+export function renameAccount(id: string, label: string | null): boolean {
+  const trimmed = label?.trim() ? label.trim().slice(0, 80) : null;
+  return (
+    db.prepare('UPDATE social_accounts SET label = ?, updated_at = ? WHERE id = ?').run(
+      trimmed,
+      Date.now(),
+      id,
+    ).changes > 0
+  );
+}
+
+/** Legacy helper: first connected account for a platform. */
+export function getAccount(platform: Platform): StoredAccount | null {
+  const row = accountsByPlatformStmt.get(platform);
+  return row ? rowToStoredAccount(row) : null;
+}
+
+export function getAccounts(platform?: Platform): StoredAccount[] {
+  if (platform) return accountsByPlatformStmt.all(platform).map(rowToStoredAccount);
+  return (db.prepare('SELECT * FROM social_accounts ORDER BY platform, account_name').all() as AccountRow[])
+    .map(rowToStoredAccount);
+}
+
+export function removeAccount(id: string): boolean {
+  return db.prepare('DELETE FROM social_accounts WHERE id = ?').run(id).changes > 0;
+}
+
+export function listAccounts(): Array<Omit<StoredAccount, 'accessToken' | 'refreshToken'> & { id: string }> {
+  return (db.prepare('SELECT * FROM social_accounts ORDER BY platform, account_name').all() as AccountRow[]).map(
+    (row) => ({
+      id: row.id,
+      platform: row.platform,
+      expiresAt: row.expires_at,
+      accountId: row.account_id,
+      accountName: row.account_name,
+      label: row.label,
+      connectionId: row.connection_id,
+      extra: row.extra ? (JSON.parse(row.extra) as Record<string, string>) : {},
+    }),
+  );
+}
+
+/* --------------------------------------------------------------------------
+   Named account groups
+   -------------------------------------------------------------------------- */
+
+export type Connection = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type ConnectionRow = {
+  id: string;
+  name: string;
+  created_at: number;
+  updated_at: number;
+};
+
+function rowToConnection(row: ConnectionRow): Connection {
+  return {
+    id: row.id,
+    name: row.name,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function normalizeConnectionName(name: string): string {
+  const trimmed = name.trim().slice(0, 80);
+  return trimmed || 'Account';
+}
+
+/** First group, created on demand. Used when OAuth starts without a group id. */
+export function ensureDefaultConnection(): Connection {
+  const existing = db
+    .prepare('SELECT * FROM social_connections ORDER BY created_at LIMIT 1')
+    .get() as ConnectionRow | undefined;
+  if (existing) return rowToConnection(existing);
+  return createConnection('Main account');
+}
+
+export function getConnection(id: string): Connection | null {
+  const row = db.prepare('SELECT * FROM social_connections WHERE id = ?').get(id) as
+    | ConnectionRow
+    | undefined;
+  return row ? rowToConnection(row) : null;
+}
+
+export function listConnections(): Array<Connection & { accounts: ReturnType<typeof listAccounts> }> {
+  const rows = db
+    .prepare('SELECT * FROM social_connections ORDER BY created_at')
+    .all() as ConnectionRow[];
+  const accounts = listAccounts();
+  return rows.map((row) => {
+    const connection = rowToConnection(row);
+    return {
+      ...connection,
+      accounts: accounts.filter((account) => account.connectionId === connection.id),
+    };
+  });
+}
+
+export function createConnection(name: string): Connection {
+  const now = Date.now();
+  const connection: Connection = {
+    id: `conn_${randomBytesHex(8)}`,
+    name: normalizeConnectionName(name),
+    createdAt: now,
+    updatedAt: now,
+  };
+  db.prepare(
+    'INSERT INTO social_connections (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
+  ).run(connection.id, connection.name, now, now);
+  return connection;
+}
+
+export function renameConnection(id: string, name: string): boolean {
+  return (
+    db
+      .prepare('UPDATE social_connections SET name = ?, updated_at = ? WHERE id = ?')
+      .run(normalizeConnectionName(name), Date.now(), id).changes > 0
+  );
+}
+
+/** Remove a group and every platform account connected under it. */
+export function deleteConnection(id: string): boolean {
+  const remove = db.transaction((connectionId: string) => {
+    db.prepare('DELETE FROM social_accounts WHERE connection_id = ?').run(connectionId);
+    return db.prepare('DELETE FROM social_connections WHERE id = ?').run(connectionId).changes > 0;
+  });
+  return remove(id);
 }
 
 export function createOAuthState(platform: Platform): string {

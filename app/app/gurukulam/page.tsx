@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 import Footer from "@/components/Footer";
 import GurukulamPage from "@/components/GurukulamPage";
 import Navbar from "@/components/Navbar";
+import { isPageEnabled } from "@/lib/pages";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Kavi Gurukulam — Learn, Build, Earn, Return | Kavi Solutions",
@@ -25,7 +29,9 @@ const jsonLd = {
   },
 };
 
-export default function GurukulamRoute() {
+export default async function GurukulamRoute() {
+  if (!(await isPageEnabled("gurukulam"))) notFound();
+
   return (
     <div className="flex min-h-screen flex-col justify-between bg-ink">
       <script

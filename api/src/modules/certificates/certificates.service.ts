@@ -10,6 +10,7 @@ import {
   type CertificateType,
 } from "@/_shared/certificates";
 import { sanitizeText } from "@/_shared/text";
+import { portfolioServiceOrNull } from "@/_shared/portfolio";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
 import type { Database } from "@/db/drizzle/drizzle.client";
 import { certificates, type CertificateRow } from "@/db/drizzle/schema";
@@ -37,6 +38,7 @@ export type PublicCertificateDto = {
 /* Admin view: same shape plus the audit fields the public lookup must not
    expose (why and when a certificate was revoked). */
 export type AdminCertificateDto = PublicCertificateDto & {
+  service: string;
   revokedOn: string | null;
   revokedReason: string | null;
   deletedAt: string | null;
@@ -73,6 +75,7 @@ const toAdmin = (row: CertificateRow): AdminCertificateDto => {
 
   return {
     id: row.id,
+    service: row.service ?? "fellowship",
     type,
     title: CERTIFICATE_TYPE_LABELS[type],
     recipient: row.recipientName,
@@ -117,11 +120,16 @@ export class CertificatesService {
 
   /* Admin list. By default deleted records are hidden; `includeDeleted` backs
      the "Deleted" filter in the console so a mistake can be undone. */
-  async list(options: { includeDeleted?: boolean } = {}) {
+  async list(options: { includeDeleted?: boolean; service?: string } = {}) {
     const rows = await this.db
       .select()
       .from(certificates)
-      .where(options.includeDeleted ? undefined : isNull(certificates.deletedAt))
+      .where(
+        and(
+          options.includeDeleted ? undefined : isNull(certificates.deletedAt),
+          options.service ? eq(certificates.service, options.service) : undefined,
+        ),
+      )
       .orderBy(desc(certificates.issuedOn), desc(certificates.id));
 
     return { certificates: rows.map(toAdmin) };
@@ -129,11 +137,13 @@ export class CertificatesService {
 
   async create(payload: CreateCertificateDto): Promise<AdminCertificateDto> {
     const id = normalizeCertificateId(payload.id);
+    const service = portfolioServiceOrNull(payload.service) ?? "fellowship";
 
     const [row] = await this.db
       .insert(certificates)
       .values({
         id,
+        service,
         type: payload.type,
         recipientName: sanitizeText(payload.recipientName, 160),
         programme: sanitizeText(payload.programme, 200) || null,
@@ -147,6 +157,7 @@ export class CertificatesService {
       .onConflictDoUpdate({
         target: certificates.id,
         set: {
+          service,
           type: payload.type,
           recipientName: sanitizeText(payload.recipientName, 160),
           programme: sanitizeText(payload.programme, 200) || null,

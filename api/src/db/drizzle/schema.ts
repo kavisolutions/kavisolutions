@@ -1,6 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -114,13 +115,13 @@ export const roles = pgTable(
   (table) => [uniqueIndex("roles_code_unique").on(table.code)],
 );
 
-// Access-control catalog. `roles` above is reused as the role list (it also
-// holds the legacy team/org categories), so no second role table is needed.
+// Access-control catalog. Team job titles live in `team_roles` below so the
+// public team directory and the access-control role matrix stay separate.
 export const permissions = pgTable(
   "permissions",
   {
     id: serial("id").primaryKey(),
-    code: text("code").notNull(), // stable slug: kavi, survey, fellow, ...
+    code: text("code").notNull(), // stable slug: admin.portal, service.web, workspace.team, ...
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -149,6 +150,34 @@ export const rolePermissions = pgTable(
   ],
 );
 
+/* Per-user overrides on top of the role grants.
+   - grant  → add a permission the role does not provide
+   - revoke → remove a permission even when the role provides it
+   Revoke always wins; effective permissions = (role grants ∪ grants) − revokes. */
+export const extraPermissions = pgTable(
+  "extra_permissions",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    permissionId: integer("permission_id")
+      .notNull()
+      .references(() => permissions.id, { onDelete: "cascade" }),
+    effect: text("effect").notNull().default("grant"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.permissionId] }),
+    index("extra_permissions_user_id_idx").on(table.userId),
+    index("extra_permissions_permission_id_idx").on(table.permissionId),
+    check("extra_permissions_effect_check", sql`${table.effect} in ('grant', 'revoke')`),
+  ],
+);
+
 export const teams = pgTable(
   "teams",
   {
@@ -158,6 +187,20 @@ export const teams = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [uniqueIndex("teams_name_unique").on(table.name)],
+);
+
+/* Job titles used by the public team directory. `team.role` keeps the title
+   on each member; this table is the editable catalog used by the admin role
+   filter and the Roles screen. */
+export const teamRoles = pgTable(
+  "team_roles",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("team_roles_name_unique").on(table.name)],
 );
 
 export const team = pgTable(
@@ -199,6 +242,7 @@ export const projects = pgTable(
   "projects",
   {
     id: text("id").primaryKey(),
+    service: text("service").notNull().default("web"),
     name: text("name").notNull(),
     description: text("description"),
     appLink: text("app_link"),
@@ -210,7 +254,10 @@ export const projects = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("projects_sort_order_idx").on(table.sortOrder, table.createdAt)],
+  (table) => [
+    index("projects_sort_order_idx").on(table.sortOrder, table.createdAt),
+    index("projects_service_idx").on(table.service),
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -221,6 +268,7 @@ export const certificates = pgTable(
   "certificates",
   {
     id: text("id").primaryKey(),
+    service: text("service").notNull().default("fellowship"),
     type: text("type").notNull(),
     recipientName: text("recipient_name").notNull(),
     programme: text("programme"),
@@ -246,6 +294,7 @@ export const certificates = pgTable(
   },
   (table) => [
     index("certificates_type_idx").on(table.type),
+    index("certificates_service_idx").on(table.service),
     index("certificates_issued_on_idx").on(table.issuedOn),
     index("certificates_deleted_at_idx").on(table.deletedAt),
   ],
@@ -1270,7 +1319,7 @@ export type UserRow = typeof user.$inferSelect;
 export type SessionRow = typeof session.$inferSelect;
 export type TeamRow = typeof team.$inferSelect;
 export type TeamInsert = typeof team.$inferInsert;
-export type OrgRoleRow = typeof roles.$inferSelect;
+export type OrgRoleRow = typeof teamRoles.$inferSelect;
 export type OrgTeamRow = typeof teams.$inferSelect;
 export type AdminRow = typeof admins.$inferSelect;
 export type AppSettingRow = typeof appSettings.$inferSelect;

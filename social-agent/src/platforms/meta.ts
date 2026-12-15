@@ -1,11 +1,12 @@
 import { callbackUrl, config } from '../config.js';
-import { getAccount, saveAccount, type Platform, type StoredAccount } from '../db.js';
+import { getAccounts, saveAccount, type StoredAccount } from '../db.js';
+import { getMetaAppId, getMetaAppSecret } from '../services/settings.js';
 
 const GRAPH = `https://graph.facebook.com/${config.meta.graphVersion}`;
 
 export function metaAuthUrl(state: string): string {
   const params = new URLSearchParams({
-    client_id: config.meta.appId,
+    client_id: getMetaAppId(),
     redirect_uri: callbackUrl('meta'),
     state,
     response_type: 'code',
@@ -17,10 +18,13 @@ export function metaAuthUrl(state: string): string {
 type FbPage = { id: string; name: string; access_token: string };
 type IgAccount = { id: string; username?: string };
 
-export async function metaExchangeCode(code: string): Promise<void> {
+export async function metaExchangeCode(
+  code: string,
+  connectionId?: string | null,
+): Promise<void> {
   const tokenParams = new URLSearchParams({
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
     redirect_uri: callbackUrl('meta'),
     code,
   });
@@ -32,8 +36,8 @@ export async function metaExchangeCode(code: string): Promise<void> {
 
   const longParams = new URLSearchParams({
     grant_type: 'fb_exchange_token',
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
     fb_exchange_token: shortToken.access_token,
   });
   const longRes = await fetch(`${GRAPH}/oauth/access_token?${longParams.toString()}`);
@@ -52,46 +56,48 @@ export async function metaExchangeCode(code: string): Promise<void> {
     data: Array<FbPage & { instagram_business_account?: IgAccount }>;
   };
 
-  const first = pages.data[0];
-  if (!first) throw new Error('No Facebook Page found for this account');
+  if (pages.data.length === 0) throw new Error('No Facebook Page found for this account');
 
   const pageExpiry = longToken.expires_in
     ? Date.now() + longToken.expires_in * 1000
     : Date.now() + 60 * 24 * 60 * 60 * 1000;
 
-  const fbAccount: StoredAccount = {
-    platform: 'facebook',
-    accessToken: first.access_token,
-    refreshToken: longToken.access_token,
-    expiresAt: pageExpiry,
-    accountId: first.id,
-    accountName: first.name,
-    extra: {},
-  };
-  saveAccount(fbAccount);
-
-  const ig = first.instagram_business_account;
-  if (ig?.id) {
-    const igAccount: StoredAccount = {
-      platform: 'instagram',
-      accessToken: first.access_token,
+  /* The admin can name the connection before OAuth starts. A single Page takes
+     the name as-is; with several Pages the name is prefixed so they stay
+     grouped but still distinguishable. */
+  for (const page of pages.data) {
+    saveAccount({
+      platform: 'facebook',
+      accessToken: page.access_token,
       refreshToken: longToken.access_token,
       expiresAt: pageExpiry,
-      accountId: ig.id,
-      accountName: ig.username ?? null,
-      extra: { pageId: first.id },
-    };
-    saveAccount(igAccount);
+      accountId: page.id,
+      accountName: page.name,
+      connectionId: connectionId ?? null,
+      extra: {},
+    });
+
+    const ig = page.instagram_business_account;
+    if (ig?.id) {
+      saveAccount({
+        platform: 'instagram',
+        accessToken: page.access_token,
+        refreshToken: longToken.access_token,
+        expiresAt: pageExpiry,
+        accountId: ig.id,
+        accountName: ig.username ?? null,
+        connectionId: connectionId ?? null,
+        extra: { pageId: page.id },
+      });
+    }
   }
 }
 
 export async function facebookPublish(
+  account: StoredAccount,
   caption: string,
   imageUrl: string | null,
 ): Promise<{ externalId: string }> {
-  const account = getAccount('facebook');
-  if (!account) throw new Error('Facebook page not connected. Visit /auth/meta');
-
   const url = imageUrl
     ? `${GRAPH}/${account.accountId}/photos`
     : `${GRAPH}/${account.accountId}/feed`;
@@ -113,11 +119,10 @@ export async function facebookPublish(
 }
 
 export async function instagramPublish(
+  account: StoredAccount,
   caption: string,
   imageUrl: string | null,
 ): Promise<{ externalId: string }> {
-  const account = getAccount('instagram');
-  if (!account) throw new Error('Instagram account not connected. Visit /auth/meta');
   if (!imageUrl) throw new Error('Instagram requires a public image URL');
 
   const containerBody = new URLSearchParams({
@@ -174,23 +179,25 @@ async function waitForContainerReady(
 }
 
 export async function refreshMetaToken(): Promise<void> {
-  const account = getAccount('facebook');
-  if (!account?.refreshToken) return;
+  const accounts = getAccounts().filter(
+    (account) => account.platform === 'facebook' || account.platform === 'instagram',
+  );
+  if (accounts.length === 0) return;
+  const refreshToken = accounts.find((account) => account.refreshToken)?.refreshToken;
+  if (!refreshToken) return;
 
   const params = new URLSearchParams({
     grant_type: 'fb_exchange_token',
-    client_id: config.meta.appId,
-    client_secret: config.meta.appSecret,
-    fb_exchange_token: account.refreshToken,
+    client_id: getMetaAppId(),
+    client_secret: getMetaAppSecret(),
+    fb_exchange_token: refreshToken,
   });
   const res = await fetch(`${GRAPH}/oauth/access_token?${params.toString()}`);
   if (!res.ok) return;
   const data = (await res.json()) as { access_token: string; expires_in?: number };
   const expiresAt = Date.now() + (data.expires_in ?? 60 * 24 * 60 * 60) * 1000;
 
-  for (const platform of ['facebook', 'instagram'] as Platform[]) {
-    const existing = getAccount(platform);
-    if (!existing) continue;
-    saveAccount({ ...existing, refreshToken: data.access_token, expiresAt });
+  for (const account of accounts) {
+    saveAccount({ ...account, refreshToken: data.access_token, expiresAt });
   }
 }

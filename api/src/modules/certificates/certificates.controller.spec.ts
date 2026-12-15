@@ -5,6 +5,7 @@ import { NotFoundException } from "@nestjs/common";
 jest.mock("@/auth/auth.decorators", () => ({
   Public: () => () => undefined,
   AdminOnly: () => () => undefined,
+  RequirePermission: () => () => undefined,
   OptionalAuth: () => () => undefined,
 }));
 

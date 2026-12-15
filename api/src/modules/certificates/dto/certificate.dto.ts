@@ -2,6 +2,7 @@ import { Transform } from "class-transformer";
 import { IsIn, IsISO8601, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 import { CERTIFICATE_TYPES } from "@/_shared/certificates";
+import { PORTFOLIO_SERVICES } from "@/_shared/portfolio";
 
 /* Certificate IDs are printed uppercase and the public lookup normalises them,
    so admin payloads accept any casing too instead of failing validation. */
@@ -23,6 +24,10 @@ export class CreateCertificateDto {
 
   @IsIn(CERTIFICATE_TYPES)
   type!: string;
+
+  @IsOptional()
+  @IsIn(PORTFOLIO_SERVICES as unknown as string[])
+  service?: string;
 
   @IsString()
   @MaxLength(160)

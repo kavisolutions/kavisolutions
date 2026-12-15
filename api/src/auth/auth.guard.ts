@@ -9,12 +9,14 @@ import {
 import type { Request } from "express";
 
 import { authDecision, resolveRouteAuthMode } from "@/_shared/route-auth";
+import { AccessService } from "@/modules/access/access.service";
 import { AuthService } from "@/auth/auth.service";
 import type { SessionUser } from "@/auth/auth.types";
 
 export const IS_PUBLIC = "kavi:is-public";
 export const IS_OPTIONAL_AUTH = "kavi:is-optional-auth";
 export const IS_ADMIN_ONLY = "kavi:is-admin-only";
+export const REQUIRE_PERMISSIONS = "kavi:require-permissions";
 
 export type AuthedRequest = Request & {
   user?: SessionUser | null;
@@ -23,7 +25,10 @@ export type AuthedRequest = Request & {
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly accessService: AccessService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const mode = resolveRouteAuthMode({
@@ -45,14 +50,30 @@ export class AuthGuard implements CanActivate {
     if (decision === "unauthorized") throw new UnauthorizedException("Sign in required");
     if (decision === "forbidden") throw new ForbiddenException("Admins only");
 
+    const required = this.getMetadata<string[]>(context, REQUIRE_PERMISSIONS) ?? [];
+    if (required.length > 0) {
+      if (!user) throw new UnauthorizedException("Sign in required");
+      const access = await this.accessService.accessForUser(
+        user,
+        await this.authService.isAllowlistedAdmin(user),
+      );
+      const missing = required.filter((permission) => !access.permissions.includes(permission));
+      if (missing.length > 0) {
+        throw new ForbiddenException(`Missing permission: ${missing.join(", ")}`);
+      }
+    }
+
     return true;
   }
 
+  private getMetadata<T>(context: ExecutionContext, key: string): T | undefined {
+    const handler = Reflect.getMetadata(key, context.getHandler()) as T | undefined;
+    if (handler !== undefined) return handler;
+    return Reflect.getMetadata(key, context.getClass()) as T | undefined;
+  }
+
   private hasMetadata(context: ExecutionContext, key: string): boolean {
-    return (
-      Reflect.getMetadata(key, context.getHandler()) === true ||
-      Reflect.getMetadata(key, context.getClass()) === true
-    );
+    return this.getMetadata<boolean>(context, key) === true;
   }
 }
 

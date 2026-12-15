@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
 
 @ApiTags("fellowship-audit")
@@ -11,6 +11,7 @@ export class FellowshipAuditController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(
     @Query("applicationId") applicationId?: string,

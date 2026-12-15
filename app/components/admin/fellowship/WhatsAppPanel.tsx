@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, LogOut, MessageCircle, RefreshCw, Save, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { adminRequest, jsonBody } from "@/lib/fellowship-admin";
@@ -143,9 +144,13 @@ export default function WhatsAppPanel() {
   };
 
   const logout = async () => {
-    if (!window.confirm("Log out this WhatsApp device and delete the local session?")) {
-      return;
-    }
+    const confirmed = await confirmDialog({
+      title: "Log out WhatsApp?",
+      description: "Log out this WhatsApp device and delete the local session?",
+      confirmLabel: "Log out",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setWorking("logout");
     setError("");
     setNotice("");

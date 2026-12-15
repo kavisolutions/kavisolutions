@@ -12,7 +12,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 
 import { sanitizeText } from "@/_shared/text";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { LeadsService } from "@/modules/leads/leads.service";
@@ -30,6 +30,7 @@ export class FellowshipProgrammeController {
 
   @Get("dashboard")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async dashboard() {
     return this.service.dashboard();
@@ -37,6 +38,7 @@ export class FellowshipProgrammeController {
 
   @Get("admin/:resource")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async list(
     @Param("resource") resource: string,
@@ -49,6 +51,7 @@ export class FellowshipProgrammeController {
 
   @Post("admin/:resource")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async create(
     @Param("resource") resource: string,
@@ -60,6 +63,7 @@ export class FellowshipProgrammeController {
 
   @Patch("admin/:resource/:id")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async update(
     @Param("resource") resource: string,
@@ -72,6 +76,7 @@ export class FellowshipProgrammeController {
 
   @Delete("admin/:resource/:id")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async remove(
     @Param("resource") resource: string,
@@ -83,6 +88,7 @@ export class FellowshipProgrammeController {
 
   @Post("stipends/generate")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async generateStipends(@Body() body: Record<string, unknown>) {
     return this.service.generateStipends(body);
@@ -90,6 +96,7 @@ export class FellowshipProgrammeController {
 
   @Post("automation/run")
   @AdminOnly()
+  @RequirePermission("workspace.programme")
   @ApiBearerAuth()
   async runAutomation() {
     return this.automation.runAll("manual");

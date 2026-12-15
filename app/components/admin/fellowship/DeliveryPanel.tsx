@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -175,7 +176,13 @@ export default function DeliveryPanel({
   };
 
   const removeReview = async (id: string) => {
-    if (!window.confirm("Delete this delivery review?")) return;
+    const confirmed = await confirmDialog({
+      title: "Delete delivery review?",
+      description: "This permanently deletes the delivery review.",
+      confirmLabel: "Delete review",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     try {
       await adminRequest(`/api/fellowship-delivery/${id}`, { method: "DELETE" });
       setNotice("Review deleted.");
@@ -236,7 +243,13 @@ export default function DeliveryPanel({
   };
 
   const deleteDocument = async (id: string) => {
-    if (!window.confirm("Delete this document and its stored file?")) return;
+    const confirmed = await confirmDialog({
+      title: "Delete document?",
+      description: "Delete this document and its stored file?",
+      confirmLabel: "Delete document",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     try {
       await adminRequest(`/api/fellowship-onboarding/documents/${id}`, {
         method: "DELETE",

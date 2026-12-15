@@ -6,11 +6,14 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   ClipboardList,
+  Award,
+  FolderKanban,
   GraduationCap,
   HandCoins,
   Headset,
   Image as ImageIcon,
   IndianRupee,
+  Inbox,
   LayoutDashboard,
   Loader2,
   MessageSquareText,
@@ -29,6 +32,9 @@ import {
 import ProgrammeOverview from "@/components/admin/programme/ProgrammeOverview";
 import ProgrammePanel from "@/components/admin/programme/ProgrammePanel";
 import StipendGenerator from "@/components/admin/programme/StipendGenerator";
+import { LeadInbox } from "@/components/admin/leads/LeadInbox";
+import { ServiceCertificatesPanel } from "@/components/admin/core/ServiceCertificatesPanel";
+import { ServiceProjectsPanel } from "@/components/admin/core/ServiceProjectsPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,10 +45,13 @@ import {
   programmeResource,
   type ProgrammeCollegeOption,
 } from "@/lib/programme-admin";
-import { ADMIN_NAV_GROUPS } from "@/lib/admin-nav";
+import {
+  ADMIN_SERVICES_GROUP,
+  PROGRAMME_WORKSPACE_GROUP,
+} from "@/lib/admin-nav";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS = ADMIN_NAV_GROUPS;
+const NAV_GROUPS = [PROGRAMME_WORKSPACE_GROUP, ADMIN_SERVICES_GROUP];
 
 const TABS = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
@@ -57,6 +66,9 @@ const TABS = [
   { key: "placements", label: "Placements", icon: Trophy },
   { key: "donations", label: "Donations", icon: HandCoins },
   { key: "gurukulam", label: "Gurukulam", icon: Sprout },
+  { key: "projects", label: "Projects", icon: FolderKanban },
+  { key: "certificates", label: "Certificates", icon: Award },
+  { key: "lead-inbox", label: "Lead inbox", icon: Inbox },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -106,7 +118,13 @@ export default function ProgrammeAdminPage() {
   }, [authLoading, load, session]);
 
   const resource = useMemo(
-    () => (tab === "overview" ? null : programmeResource(tab)),
+    () =>
+      tab === "overview" ||
+      tab === "lead-inbox" ||
+      tab === "projects" ||
+      tab === "certificates"
+        ? null
+        : programmeResource(tab),
     [tab],
   );
 
@@ -187,7 +205,7 @@ export default function ProgrammeAdminPage() {
   const programmeKpis: AdminKpiItem[] = [
     {
       label: "Operational Registers",
-      value: TABS.length - 1,
+      value: TABS.length - 4,
       note: "Live tracked registers",
       icon: BriefcaseBusiness,
       color: "purple",
@@ -222,7 +240,9 @@ export default function ProgrammeAdminPage() {
       headerIcon={BriefcaseBusiness}
       breadcrumb="Services > Programme Operations"
       groups={NAV_GROUPS}
-      activeKey="programme"
+      activeKey={tab}
+      requiredPermission="workspace.programme"
+      onNavigate={(key) => setTab(key as TabKey)}
       liveHref="/"
       actions={
         <div className="flex items-center gap-2.5">
@@ -230,7 +250,7 @@ export default function ProgrammeAdminPage() {
             <Button
               variant="outline"
               size="sm"
-              className="h-10 px-4 rounded-xl border border-slate-700/60 bg-[#131B2E] text-slate-200 hover:text-white hover:bg-slate-800"
+              className="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Fellowship Admissions
             </Button>
@@ -238,7 +258,7 @@ export default function ProgrammeAdminPage() {
           <Button
             variant="outline"
             size="icon"
-            className="h-10 w-10 rounded-xl border-slate-800 bg-[#111726] text-slate-400 hover:text-white"
+            className="h-10 w-10 rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111726] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             onClick={() => void load()}
             disabled={loading}
             title="Refresh data"
@@ -250,65 +270,6 @@ export default function ProgrammeAdminPage() {
       kpiStrip={<AdminKpiRow items={programmeKpis} />}
     >
       <div className="space-y-5">
-        <Card className="overflow-hidden rounded-2xl border border-slate-800/80 bg-[#111726]/90 shadow-sm">
-          <CardHeader className="border-b border-slate-800/80 bg-slate-900/40 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                  <LayoutDashboard className="h-5 w-5" />
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex items-center gap-1.5">
-                      <span className="h-3 w-0.5 rounded-full bg-indigo-500" />
-                      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-400">
-                        Operational registers
-                      </p>
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="rounded-full border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-400"
-                    >
-                      {TABS.length} views
-                    </Badge>
-                  </div>
-                  <CardTitle className="mt-1.5 text-base text-white">Programme workspaces</CardTitle>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Choose a register to review or update its records.
-                  </p>
-                </div>
-              </div>
-              <Badge
-                variant="outline"
-                className="h-8 rounded-full border-slate-700 bg-slate-800/50 px-3 text-[11px] font-semibold text-slate-300"
-              >
-                INR amounts
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="p-3 sm:p-4">
-            <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-slate-800 bg-[#0B101B]/80 p-1.5 [scrollbar-width:thin]">
-              {TABS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  aria-current={tab === key ? "page" : undefined}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all",
-                    tab === key
-                      ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/25"
-                      : "text-slate-400 hover:bg-slate-800/60 hover:text-white",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
         {error && (
           <Card className="rounded-2xl border-destructive/30 bg-destructive/5">
             <CardContent className="flex flex-wrap items-center gap-2 p-4 text-xs text-destructive">
@@ -325,6 +286,11 @@ export default function ProgrammeAdminPage() {
 
         <div className="space-y-4">
           {tab === "overview" && <ProgrammeOverview />}
+          {tab === "lead-inbox" && (
+            <LeadInbox service="gurukulam" title="Gurukulam lead inbox" />
+          )}
+          {tab === "projects" && <ServiceProjectsPanel service="gurukulam" />}
+          {tab === "certificates" && <ServiceCertificatesPanel service="gurukulam" />}
           {tab === "stipends" && (
             <div className="space-y-4">
               <StipendGenerator

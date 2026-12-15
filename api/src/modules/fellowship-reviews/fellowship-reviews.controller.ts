@@ -13,7 +13,7 @@ import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import { sendFellowshipReviewInviteEmail } from "@/_shared/mailer";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -35,6 +35,7 @@ export class FellowshipReviewsController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async list(@Query("applicationId") applicationId?: string) {
     return this.service.list({ applicationId });
@@ -42,6 +43,7 @@ export class FellowshipReviewsController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async assign(
     @Body() body: AssignFellowshipReviewDto,
@@ -81,6 +83,7 @@ export class FellowshipReviewsController {
 
   @Post("application/:applicationId/scorecard")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async scoreAsAdmin(
     @Param("applicationId") applicationId: string,
@@ -104,6 +107,7 @@ export class FellowshipReviewsController {
 
   @Post(":id/revoke")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async revoke(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.service.revoke(id);
@@ -118,6 +122,7 @@ export class FellowshipReviewsController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async remove(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     const result = await this.service.remove(id);

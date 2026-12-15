@@ -1,852 +1,311 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
-  CalendarDays,
-  CheckCircle2,
-  Image as ImageIcon,
-  Link2,
+  Camera,
+  LayoutDashboard,
+  ListChecks,
   Loader2,
-  Play,
+  PlugZap,
   RefreshCw,
-  RotateCcw,
   Send,
-  SkipForward,
   Sparkles,
-  Trash2,
-  UploadCloud,
+  Users,
+  Video,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
-type MediaItem = {
-  id: number;
-  scheduledDate: string;
-  source: string;
-  fileName: string;
-  localFile: string;
-  mimeType: string | null;
-  size: number | null;
-  width: number | null;
-  height: number | null;
-  description: string | null;
-  topicHint: string | null;
-  status: string;
-  postId: number | null;
-  error: string | null;
-  updatedAt: number;
-};
+import { OverviewTab } from "./social-agent/OverviewTab";
+import { PlatformTab } from "./social-agent/PlatformTab";
+import { PostedTab } from "./social-agent/PostedTab";
+import { QueueTab } from "./social-agent/QueueTab";
+import type { AgentState, TabKey } from "./social-agent/types";
 
-type ImportJob = {
-  id: string;
-  status: "listing" | "downloading" | "done" | "failed";
-  total: number;
-  processed: number;
-  imported: number;
-  updated: number;
-  failed: number;
-  errors: string[];
-  message: string;
-};
+const TABS: Array<{ key: TabKey; label: string; icon: typeof LayoutDashboard }> = [
+  { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "queue", label: "Queue", icon: ListChecks },
+  { key: "posted", label: "Posted", icon: Send },
+  { key: "facebook", label: "Facebook", icon: Users },
+  { key: "instagram", label: "Instagram", icon: Camera },
+  { key: "youtube", label: "YouTube", icon: Video },
+];
 
-type AgentStatus = {
-  configured: boolean;
-  reachable?: boolean;
-  error?: string;
-  timezone?: string;
-  media?: {
-    counts?: Record<string, number>;
-    schedulerEnabled?: boolean;
-    schedule?: string;
-    autoPublish?: boolean;
-    visionProvider?: string;
-    aspect?: string;
-  };
-  drive?: { configured?: boolean };
-  telegram?: boolean;
-  accounts?: Array<{ platform: string; accountName?: string | null; accountId: string; expiresAt: number }>;
-};
+function ConnectionPill({ state }: { state: AgentState | null }) {
+  let label = "Setup needed";
+  let dot = "bg-rose-500";
+  let tone =
+    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300";
 
-type PostRow = {
-  id: number;
-  topic: string;
-  caption: string;
-  targets: string;
-  status: string;
-  created_at: number;
-  published_at: number | null;
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  planned: "Planned",
-  drafted: "Draft ready",
-  published: "Published",
-  skipped: "Skipped",
-  missed: "Missed",
-  failed: "Failed",
-};
-
-const STATUS_TONES: Record<string, string> = {
-  planned: "border-blue-500/25 bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  drafted: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  skipped: "border-border bg-muted text-muted-foreground",
-  missed: "border-orange-500/25 bg-orange-500/10 text-orange-600 dark:text-orange-400",
-  failed: "border-destructive/25 bg-destructive/10 text-destructive",
-};
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-const currentMonth = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-};
-
-const monthRange = (month: string) => {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year ?? 2000, monthNumber ?? 1, 0)).getUTCDate();
-  return {
-    from: `${month}-01`,
-    to: `${month}-${String(lastDay).padStart(2, "0")}`,
-  };
-};
-
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, {
-    credentials: "include",
-    ...init,
-    headers: {
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-    },
-  });
-
-  const data = (await res.json().catch(() => null)) as
-    | (T & { error?: string; message?: string | string[] })
-    | null;
-
-  if (!res.ok) {
-    const message = data?.error ?? data?.message;
-    throw new Error(
-      Array.isArray(message) ? message.join(", ") : message ?? `Request failed (${res.status})`,
-    );
+  if (state?.setup.facebook && state?.setup.instagram) {
+    label = "Connected";
+    dot = "bg-emerald-500";
+    tone =
+      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300";
+  } else if (state?.settings.appId && state?.settings.secretSet) {
+    label = "Ready to connect";
+    dot = "bg-amber-500";
+    tone =
+      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300";
   }
-  return data as T;
-}
 
-function readBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read file"));
-    reader.readAsDataURL(file);
-  });
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold",
+        tone,
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+      {label}
+    </span>
+  );
 }
-
-const formatBytes = (bytes: number | null) => {
-  if (!bytes) return "";
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-};
 
 export default function SocialPanel() {
-  const [agent, setAgent] = useState<AgentStatus | null>(null);
-  const [media, setMedia] = useState<MediaItem[]>([]);
-  const [posts, setPosts] = useState<PostRow[]>([]);
-  const [month, setMonth] = useState(currentMonth);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [state, setState] = useState<AgentState | null>(null);
+  const [tab, setTab] = useState<TabKey>("overview");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busyId, setBusyId] = useState<number | null>(null);
 
-  const [driveUrl, setDriveUrl] = useState("");
-  const [startDate, setStartDate] = useState(today);
-  const [topicHint, setTopicHint] = useState("");
-  const [job, setJob] = useState<ImportJob | null>(null);
-  const [startingImport, setStartingImport] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const range = useMemo(() => monthRange(month), [month]);
-
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
     try {
-      const query = new URLSearchParams({ from: range.from, to: range.to });
-      if (statusFilter !== "all") query.set("status", statusFilter);
-
-      const [statusData, mediaData, postsData] = await Promise.all([
-        api<AgentStatus>("/api/admin/social/status"),
-        api<{ items: MediaItem[] }>(`/api/admin/social/media?${query.toString()}`),
-        api<{ posts: PostRow[] }>("/api/admin/social/posts").catch(() => ({ posts: [] })),
-      ]);
-
-      setAgent(statusData);
-      setMedia(mediaData.items ?? []);
-      setPosts(postsData.posts ?? []);
+      const response = await fetch("/api/admin/social/state", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const data = (await response.json().catch(() => null)) as
+        | (AgentState & { error?: string; message?: string })
+        | null;
+      if (!response.ok) {
+        throw new Error(data?.error || data?.message || "Could not load the social agent.");
+      }
+      setState(data);
       setError("");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [range.from, range.to, statusFilter]);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async loader updates state after awaits
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = setTimeout(() => setNotice(""), 4000);
-    return () => clearTimeout(timeout);
-  }, [notice]);
+  const refresh = useCallback(async () => {
+    await load(true);
+  }, [load]);
 
-  /* Poll an import job until it finishes, then refresh the month. */
-  useEffect(() => {
-    if (!job || job.status === "done" || job.status === "failed") return;
-
-    const interval = setInterval(async () => {
-      try {
-        const data = await api<{ job: ImportJob }>(
-          `/api/admin/social/media/import/${job.id}`,
-        );
-        setJob(data.job);
-        if (data.job.status === "done" || data.job.status === "failed") {
-          await load();
-          setNotice(data.job.message);
-        }
-      } catch (pollError) {
-        setError(pollError instanceof Error ? pollError.message : String(pollError));
-      }
-    }, 2500);
-
-    return () => clearInterval(interval);
-  }, [job, load]);
-
-  const run = async (id: number, action: () => Promise<unknown>, success: string) => {
-    setBusyId(id);
-    setError("");
-    try {
-      await action();
-      await load();
-      setNotice(success);
-    } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : String(actionError));
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const startImport = async () => {
-    if (!driveUrl.trim()) return;
-    setStartingImport(true);
-    setError("");
-    setJob(null);
-    try {
-      const data = await api<{ job: ImportJob }>("/api/admin/social/media/import/drive", {
-        method: "POST",
-        body: JSON.stringify({
-          folderUrl: driveUrl.trim(),
-          startDate,
-          topicHint: topicHint.trim() || undefined,
-        }),
-      });
-      setJob(data.job);
-    } catch (importError) {
-      setError(importError instanceof Error ? importError.message : String(importError));
-    } finally {
-      setStartingImport(false);
-    }
-  };
-
-  const uploadFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setUploading(true);
-    setError("");
-    let uploaded = 0;
-
-    for (const file of Array.from(files)) {
-      try {
-        await api("/api/admin/social/media/upload", {
-          method: "POST",
-          body: JSON.stringify({
-            fileName: file.name,
-            date: startDate,
-            topicHint: topicHint.trim() || undefined,
-            dataBase64: await readBase64(file),
-          }),
-        });
-        uploaded += 1;
-      } catch (uploadError) {
-        setError(
-          `${file.name}: ${uploadError instanceof Error ? uploadError.message : String(uploadError)}`,
-        );
-      }
-    }
-
-    setUploading(false);
-    if (uploaded > 0) {
-      await load();
-      setNotice(`${uploaded} image${uploaded === 1 ? "" : "s"} added`);
-    }
-    if (fileInput.current) fileInput.current.value = "";
-  };
-
-  const counts = agent?.media?.counts ?? {};
-  const plannedCount = counts.planned ?? 0;
-  const configured = agent?.configured === true;
-  const reachable = agent?.reachable === true;
-
-  if (!configured) {
+  if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg font-bold">Connect the social agent</CardTitle>
-          <CardDescription>
-            The sidecar is not configured on this API instance. Add these to the backend
-            environment, then restart:
-          </CardDescription>
+      <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200/80 bg-white/80 text-sm text-slate-500 dark:border-slate-800 dark:bg-[#111726]/60 dark:text-slate-400">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+        <span>Loading social agent...</span>
+      </div>
+    );
+  }
+
+  if (!state) {
+    const notConfigured = /not configured/i.test(error);
+    return (
+      <Card className="overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+        <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-[#0C121E]/60">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-400 dark:ring-indigo-500/25">
+              <PlugZap className="h-5 w-5" />
+            </span>
+            <div>
+              <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                {notConfigured ? "Connect the social agent" : "Social agent unavailable"}
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {notConfigured
+                  ? "The sidecar is not configured on this API instance. Add these to the backend environment, then restart:"
+                  : error || "Could not load the social agent."}
+              </p>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <pre className="overflow-x-auto rounded-lg border border-border bg-muted/50 p-4 text-xs">
+        <CardContent className="space-y-3 p-5 text-sm">
+          {notConfigured ? (
+            <>
+              <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 dark:border-slate-800 dark:bg-[#0B101B]/80 dark:text-slate-300">
 {`SOCIAL_AGENT_URL=http://127.0.0.1:3300
 SOCIAL_AGENT_ADMIN_TOKEN=<same value as ADMIN_TOKEN in social-agent/.env>`}
-          </pre>
-          <p className="text-muted-foreground">
-            Then set up Google Drive access and the image scheduler in
-            <code className="mx-1 rounded bg-muted px-1 py-0.5 text-[11px]">social-agent/.env</code>.
-            See <code className="rounded bg-muted px-1 py-0.5 text-[11px]">docs/social-agent.md</code>.
-          </p>
+              </pre>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Then set up Google Drive access and the image scheduler in{" "}
+                <code className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-indigo-600 dark:bg-slate-800 dark:text-indigo-300">
+                  social-agent/.env
+                </code>
+                . See{" "}
+                <code className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-indigo-600 dark:bg-slate-800 dark:text-indigo-300">
+                  docs/social-agent.md
+                </code>
+                .
+              </p>
+            </>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => void refresh()}
+              className="h-9 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-xs font-semibold text-white hover:opacity-90"
+            >
+              <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
+              Retry
+            </Button>
+          )}
         </CardContent>
       </Card>
     );
   }
 
+  const tabCount = (key: TabKey): number | null => {
+    if (key === "queue") return state.stats.pending > 0 ? state.stats.pending : null;
+    if (key === "posted") return state.stats.published > 0 ? state.stats.published : null;
+    return null;
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-sm dark:border-slate-800 dark:bg-gradient-to-r dark:from-[#111726] dark:via-[#111726] dark:to-[#0E1628]">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/20">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold leading-tight text-slate-900 dark:text-white">
+                  Social Agent
+                </p>
+                <ConnectionPill state={state} />
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Connect accounts, manage the calendar and review everything that was published.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-[11px] font-medium text-slate-600 dark:border-slate-800 dark:bg-[#0B101B]/70 dark:text-slate-400 sm:inline-flex">
+            {state.connections.length} client{state.connections.length === 1 ? "" : "s"} ·{" "}
+            {state.accounts.length} channel{state.accounts.length === 1 ? "" : "s"}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            className="h-9 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+            Refresh
+          </Button>
+        </div>
+      </div>
+
       {error && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {notice && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {/* Status strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Sidecar</p>
-            <p className="mt-1 flex items-center gap-2 text-sm font-bold">
-              <span className={`h-2 w-2 rounded-full ${reachable ? "bg-emerald-500" : "bg-destructive"}`} />
-              {reachable ? "Reachable" : "Unreachable"}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.media?.schedulerEnabled
-                ? `Daily at ${agent.media.schedule} (${agent.timezone})`
-                : "Scheduler disabled"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Planned</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">{plannedCount}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">images waiting for their date</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Vision</p>
-            <p className="mt-1 text-sm font-bold capitalize">{agent?.media?.visionProvider ?? "none"}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.drive?.configured ? "Drive configured" : "Drive not configured"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Publishing</p>
-            <p className="mt-1 text-sm font-bold">
-              {agent?.media?.autoPublish ? "Auto-publish" : "Telegram approval"}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {agent?.telegram ? "Telegram connected" : "Telegram not configured"}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-[#0A101B]">
+        {TABS.map(({ key, label, icon: Icon }) => {
+          const count = tabCount(key);
+          const active = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all",
+                active
+                  ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/20"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-white",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              <span>{label}</span>
+              {count !== null && (
+                <span
+                  className={cn(
+                    "ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-bold",
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+                  )}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {!reachable && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          The API cannot reach the sidecar at its configured URL. Check the PM2 process and
-          <code className="mx-1 rounded bg-black/10 px-1 py-0.5 text-[11px]">SOCIAL_AGENT_URL</code>.
-        </div>
+      {tab === "overview" && <OverviewTab state={state} refresh={refresh} />}
+      {tab === "queue" && <QueueTab state={state} refresh={refresh} />}
+      {tab === "posted" && <PostedTab state={state} />}
+      {tab === "facebook" && (
+        <PlatformTab
+          state={state}
+          platform="facebook"
+          title="Facebook"
+          connectPlatform="meta"
+          description="Facebook posts go to the connected Page, not a personal profile. Instagram and Facebook share the same Meta OAuth connection."
+          notes={[
+            "The Facebook account used during Connect must manage the Page.",
+            "If multiple Pages are returned, the social agent selects the first one.",
+            "Personal profile posting is not supported by the Graph API.",
+          ]}
+          refresh={refresh}
+        />
       )}
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <Link2 className="h-4 w-4 text-primary" /> Connected accounts
-          </CardTitle>
-          <CardDescription>
-            OAuth links go through the sidecar. Re-authorize LinkedIn before its 60-day token
-            expires.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          {(agent?.accounts ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No platform connected yet.</p>
-          ) : (
-            (agent?.accounts ?? []).map((account) => (
-              <Badge key={account.platform} variant="outline" className="capitalize">
-                {account.platform}: {account.accountName ?? account.accountId} · expires{" "}
-                {new Date(account.expiresAt).toISOString().slice(0, 10)}
-              </Badge>
-            ))
-          )}
-          <div className="ml-auto flex flex-wrap gap-2">
-            <a
-              href="/auth/linkedin"
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Connect LinkedIn
-            </a>
-            <a
-              href="/auth/meta"
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Connect Facebook / Instagram
-            </a>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Drive import */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <Link2 className="h-4 w-4 text-primary" /> Import from Google Drive
-            </CardTitle>
-            <CardDescription>
-              Paste the folder link. Images are downloaded once and stored by date; the folder is
-              not read again at post time. Filenames like <code>2026-01-15.jpg</code> set the date —
-              otherwise dates run one per day from the start date.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Input
-              placeholder="https://drive.google.com/drive/folders/..."
-              value={driveUrl}
-              onChange={(event) => setDriveUrl(event.target.value)}
-              disabled={startingImport || (job?.status !== undefined && job.status !== "done" && job.status !== "failed")}
-            />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-foreground">
-                Start date
-                <Input
-                  type="date"
-                  className="mt-1"
-                  value={startDate}
-                  onChange={(event) => setStartDate(event.target.value)}
-                />
-              </label>
-              <label className="text-xs font-semibold text-foreground">
-                Topic hint (optional)
-                <Input
-                  className="mt-1"
-                  placeholder="e.g. Diwali at the studio"
-                  value={topicHint}
-                  onChange={(event) => setTopicHint(event.target.value)}
-                />
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button onClick={startImport} disabled={startingImport || !driveUrl.trim()} className="font-semibold">
-                {startingImport ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                {startingImport ? "Starting..." : "Import folder"}
-              </Button>
-              <Button variant="outline" onClick={() => void load()} disabled={loading}>
-                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Manual upload */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <ImageIcon className="h-4 w-4 text-primary" /> Add images manually
-            </CardTitle>
-            <CardDescription>
-              Upload one or more images. They take the next free dates starting from the start date
-              above, so an upload never overwrites an existing day.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              multiple
-              className="block w-full cursor-pointer rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-foreground"
-              onChange={(event) => void uploadFiles(event.target.files)}
-              disabled={uploading}
-            />
-            <p className="text-xs text-muted-foreground">
-              {uploading ? "Uploading..." : "JPEG, PNG, WebP or TIFF. Max 15MB each."}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {job && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              {job.status === "done" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              ) : job.status === "failed" ? (
-                <AlertCircle className="h-4 w-4 text-destructive" />
-              ) : (
-                <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              )}
-              Import job
-            </CardTitle>
-            <CardDescription>{job.message}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">Total {job.total || "?"}</Badge>
-              <Badge variant="outline">Processed {job.processed}</Badge>
-              <Badge variant="outline" className="border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                Imported {job.imported}
-              </Badge>
-              <Badge variant="outline">Updated {job.updated}</Badge>
-              {job.failed > 0 && (
-                <Badge variant="outline" className="border-destructive/25 bg-destructive/10 text-destructive">
-                  Failed {job.failed}
-                </Badge>
-              )}
-            </div>
-            {job.errors.length > 0 && (
-              <ul className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-[11px] text-muted-foreground">
-                {job.errors.slice(0, 12).map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      {tab === "instagram" && (
+        <PlatformTab
+          state={state}
+          platform="instagram"
+          title="Instagram"
+          connectPlatform="meta"
+          description="Instagram publishing uses the Meta Graph API. The account must be Business or Creator and linked to the Facebook Page. Every post needs an image."
+          notes={[
+            "Connect uses the same Facebook OAuth flow as Facebook Page publishing.",
+            "If the account is not linked to a Page, the social agent will not save an Instagram account.",
+            "Publishing limit is 100 API posts per rolling 24 hours.",
+          ]}
+          refresh={refresh}
+        />
       )}
-
-      {/* Month list */}
-      <Card>
-        <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <CalendarDays className="h-4 w-4 text-primary" /> Calendar
-            </CardTitle>
-            <CardDescription>
-              One image per day. “Draft now” writes the caption from the photo and sends it to
-              Telegram for approval.
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.target.value || currentMonth())}
-              className="h-9 w-[150px]"
-            />
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-[140px]">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="planned">Planned</SelectItem>
-                <SelectItem value="drafted">Draft ready</SelectItem>
-                <SelectItem value="published">Published</SelectItem>
-                <SelectItem value="skipped">Skipped</SelectItem>
-                <SelectItem value="missed">Missed</SelectItem>
-                <SelectItem value="failed">Failed</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              className="font-semibold"
-              onClick={() =>
-                void run(0, () => api("/api/admin/social/media/run-due", { method: "POST", body: "{}" }), "Due images processed")
-              }
-              disabled={busyId === 0}
-            >
-              {busyId === 0 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              Run due
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading calendar...
-            </div>
-          ) : media.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-              No images planned for {month}. Import a Drive folder or upload a few images.
-            </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {media.map((item) => (
-                <div key={item.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
-                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
-                    <img
-                      src={`/api/admin/social/media/${item.id}/image?v=${item.updatedAt}`}
-                      alt={item.fileName}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className={STATUS_TONES[item.status] ?? ""}>
-                        {STATUS_LABELS[item.status] ?? item.status}
-                      </Badge>
-                      <span className="truncate text-xs text-muted-foreground" title={item.fileName}>
-                        {item.fileName}
-                      </span>
-                      {item.width && item.height && (
-                        <span className="text-[11px] text-muted-foreground">
-                          {item.width}×{item.height} · {formatBytes(item.size)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        type="date"
-                        className="h-8 w-[145px] text-xs"
-                        defaultValue={item.scheduledDate}
-                        key={`${item.id}-${item.scheduledDate}`}
-                        disabled={busyId === item.id}
-                        onBlur={(event) => {
-                          const value = event.target.value;
-                          if (!value || value === item.scheduledDate) return;
-                          void run(
-                            item.id,
-                            () =>
-                              api(`/api/admin/social/media/${item.id}`, {
-                                method: "PATCH",
-                                body: JSON.stringify({ scheduledDate: value }),
-                              }),
-                            "Date updated",
-                          );
-                        }}
-                      />
-                      <Input
-                        className="h-8 min-w-[180px] flex-1 text-xs"
-                        defaultValue={item.topicHint ?? ""}
-                        key={`${item.id}-hint-${item.topicHint ?? ""}`}
-                        placeholder="Optional angle for the caption"
-                        disabled={busyId === item.id}
-                        onBlur={(event) => {
-                          const value = event.target.value.trim();
-                          if (value === (item.topicHint ?? "")) return;
-                          void run(
-                            item.id,
-                            () =>
-                              api(`/api/admin/social/media/${item.id}`, {
-                                method: "PATCH",
-                                body: JSON.stringify({ topicHint: value }),
-                              }),
-                            "Note saved",
-                          );
-                        }}
-                      />
-                    </div>
-
-                    {item.description && (
-                      <p className="line-clamp-2 text-[11px] text-muted-foreground">{item.description}</p>
-                    )}
-                    {item.error && <p className="text-[11px] text-destructive">{item.error}</p>}
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                    {item.postId && (
-                      <Badge variant="outline" className="text-[10px]">Post #{item.postId}</Badge>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="font-semibold"
-                      disabled={busyId === item.id || item.status === "skipped" || item.status === "published"}
-                      onClick={() =>
-                        void run(
-                          item.id,
-                          () =>
-                            api(`/api/admin/social/media/${item.id}/draft`, {
-                              method: "POST",
-                              body: JSON.stringify({ force: false }),
-                            }),
-                          `Draft created for ${item.scheduledDate}`,
-                        )
-                      }
-                    >
-                      {busyId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                      Draft now
-                    </Button>
-                    {item.status === "skipped" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busyId === item.id}
-                        onClick={() =>
-                          void run(
-                            item.id,
-                            () =>
-                              api(`/api/admin/social/media/${item.id}`, {
-                                method: "PATCH",
-                                body: JSON.stringify({ status: "planned" }),
-                              }),
-                            "Restored to planned",
-                          )
-                        }
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" /> Restore
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={busyId === item.id}
-                        onClick={() =>
-                          void run(
-                            item.id,
-                            () =>
-                              api(`/api/admin/social/media/${item.id}`, {
-                                method: "PATCH",
-                                body: JSON.stringify({ status: "skipped" }),
-                              }),
-                            "Skipped",
-                          )
-                        }
-                      >
-                        <SkipForward className="h-3.5 w-3.5" /> Skip
-                      </Button>
-                    )}
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      disabled={busyId === item.id}
-                      onClick={() => {
-                        if (!window.confirm(`Delete the image planned for ${item.scheduledDate}?`)) return;
-                        void run(
-                          item.id,
-                          () => api(`/api/admin/social/media/${item.id}`, { method: "DELETE" }),
-                          "Image deleted",
-                        );
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Recent posts */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <Send className="h-4 w-4 text-primary" /> Recent drafts
-          </CardTitle>
-          <CardDescription>
-            The last 50 drafts created by the scheduler, Telegram or this panel.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {posts.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No posts drafted yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[60px]">ID</TableHead>
-                  <TableHead>Caption</TableHead>
-                  <TableHead className="w-[150px]">Targets</TableHead>
-                  <TableHead className="w-[110px]">Status</TableHead>
-                  <TableHead className="w-[120px]">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {posts.slice(0, 15).map((post) => (
-                  <TableRow key={post.id}>
-                    <TableCell className="font-mono text-xs">#{post.id}</TableCell>
-                    <TableCell>
-                      <p className="line-clamp-2 max-w-xl text-xs text-muted-foreground" title={post.caption}>
-                        {post.caption}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{post.targets}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={STATUS_TONES[post.status] ?? ""}>
-                        {STATUS_LABELS[post.status] ?? post.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="font-semibold"
-                        disabled={busyId === -post.id || post.status === "published"}
-                        onClick={() =>
-                          void run(
-                            -post.id,
-                            () => api(`/api/admin/social/publish/${post.id}`, { method: "POST", body: "{}" }),
-                            `Post #${post.id} published`,
-                          )
-                        }
-                      >
-                        Publish
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      {tab === "youtube" && (
+        <PlatformTab
+          state={state}
+          platform="youtube"
+          title="YouTube"
+          connectPlatform="youtube"
+          description="Connect one or more Google accounts. Each channel is stored separately and receives every scheduled video post."
+          notes={[
+            "YouTube requires a video asset. Image-only posts will fail for YouTube.",
+            "Configure YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET on the social agent.",
+            "Private or unlisted uploads stay hidden from the public until you publish them.",
+          ]}
+          refresh={refresh}
+        />
+      )}
     </div>
   );
 }

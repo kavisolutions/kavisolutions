@@ -3,7 +3,7 @@ import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import { sendSurveyorRegisteredEmail } from "@/_shared/mailer";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { SettingsService } from "@/modules/settings/settings.service";
@@ -45,6 +45,7 @@ export class SurveyorsController {
 
   @Get()
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async list(@Query("status") status?: string, @Query("search") search?: string) {
     return this.service.list({ status, search });
@@ -52,6 +53,7 @@ export class SurveyorsController {
 
   @Patch(":id")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async update(
     @Param("id") id: string,
@@ -63,6 +65,7 @@ export class SurveyorsController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async remove(@Param("id") id: string, @CurrentUser() user: SessionUser | null) {
     return this.service.remove(id, user?.email ?? "");
@@ -70,6 +73,7 @@ export class SurveyorsController {
 
   @Get("export.csv")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   @Header("Content-Type", "text/csv; charset=utf-8")
   @Header("Content-Disposition", 'attachment; filename="surveyors.csv"')
@@ -79,6 +83,7 @@ export class SurveyorsController {
 
   @Get(":id/audit")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async audit(@Param("id") id: string) {
     return this.service.listAudit(id);
@@ -88,6 +93,7 @@ export class SurveyorsController {
      to register again. */
   @Post(":id/resend")
   @AdminOnly()
+  @RequirePermission("service.survey")
   @ApiBearerAuth()
   async resend(@Param("id") id: string) {
     const surveyor = await this.service.findOne(id);

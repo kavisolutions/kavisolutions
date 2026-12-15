@@ -10,7 +10,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import { CurrentIsAdmin, CurrentUser } from "@/auth/auth.guard";
-import { AdminOnly, Public } from "@/auth/auth.decorators";
+import { AdminOnly, Public, RequirePermission } from "@/auth/auth.decorators";
 import type { SessionUser } from "@/auth/auth.types";
 import { CreateMemberDto, UpdateMemberDto } from "@/modules/team/dto/team.dto";
 import { TeamService } from "@/modules/team/team.service";
@@ -31,6 +31,7 @@ export class TeamController {
 
   @Post()
   @AdminOnly()
+  @RequirePermission("workspace.team")
   @ApiBearerAuth()
   async create(@Body() body: CreateMemberDto) {
     return this.service.create(body);
@@ -51,6 +52,7 @@ export class TeamController {
 
   @Delete(":id")
   @AdminOnly()
+  @RequirePermission("workspace.team")
   @ApiBearerAuth()
   async remove(@Param("id") id: string) {
     await this.service.remove(id);

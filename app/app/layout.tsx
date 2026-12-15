@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import { AccessProvider } from "@/lib/access-context";
 import { ThreeDProvider } from "@/components/motion";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -57,9 +59,13 @@ export default function RootLayout({
       </head>
       <body className="bg-ink text-[#F7F9FC] antialiased selection:bg-blue-600/30 selection:text-white transition-colors duration-200">
         <ThemeProvider>
-          <AuthProvider>
-            <ThreeDProvider>{children}</ThreeDProvider>
-          </AuthProvider>
+          <ConfirmDialogProvider>
+            <AuthProvider>
+              <AccessProvider>
+                <ThreeDProvider>{children}</ThreeDProvider>
+              </AccessProvider>
+            </AuthProvider>
+          </ConfirmDialogProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -123,6 +123,87 @@ export class SocialService {
     return this.request("/admin/accounts");
   }
 
+  async connections() {
+    return this.request("/admin/connections");
+  }
+
+  async createConnection(name: string) {
+    return this.request("/admin/connections", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+  }
+
+  async renameConnection(id: string, name: string) {
+    return this.request(`/admin/connections/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    });
+  }
+
+  async removeConnection(id: string) {
+    return this.request(`/admin/connections/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  async removeAccount(id: string) {
+    return this.request(`/admin/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  async renameAccount(id: string, label: string | null) {
+    return this.request(`/admin/accounts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ label }),
+    });
+  }
+
+  async state() {
+    return this.request("/admin/ui/state");
+  }
+
+  async metaSettings() {
+    return this.request("/admin/settings/meta");
+  }
+
+  async saveMetaSettings(body: { appId: string; appSecret?: string }) {
+    return this.request("/admin/settings/meta", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async linkedinSettings() {
+    return this.request("/admin/settings/linkedin");
+  }
+
+  async saveLinkedinSettings(body: { clientId: string; clientSecret?: string }) {
+    return this.request("/admin/settings/linkedin", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async youtubeSettings() {
+    return this.request("/admin/settings/youtube");
+  }
+
+  async saveYoutubeSettings(body: { clientId: string; clientSecret?: string }) {
+    return this.request("/admin/settings/youtube", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async reject(postId: number) {
+    return this.request(`/admin/reject/${postId}`, {
+      method: "POST",
+      body: "{}",
+    });
+  }
+
+  async removePost(postId: number) {
+    return this.request(`/admin/posts/${postId}`, { method: "DELETE" });
+  }
+
   async publish(postId: number) {
     return this.request(
       `/admin/publish/${postId}`,

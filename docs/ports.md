@@ -16,8 +16,9 @@ and is set by PM2, nginx and the server compose file — never by this block.
 | MinIO S3 API | `2605` | `MINIO_PORT` |
 | MinIO console | `2606` | `MINIO_CONSOLE_PORT` |
 | Social agent (optional) | `2607` | `SOCIAL_PORT`, `PORT` |
+| Career frontend (Next.js) | `2608` | `CAREER_PORT`, `next dev -p 2608` |
 
-Reserved but unused: `2608–2610`.
+Reserved but unused: `2609–2610`.
 
 ## Auxiliary local stacks
 
@@ -27,8 +28,9 @@ Reserved but unused: `2608–2610`.
 | `api/docker-compose.yml` | MinIO S3 API | `2612` |
 | `api/docker-compose.yml` | MinIO console | `2613` |
 | `survey/docker-compose.yml` (standalone) | Survey frontend | `2614` |
+| `career/docker-compose.yml` (standalone) | Career frontend | `2615` |
 
-Reserved: `2615–2699`.
+Reserved: `2616–2699`.
 
 ## Production (unchanged)
 
@@ -38,6 +40,7 @@ Reserved: `2615–2699`.
 | Main API | `3200` |
 | Survey API | `3201` |
 | Survey frontend | `3004` |
+| Career frontend | `3005` |
 | Social agent | `3300` (localhost only) |
 | PostgreSQL | `5436` (127.0.0.1) |
 | MinIO | `9002` / `9003` (127.0.0.1) |

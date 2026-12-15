@@ -45,10 +45,18 @@ The site uses Tailwind CSS 4, Framer Motion, and Three.js for the fellowship orb
 
 These pages are hidden (404) until an administrator publishes them in **Admin → Settings → Live pages**. Publishing takes effect on the next request — no rebuild or redeploy.
 
+- `/web` — Web Systems.
+- `/mobile` — Mobile Platforms.
+- `/product` — Product Design.
+- `/marketing` — Growth Systems.
+- `/ai-blockchain` — Applied AI & Deep Tech.
 - `/financial` — Financial Services.
 - `/government` — Government Technology Services.
 - `/farms` — Kavi Farms.
-- `/survey` — Survey & Research, but this one is **proxied to a separate service** (see §3).
+- `/gurukulam` — Kavi Gurukulam.
+- `/survey` — Survey & Research, served by a **separate service** but gated from the same shared `page_survey_enabled` switch (see §3).
+
+Hidden services are also removed from the desktop/mobile navigation and footer service links.
 
 ### 1.4 Fellowship public surface and private token links
 
@@ -114,7 +122,7 @@ Edits survey page content (brand, hero, services, network, approach, engagement)
 
 ### 3.1 What it is
 
-A **separate frontend** (private git submodule `kavi-solutions/kavi-survey-research`, code in `survey/`) plus a **separate backend process**. It is published at `/survey` on the main domain.
+A **separate frontend** (separate private repo `kavi-solutions/kavi-survey-research`, cloned beside this checkout at `../kavi-survey`) plus a **separate backend process**. It is published at `/survey` on the main domain.
 
 - Frontend: Next.js 16, own deployment on port **3004**.
 - Backend: the **same NestJS codebase** as the main API, started as a second PM2 process on port **3201**.
@@ -163,8 +171,9 @@ Count: **5 application services** (plus infrastructure dependencies). A "service
 | 1 | Main web | Next.js 16, `:3111` | `app/` | None of its own | Serves public site + admin UI |
 | 2 | Main API | NestJS, `:3200` | `api/` | Shared Postgres, MinIO | Owns auth, content, all core modules, cron, WhatsApp |
 | 3 | Survey API | Same NestJS code, `:3201` | `api/` (2nd PM2 process) | Same Postgres, same MinIO | Isolates Survey uptime from main API restarts; automations disabled |
-| 4 | Survey frontend | Next.js 16, `:3004` | `survey/` (git submodule) | No DB client | Separate deployment; can be released independently |
-| 5 | Social agent | Fastify, `:3300` (localhost only) | `social-agent/` | **Own SQLite** DB | Optional sidecar for scheduled social posts; talks to external platforms |
+| 4 | Survey frontend | Next.js 16, `:3004` | separate repo, cloned beside this checkout | No DB client | Separate deployment; can be released independently |
+| 5 | Career frontend | Next.js 16, `:3005` | separate repo, cloned beside this checkout | No DB client | Public careers UI at `/career`; no API of its own, calls the main API through `/career-api` |
+| 6 | Social agent | Fastify, `:3300` (localhost only) | `social-agent/` | **Own SQLite** DB | Optional sidecar for scheduled social posts; talks to external platforms |
 
 ### 5.1 Infrastructure dependencies
 
@@ -255,7 +264,7 @@ Do not count any of these in the "services we have today" number.
 - Runtime env comes from Env Manager (`kavi-solutions-be` and `kavi-solutions` projects). Tokens live outside the repo in `~/.config/kavi/`.
 - PM2 processes: `kavi-solutions` `:3111`, `kavi-solutions-be` `:3200`, `kavi-solutions-survey-be` `:3201`, `kavi-survey` `:3004`, `kavi-social-agent` `:3300` (only if `social-agent/.env` exists).
 - nginx must be installed once manually from `deploy/nginx.conf`; CI does not reload nginx.
-- Rollback on failed deploy: saved `api/dist`, `app/.next`, `survey/.next` are restored and PM2 apps restarted.
+- Rollback on failed deploy: saved `api/dist`, `app/.next` and the survey `.next/standalone` build are restored and PM2 apps restarted.
 - Local development: `npm run env:pull:local`, `npm run dev`, or `docker compose up --build` for the full stack. See [`docker-local.md`](docker-local.md).
 
 ---

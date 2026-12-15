@@ -18,6 +18,7 @@ import {
   sanitizeText,
 } from "@/_shared/text";
 import {
+  buildTeamTrends,
   readOrgOptions,
   readTeamSettings,
   toTeamMember,
@@ -36,21 +37,23 @@ export class TeamService {
   ) {}
 
   async list(user: SessionUser | null, isAdmin: boolean) {
-    const [rows, settings, options] = await Promise.all([
+    const [rows, settings, options, teamCreatedAt] = await Promise.all([
       this.repo.findAll(),
       readTeamSettings(this.db),
       readOrgOptions(this.db),
+      this.repo.teamCreatedAt(),
     ]);
 
     const own = user ? rows.find((row) => row.userId === user.id) ?? null : null;
 
     return {
-      members: rows.map(toTeamMember),
+      members: rows.map((row) => toTeamMember(row, isAdmin)),
       roles: options.roles,
       teams: options.teams,
+      trends: isAdmin ? buildTeamTrends(rows, teamCreatedAt) : null,
       settings: { tagline: settings.tagline, description: settings.description },
       isAdmin,
-      member: own ? toTeamMember(own) : null,
+      member: own ? toTeamMember(own, true) : null,
       user: user ? { id: user.id, email: user.email ?? "" } : null,
     };
   }
@@ -96,7 +99,9 @@ export class TeamService {
       teamId,
     });
 
-    return { member: toTeamMember(member), linkedEmail };
+    await this.repo.ensureRole(role);
+
+    return { member: toTeamMember(member, true), linkedEmail };
   }
 
   async update(
@@ -148,7 +153,11 @@ export class TeamService {
     const updated = await this.repo.update(id, patch);
     if (!updated) throw new NotFoundException("Member not found");
 
-    return toTeamMember(updated);
+    if (typeof patch.role === "string") {
+      await this.repo.ensureRole(patch.role);
+    }
+
+    return toTeamMember(updated, true);
   }
 
   async remove(id: string): Promise<void> {
@@ -166,7 +175,7 @@ export class TeamService {
       isAdmin,
       roles: options.roles,
       teams: options.teams,
-      member: member ? toTeamMember(member) : null,
+      member: member ? toTeamMember(member, true) : null,
     };
   }
 

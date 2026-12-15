@@ -25,7 +25,7 @@ type UserRequest = {
 
 function parseUserRequest(text: string): UserRequest {
   const lower = text.toLowerCase();
-  const allTargets: Platform[] = ['linkedin', 'facebook', 'instagram'];
+  const allTargets: Platform[] = ['linkedin', 'facebook', 'instagram', 'youtube'];
 
   const named = allTargets.filter((p) => lower.includes(p));
   const targets = named.length > 0 ? named : config.scheduler.targets;

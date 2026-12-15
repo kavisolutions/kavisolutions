@@ -11,7 +11,7 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import type { SessionUser } from "@/auth/auth.types";
 import { FellowshipAuditService } from "@/modules/fellowship-audit/fellowship-audit.service";
@@ -30,6 +30,7 @@ export class WhatsAppController {
 
   @Get("settings")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async getSettings() {
     return { settings: await this.settings.get() };
@@ -37,6 +38,7 @@ export class WhatsAppController {
 
   @Put("settings")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async updateSettings(
     @Body() body: UpdateWhatsAppSettingsDto,
@@ -57,6 +59,7 @@ export class WhatsAppController {
 
   @Get("status")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async status() {
     return this.service.status();
@@ -64,6 +67,7 @@ export class WhatsAppController {
 
   @Post("connect")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async connect() {
     try {
@@ -77,6 +81,7 @@ export class WhatsAppController {
 
   @Post("logout")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   async logout(@CurrentUser() user: SessionUser | null) {
     const result = await this.service.logout();
@@ -90,6 +95,7 @@ export class WhatsAppController {
 
   @Post("send")
   @AdminOnly()
+  @RequirePermission("service.fellowship")
   @ApiBearerAuth()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async send(
