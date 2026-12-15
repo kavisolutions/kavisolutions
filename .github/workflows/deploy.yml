@@ -34,6 +34,18 @@ jobs:
           set -euo pipefail
           cd /var/www/kavi-solutions
 
+          # Sibling checkouts live directly under root-owned /var/www. Create
+          # them with sudo once, then hand them to the deploy user so git can
+          # manage the working trees. Never rm -rf the directory itself: the
+          # deploy user cannot modify its parent, only its contents.
+          ensure_sibling_dir() {
+            sudo mkdir -p "$1"
+            sudo chown "$(id -u):$(id -g)" "$1"
+          }
+          clear_dir() {
+            find "$1" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+          }
+
           # Survey is a separate PRIVATE repo, cloned beside this checkout
           # (/var/www/kavi-survey). Normalise its URL to the current token BEFORE
           # any git command: a stale token URL left by a previous failed run
@@ -69,14 +81,9 @@ jobs:
 
           git reset --hard origin/main
 
-          # One-time migration from the old layout where survey was a submodule
-          # of this repo. Remove the stale nested checkout and its admin data.
-          if [ -z "$(git ls-files survey)" ]; then
-            rm -rf survey .git/modules/survey
-          fi
-
           # Survey keeps its own history and deploys from latest main, in sync
           # with the main repo checkout that runs this deploy.
+          ensure_sibling_dir "${SURVEY_DIR}"
           if [ -d "${SURVEY_DIR}/.git" ]; then
             git -C "${SURVEY_DIR}" remote set-url origin "${SURVEY_CLONE_URL}"
             git -C "${SURVEY_DIR}" fetch --prune --no-tags origin main
@@ -84,7 +91,7 @@ jobs:
             git -C "${SURVEY_DIR}" reset --hard origin/main
             git -C "${SURVEY_DIR}" clean -fd -e .env -e .env.local -e .env.production
           else
-            rm -rf "${SURVEY_DIR}"
+            clear_dir "${SURVEY_DIR}"
             git clone --branch main "${SURVEY_CLONE_URL}" "${SURVEY_DIR}"
           fi
           cleanup_survey_auth
@@ -105,6 +112,7 @@ jobs:
           }
           if git ls-remote "${CAREER_CLONE_URL}" HEAD >/dev/null 2>&1; then
             trap cleanup_career_auth EXIT
+            ensure_sibling_dir "${CAREER_DIR}"
             if [ -d "${CAREER_DIR}/.git" ]; then
               git -C "${CAREER_DIR}" remote set-url origin "${CAREER_CLONE_URL}"
               git -C "${CAREER_DIR}" fetch --prune --no-tags origin main
@@ -112,7 +120,7 @@ jobs:
               git -C "${CAREER_DIR}" reset --hard origin/main
               git -C "${CAREER_DIR}" clean -fd -e .env -e .env.local -e .env.production
             else
-              rm -rf "${CAREER_DIR}"
+              clear_dir "${CAREER_DIR}"
               git clone --branch main "${CAREER_CLONE_URL}" "${CAREER_DIR}"
             fi
             cleanup_career_auth
@@ -124,4 +132,11 @@ jobs:
           rm -rf .next/types .next/dev
 
           bash deploy/deploy.sh --no-pull
+
+          # One-time migration from the old layout where survey was a submodule
+          # of this repo. Remove it only after the new sibling checkout has
+          # deployed, so a failed deploy keeps the previous build intact.
+          if [ -z "$(git ls-files survey)" ] && [ -d survey ]; then
+            rm -rf survey .git/modules/survey
+          fi
           REMOTE

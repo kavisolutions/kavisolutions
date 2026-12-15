@@ -304,6 +304,27 @@ else
 fi
 
 # -------------------------------------------------------------- health ------
+wait_for_static_asset() {
+  local app="$1" port="$2" route="$3" html asset
+  html="$(curl -fsS "http://127.0.0.1:${port}${route}" 2>/dev/null || true)"
+  asset="$(printf '%s' "${html}" | grep -o "${route}/_next/static/[^\"]*\.css" | head -n1 || true)"
+  if [ -z "${asset}" ]; then
+    echo "ERROR: ${app} HTML did not reference a stylesheet on port ${port}. Check: pm2 logs ${app}"
+    exit 1
+  fi
+  for attempt in $(seq 1 15); do
+    if curl -fsS -o /dev/null "http://127.0.0.1:${port}${asset}" 2>/dev/null; then
+      echo "    ${app} static assets OK"
+      return 0
+    fi
+    if [ "${attempt}" = "15" ]; then
+      echo "ERROR: ${app} static asset ${asset} failed on port ${port}. Check: pm2 logs ${app}"
+      exit 1
+    fi
+    sleep 2
+  done
+}
+
 echo "==> Health checks"
 for attempt in $(seq 1 15); do
   if curl -fsS -o /dev/null "http://127.0.0.1:${BE_PORT}/api/health" 2>/dev/null; then
@@ -352,6 +373,7 @@ for attempt in $(seq 1 15); do
   fi
   sleep 2
 done
+wait_for_static_asset "${SURVEY_APP}" "${SURVEY_PORT}" "/survey"
 
 if [ "${CAREER_READY}" = "1" ]; then
   for attempt in $(seq 1 15); do
@@ -365,6 +387,7 @@ if [ "${CAREER_READY}" = "1" ]; then
     fi
     sleep 2
   done
+  wait_for_static_asset "${CAREER_APP}" "${CAREER_PORT}" "/career"
 fi
 
 if [ "${SOCIAL_READY}" = "1" ]; then
