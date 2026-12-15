@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Settings2, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,7 @@ function checklistStatus(key: string, state: AgentState): StepStatus {
 export function OverviewTab({ state, refresh }: { state: AgentState; refresh: () => Promise<void> }) {
   const { settings, setup } = state;
   const [guideOpen, setGuideOpen] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!guideOpen) return undefined;
@@ -211,17 +212,22 @@ export function OverviewTab({ state, refresh }: { state: AgentState; refresh: ()
             onClick={(event) => event.stopPropagation()}
           >
             <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white/95 px-5 py-4 backdrop-blur dark:border-slate-800 dark:bg-[#111726]/95">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Setup guide</h2>
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Done and Action needed are detected automatically. Manual steps must be confirmed in
-                  Meta.
-                </p>
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+                  <Settings2 className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Setup guide</h2>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Done and Action needed are detected automatically. Manual steps must be confirmed in
+                    Meta.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setGuideOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+                className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
                 aria-label="Close setup guide"
               >
                 <X className="h-4 w-4" />
@@ -301,9 +307,32 @@ export function OverviewTab({ state, refresh }: { state: AgentState; refresh: ()
                         </p>
                       )}
                       {step.code && (
-                        <code className="mt-2 block overflow-x-auto whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[10px] text-indigo-700 dark:border-slate-700 dark:bg-[#0B101B] dark:text-indigo-300">
-                          {step.code}
-                        </code>
+                        <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700/80 dark:bg-[#0B101B]">
+                          <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[11px] text-indigo-700 dark:text-indigo-300">
+                            {step.code}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(step.code!);
+                              setCopiedCode(step.key);
+                              window.setTimeout(() => setCopiedCode(null), 1800);
+                            }}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                          >
+                            {copiedCode === step.key ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-500" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </>
+                            )}
+                          </button>
+                        </div>
                       )}
                       {step.link && (
                         <a

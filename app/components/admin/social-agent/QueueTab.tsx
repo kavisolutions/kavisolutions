@@ -4,10 +4,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   CalendarDays,
   CheckCircle2,
+  Clock,
+  FolderOpen,
   Image as ImageIcon,
+  Link2,
   Loader2,
+  PenLine,
   Play,
   RefreshCw,
   RotateCcw,
@@ -20,7 +25,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -31,7 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import type { AgentState, ImportJob, MediaItem, PostRow } from "./types";
-import { PendingTable, StatCard, StatusBadge } from "./ui";
+import { Empty, PendingTable, SocialInput, StatCard, StatusBadge } from "./ui";
 
 const currentMonth = () => {
   const now = new Date();
@@ -109,6 +113,7 @@ export function QueueTab({
   const [job, setJob] = useState<ImportJob | null>(null);
   const [startingImport, setStartingImport] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -310,13 +315,40 @@ export function QueueTab({
     }
   };
 
+  const jobProgress =
+    job && job.total > 0 ? Math.min(100, Math.round((job.processed / job.total) * 100)) : 0;
+
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Scheduled images" value={state.stats.planned} hint="Waiting for their day" />
-        <StatCard label="Pending drafts" value={state.stats.pending} hint="Waiting for approval" />
-        <StatCard label="Published" value={state.stats.published} hint="All time" />
-        <StatCard label="Failed" value={state.stats.failed} hint="Needs attention" />
+        <StatCard
+          label="Scheduled images"
+          value={state.stats.planned}
+          hint="Waiting for their day"
+          icon={CalendarDays}
+          tone="indigo"
+        />
+        <StatCard
+          label="Pending drafts"
+          value={state.stats.pending}
+          hint="Waiting for approval"
+          icon={Clock}
+          tone="amber"
+        />
+        <StatCard
+          label="Published"
+          value={state.stats.published}
+          hint="All time"
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <StatCard
+          label="Failed"
+          value={state.stats.failed}
+          hint="Needs attention"
+          icon={AlertTriangle}
+          tone="rose"
+        />
       </div>
 
       {(error || notice) && (
@@ -337,29 +369,37 @@ export function QueueTab({
         </div>
       )}
 
-      <Card className="overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardHeader className="gap-3 border-b border-slate-200 bg-slate-50/70 pb-4 dark:border-slate-800 dark:bg-[#0C121E]/50 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-              <CalendarDays className="h-4 w-4 text-indigo-500" />
-              Scheduled media
-            </CardTitle>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              One image per day. Draft now writes the caption from the photo and sends it for approval.
-            </p>
+      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+        <CardHeader className="gap-3 border-b border-slate-200/80 bg-slate-50/70 pb-4 dark:border-slate-800 dark:bg-[#0C121E]/60 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+              <CalendarDays className="h-4 w-4" />
+            </span>
+            <div>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <span>Scheduled media</span>
+                <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {media.length} item{media.length === 1 ? "" : "s"}
+                </span>
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                One image per day. Draft now writes the caption from the photo and sends it for approval.
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Input
+            <SocialInput
+              icon={CalendarDays}
               type="month"
               value={month}
               onChange={(event) => setMonth(event.target.value || currentMonth())}
-              className="h-9 w-[150px] border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white"
+              className="h-9 w-[166px] bg-white dark:bg-[#0A101B]"
             />
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-[140px] border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white">
+              <SelectTrigger className="h-9 w-[148px] rounded-xl border-slate-200/90 bg-white text-xs font-medium text-slate-900 shadow-xs transition-all hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700/80 dark:bg-[#0A101B] dark:text-white dark:hover:border-slate-600">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
-              <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#111726] dark:text-white">
+              <SelectContent className="rounded-xl border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-[#111726] dark:text-white">
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="planned">Planned</SelectItem>
                 <SelectItem value="drafted">Draft ready</SelectItem>
@@ -375,7 +415,7 @@ export function QueueTab({
               size="sm"
               onClick={() => void loadMedia()}
               disabled={loadingMedia}
-              className="rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="h-9 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", loadingMedia && "animate-spin")} />
               Refresh
@@ -385,7 +425,12 @@ export function QueueTab({
               variant="outline"
               size="sm"
               onClick={() => setShowImport((open) => !open)}
-              className="rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+              className={cn(
+                "h-9 rounded-xl border text-xs font-semibold shadow-xs transition-colors",
+                showImport
+                  ? "border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800",
+              )}
             >
               <UploadCloud className="h-3.5 w-3.5" />
               Add images
@@ -397,7 +442,7 @@ export function QueueTab({
                 void run(0, () => api("/api/admin/social/media/run-due", { method: "POST", body: "{}" }), "Due images processed")
               }
               disabled={busyId === 0}
-              className="rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="h-9 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 hover:opacity-90"
             >
               {busyId === 0 ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
               Run due
@@ -406,84 +451,172 @@ export function QueueTab({
         </CardHeader>
 
         {showImport && (
-          <div className="grid gap-4 border-b border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-[#0B101B]/50 lg:grid-cols-2">
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#111726]">
-              <p className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                <ImageIcon className="h-3.5 w-3.5 text-indigo-500" />
-                Import from Google Drive
-              </p>
-              <Input
-                placeholder="https://drive.google.com/drive/folders/..."
-                value={driveUrl}
-                onChange={(event) => setDriveUrl(event.target.value)}
-                disabled={startingImport || (job?.status !== undefined && job.status !== "done" && job.status !== "failed")}
-                className="border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white dark:placeholder:text-slate-600"
-              />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  Start date
-                  <Input
-                    type="date"
-                    className="mt-1 border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white"
-                    value={startDate}
-                    onChange={(event) => setStartDate(event.target.value)}
-                  />
-                </label>
-                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  Topic hint (optional)
-                  <Input
-                    className="mt-1 border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white dark:placeholder:text-slate-600"
-                    placeholder="e.g. Diwali at the studio"
-                    value={topicHint}
-                    onChange={(event) => setTopicHint(event.target.value)}
-                  />
-                </label>
-              </div>
-              <Button
-                type="button"
-                onClick={() => void startImport()}
-                disabled={startingImport || !driveUrl.trim()}
-                className="rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-500"
-              >
-                {startingImport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
-                {startingImport ? "Starting..." : "Import folder"}
-              </Button>
-              {job && (
-                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#0B101B] dark:text-slate-300">
-                  <p className="font-semibold">{job.message}</p>
-                  <p>
-                    Total {job.total || "?"} · Processed {job.processed} · Imported {job.imported} ·
-                    Updated {job.updated}
-                    {job.failed > 0 ? ` · Failed ${job.failed}` : ""}
-                  </p>
-                  {job.errors.length > 0 && (
-                    <ul className="max-h-28 space-y-1 overflow-y-auto">
-                      {job.errors.slice(0, 10).map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  )}
+          <div className="grid gap-4 border-b border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#080D17]/70 lg:grid-cols-2">
+            <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#111726]">
+              <div className="space-y-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-400 dark:ring-indigo-500/25">
+                    <ImageIcon className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Import from Google Drive
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      Sync a shared Drive folder directly into the publishing calendar.
+                    </p>
+                  </div>
                 </div>
-              )}
+
+                <label className="block space-y-1.5">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Shared Folder URL
+                  </span>
+                  <SocialInput
+                    icon={Link2}
+                    placeholder="https://drive.google.com/drive/folders/..."
+                    value={driveUrl}
+                    onChange={(event) => setDriveUrl(event.target.value)}
+                    disabled={startingImport || (job?.status !== undefined && job.status !== "done" && job.status !== "failed")}
+                  />
+                </label>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Start date
+                    </span>
+                    <SocialInput
+                      icon={CalendarDays}
+                      type="date"
+                      value={startDate}
+                      onChange={(event) => setStartDate(event.target.value)}
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Topic hint (optional)
+                    </span>
+                    <SocialInput
+                      icon={Sparkles}
+                      placeholder="e.g. Diwali at the studio"
+                      value={topicHint}
+                      onChange={(event) => setTopicHint(event.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <Button
+                  type="button"
+                  onClick={() => void startImport()}
+                  disabled={startingImport || !driveUrl.trim()}
+                  className="h-9 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 hover:opacity-90"
+                >
+                  {startingImport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
+                  {startingImport ? "Starting..." : "Import folder"}
+                </Button>
+                {job && (
+                  <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#0A101B] dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">{job.message}</p>
+                      {job.total > 0 && (
+                        <span className="font-mono text-[10px] text-indigo-600 dark:text-indigo-400">
+                          {jobProgress}%
+                        </span>
+                      )}
+                    </div>
+                    {job.total > 0 && (
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all"
+                          style={{ width: `${jobProgress}%` }}
+                        />
+                      </div>
+                    )}
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Total {job.total || "?"} · Processed {job.processed} · Imported {job.imported} ·
+                      Updated {job.updated}
+                      {job.failed > 0 ? ` · Failed ${job.failed}` : ""}
+                    </p>
+                    {job.errors.length > 0 && (
+                      <ul className="max-h-28 space-y-1 overflow-y-auto text-[10px] text-rose-600 dark:text-rose-400">
+                        {job.errors.slice(0, 10).map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#111726]">
-              <p className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                <ImageIcon className="h-3.5 w-3.5 text-indigo-500" />
-                Add images manually
-              </p>
+            <div className="flex flex-col justify-between space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-[#111726]">
+              <div className="flex items-start gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-400 dark:ring-sky-500/25">
+                  <UploadCloud className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                    Add images manually
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Upload files directly. Dates advance forward from the start date selected.
+                  </p>
+                </div>
+              </div>
+
               <input
                 ref={fileInput}
                 type="file"
                 accept="image/*"
                 multiple
-                className="block w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white dark:border-slate-700 dark:bg-[#0B101B] dark:text-slate-200"
+                className="sr-only"
                 onChange={(event) => void uploadFiles(event.target.files)}
                 disabled={uploading}
               />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {uploading ? "Uploading..." : "JPEG, PNG, WebP or TIFF. Max 15MB each. Dates run forward from the start date above."}
-              </p>
+
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInput.current?.click()}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!uploading) setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragActive(false);
+                  if (!uploading) void uploadFiles(event.dataTransfer.files);
+                }}
+                className={cn(
+                  "group/drop flex flex-1 flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-all",
+                  dragActive
+                    ? "border-indigo-500 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-500/10"
+                    : "border-slate-200 bg-slate-50/60 hover:border-indigo-300 hover:bg-indigo-50/30 dark:border-slate-700/80 dark:bg-[#0A101B]/70 dark:hover:border-indigo-500/40 dark:hover:bg-indigo-500/5",
+                  uploading && "cursor-not-allowed opacity-60",
+                )}
+              >
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-indigo-600 shadow-xs transition-transform group-hover/drop:scale-105 dark:border-slate-700 dark:bg-[#111726] dark:text-indigo-400">
+                  {uploading ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <UploadCloud className="h-5 w-5" />
+                  )}
+                </div>
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  {uploading ? "Uploading images..." : "Drag & drop images here, or click to browse"}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  JPEG, PNG, WebP or TIFF · Max 15MB each
+                </p>
+                <span className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 shadow-xs dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200">
+                  <FolderOpen className="h-3.5 w-3.5 text-indigo-500" />
+                  Choose files
+                </span>
+              </button>
             </div>
           </div>
         )}
@@ -491,19 +624,22 @@ export function QueueTab({
         <CardContent className="p-0">
           {loadingMedia ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500 dark:text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading calendar...
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> Loading calendar...
             </div>
           ) : media.length === 0 ? (
-            <div className="p-6">
-              <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+            <div className="p-5">
+              <Empty icon={CalendarDays}>
                 No images planned for {month}. Import a Drive folder or upload a few images.
-              </div>
+              </Empty>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
               {media.map((item) => (
-                <div key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60">
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-3.5 p-4 transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.015] sm:flex-row sm:items-center sm:px-5"
+                >
+                  <div className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50 shadow-xs dark:border-slate-700/80 dark:bg-slate-800/60">
                     <img
                       src={`/api/admin/social/media/${item.id}/image?v=${item.updatedAt}`}
                       alt={item.fileName}
@@ -512,26 +648,31 @@ export function QueueTab({
                     />
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={item.status} />
-                      <span className="truncate text-xs text-slate-500 dark:text-slate-400" title={item.fileName}>
+                      <span
+                        className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200"
+                        title={item.fileName}
+                      >
                         {item.fileName}
                       </span>
                       {item.width && item.height && (
-                        <span className="text-[11px] text-slate-500 dark:text-slate-500">
+                        <span className="rounded-md border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-slate-700/70 dark:bg-slate-800/50 dark:text-slate-400">
                           {item.width}×{item.height} · {formatBytes(item.size)}
                         </span>
                       )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Input
+                      <SocialInput
+                        icon={CalendarDays}
                         type="date"
-                        className="h-8 w-[145px] border-slate-200 bg-white text-xs text-slate-900 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white"
+                        className="h-9 w-[156px]"
                         defaultValue={item.scheduledDate}
                         key={`${item.id}-${item.scheduledDate}`}
                         disabled={busyId === item.id}
+                        title="Scheduled date (saves when focus leaves field)"
                         onBlur={(event) => {
                           const value = event.target.value;
                           if (!value || value === item.scheduledDate) return;
@@ -546,11 +687,13 @@ export function QueueTab({
                           );
                         }}
                       />
-                      <Input
-                        className="h-8 min-w-[180px] flex-1 border-slate-200 bg-white text-xs text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-[#0B101B] dark:text-white dark:placeholder:text-slate-600"
+                      <SocialInput
+                        icon={PenLine}
+                        containerClassName="min-w-[200px] flex-1"
+                        className="h-9"
                         defaultValue={item.topicHint ?? ""}
                         key={`${item.id}-hint-${item.topicHint ?? ""}`}
-                        placeholder="Optional angle for the caption"
+                        placeholder="Optional caption angle (saves on blur)..."
                         disabled={busyId === item.id}
                         onBlur={(event) => {
                           const value = event.target.value.trim();
@@ -569,14 +712,16 @@ export function QueueTab({
                     </div>
 
                     {item.description && (
-                      <p className="line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">{item.description}</p>
+                      <p className="line-clamp-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                        {item.description}
+                      </p>
                     )}
-                    {item.error && <p className="text-[11px] text-rose-600 dark:text-rose-400">{item.error}</p>}
+                    {item.error && <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{item.error}</p>}
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     {item.postId && (
-                      <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                      <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
                         Post #{item.postId}
                       </span>
                     )}
@@ -584,7 +729,7 @@ export function QueueTab({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="h-8 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:border-indigo-500/30 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
                       disabled={busyId === item.id || item.status === "skipped" || item.status === "published"}
                       onClick={() =>
                         void run(
@@ -598,7 +743,7 @@ export function QueueTab({
                         )
                       }
                     >
-                      {busyId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      {busyId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-indigo-500" />}
                       Draft now
                     </Button>
                     {item.status === "skipped" ? (
@@ -607,7 +752,7 @@ export function QueueTab({
                         size="sm"
                         variant="ghost"
                         disabled={busyId === item.id}
-                        className="text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="h-8 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                         onClick={() =>
                           void run(
                             item.id,
@@ -628,7 +773,7 @@ export function QueueTab({
                         size="sm"
                         variant="ghost"
                         disabled={busyId === item.id || item.status === "published"}
-                        className="text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="h-8 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                         onClick={() =>
                           void run(
                             item.id,
@@ -648,7 +793,7 @@ export function QueueTab({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                      className="h-8 w-8 rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
                       disabled={busyId === item.id}
                       onClick={async () => {
                         const confirmed = await confirmDialog({
@@ -675,15 +820,26 @@ export function QueueTab({
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardHeader className="border-b border-slate-200 pb-4 dark:border-slate-800/80">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-            <Sparkles className="h-4 w-4 text-indigo-500" />
-            Pending drafts
-          </CardTitle>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Drafts waiting for approval. Publishing from here bypasses Telegram and posts immediately.
-          </p>
+      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+        <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 pb-4 dark:border-slate-800 dark:bg-[#0C121E]/60">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-600 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <span>Pending drafts</span>
+                {state.posts.pending.length > 0 && (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                    {state.posts.pending.length}
+                  </span>
+                )}
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Drafts waiting for approval. Publishing from here bypasses Telegram and posts immediately.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
           <PendingTable

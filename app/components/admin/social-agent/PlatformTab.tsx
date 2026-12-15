@@ -1,7 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  History,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +18,15 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 import type { AgentState, PostRow } from "./types";
-import { daysLeft, PendingTable, PostTable, StatCard } from "./ui";
+import {
+  BRAND,
+  BrandGlyph,
+  type BrandKey,
+  daysLeft,
+  PendingTable,
+  PostTable,
+  StatCard,
+} from "./ui";
 
 export function PlatformTab({
   state,
@@ -21,7 +38,7 @@ export function PlatformTab({
   refresh,
 }: {
   state: AgentState;
-  platform: string;
+  platform: BrandKey;
   title: string;
   connectPlatform: string;
   description: string;
@@ -33,6 +50,8 @@ export function PlatformTab({
   const [message, setMessage] = useState("");
 
   const accounts = state.accounts.filter((item) => item.platform === platform);
+  const brandStyle = BRAND[platform];
+
   const pending = useMemo(
     () =>
       state.posts.pending.filter((post) =>
@@ -161,84 +180,118 @@ export function PlatformTab({
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardContent className="p-5">
+      <Card
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-gradient-to-br",
+          brandStyle.card,
+          brandStyle.glow,
+        )}
+      >
+        <BrandGlyph
+          brand={platform}
+          className={cn(
+            "pointer-events-none absolute -right-6 -top-6 h-40 w-40 opacity-[0.06]",
+            brandStyle.watermark,
+          )}
+        />
+        <CardContent className="relative p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
-                <span
-                  className={cn(
-                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                    accounts.length > 0
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-                      : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
-                  )}
-                >
-                  {accounts.length > 0
-                    ? `${accounts.length} account${accounts.length === 1 ? "" : "s"}`
-                    : "Not connected"}
-                </span>
+            <div className="flex items-start gap-3.5">
+              <span
+                className={cn(
+                  "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg",
+                  brandStyle.tile,
+                )}
+              >
+                <BrandGlyph brand={platform} className="h-5 w-5" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                      accounts.length > 0
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                        : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full",
+                        accounts.length > 0 ? "bg-emerald-500" : "bg-rose-500",
+                      )}
+                    />
+                    {accounts.length > 0
+                      ? `${accounts.length} account${accounts.length === 1 ? "" : "s"}`
+                      : "Not connected"}
+                  </span>
+                </div>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {description}
+                </p>
               </div>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                {description}
-              </p>
             </div>
             <a
               href={connectUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500"
+              className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition-opacity hover:opacity-90"
             >
               {accounts.length ? "Add / reconnect" : "Connect"}
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500">
-                Accounts
-              </p>
-              {accounts.length ? (
-                <ul className="mt-2 space-y-1">
-                  {accounts.map((item) => (
-                    <li
+          <div className="mt-5">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+              Connected channels
+            </p>
+            {accounts.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {accounts.map((item) => {
+                  const expiry = daysLeft(item.expiresAt);
+                  const expired = expiry === "expired";
+                  return (
+                    <div
                       key={item.id ?? `${item.platform}:${item.accountId}`}
-                      className="text-[11px] text-slate-600 dark:text-slate-300"
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-50/90 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.04]"
                     >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
                       <span className="font-semibold text-slate-900 dark:text-white">
                         {item.accountName || item.accountId}
                       </span>
-                      <span className="ml-1 text-[10px] text-slate-500">
-                        {daysLeft(item.expiresAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm font-semibold text-slate-500">Not connected</p>
-              )}
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500">
-                Pending
-              </p>
-              <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{pending.length}</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-500">
-                Published
-              </p>
-              <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{published}</p>
-            </div>
+                      {expiry && (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                            expired
+                              ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                              : "bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-300",
+                          )}
+                        >
+                          {expiry}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-3 py-2 text-xs text-slate-500 dark:border-white/15 dark:bg-white/[0.02] dark:text-slate-400">
+                No {title} channels connected yet. Connect from Overview → Accounts or click Connect above.
+              </div>
+            )}
           </div>
 
           {notes.length > 0 && (
-            <ul className="mt-4 space-y-1.5 border-t border-slate-200 pt-4 dark:border-slate-800/80">
+            <ul className="mt-5 space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-black/20">
               {notes.map((note) => (
-                <li key={note} className="flex gap-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-indigo-400" />
+                <li
+                  key={note}
+                  className="flex gap-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
                   {note}
                 </li>
               ))}
@@ -262,27 +315,55 @@ export function PlatformTab({
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Pending drafts" value={pending.length} hint="Waiting for approval" />
-        <StatCard label="Published" value={published} hint="All time" />
-        <StatCard label="Failed" value={failed} hint="Needs attention" />
+        <StatCard
+          label="Pending drafts"
+          value={pending.length}
+          hint="Waiting for approval"
+          icon={Clock}
+          tone="amber"
+        />
+        <StatCard
+          label="Published"
+          value={published}
+          hint="All time"
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <StatCard
+          label="Failed"
+          value={failed}
+          hint="Needs attention"
+          icon={AlertTriangle}
+          tone="rose"
+        />
       </div>
 
-      <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardHeader className="gap-3 border-b border-slate-200 pb-4 dark:border-slate-800/80 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Pending {title} drafts
-            </CardTitle>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Publishing from here goes live immediately.
-            </p>
+      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+        <CardHeader className="gap-3 border-b border-slate-200/80 bg-slate-50/70 pb-4 dark:border-slate-800 dark:bg-[#0C121E]/60 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-50 text-amber-600 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <span>Pending {title} drafts</span>
+                {pending.length > 0 && (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                    {pending.length}
+                  </span>
+                )}
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Publishing from here goes live immediately.
+              </p>
+            </div>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => void refresh()}
-            className="rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="h-9 rounded-xl border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -301,14 +382,21 @@ export function PlatformTab({
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
-        <CardHeader className="border-b border-slate-200 pb-4 dark:border-slate-800/80">
-          <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-            {title} history
-          </CardTitle>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Published, failed and rejected posts for this platform.
-          </p>
+      <Card className="overflow-hidden rounded-2xl border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-[#111726]">
+        <CardHeader className="border-b border-slate-200/80 bg-slate-50/70 pb-4 dark:border-slate-800 dark:bg-[#0C121E]/60">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+              <History className="h-4 w-4" />
+            </span>
+            <div>
+              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
+                {title} history
+              </CardTitle>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Published, failed and rejected posts for this platform.
+              </p>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
           <PostTable
