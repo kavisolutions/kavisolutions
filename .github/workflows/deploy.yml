@@ -87,8 +87,9 @@ jobs:
           if [ -d "${SURVEY_DIR}/.git" ]; then
             git -C "${SURVEY_DIR}" remote set-url origin "${SURVEY_CLONE_URL}"
             git -C "${SURVEY_DIR}" fetch --prune --no-tags origin main
-            git -C "${SURVEY_DIR}" checkout -B main origin/main
-            git -C "${SURVEY_DIR}" reset --hard origin/main
+            # -f: builds regenerate tracked files such as next-env.d.ts; discard
+            # them before moving main so checkout never aborts on local changes.
+            git -C "${SURVEY_DIR}" checkout -f -B main origin/main
             git -C "${SURVEY_DIR}" clean -fd -e .env -e .env.local -e .env.production
           else
             clear_dir "${SURVEY_DIR}"
@@ -116,8 +117,7 @@ jobs:
             if [ -d "${CAREER_DIR}/.git" ]; then
               git -C "${CAREER_DIR}" remote set-url origin "${CAREER_CLONE_URL}"
               git -C "${CAREER_DIR}" fetch --prune --no-tags origin main
-              git -C "${CAREER_DIR}" checkout -B main origin/main
-              git -C "${CAREER_DIR}" reset --hard origin/main
+              git -C "${CAREER_DIR}" checkout -f -B main origin/main
               git -C "${CAREER_DIR}" clean -fd -e .env -e .env.local -e .env.production
             else
               clear_dir "${CAREER_DIR}"
