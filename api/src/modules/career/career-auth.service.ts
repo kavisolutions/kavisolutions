@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 
 import { AuthService } from "@/auth/auth.service";
 import type { SessionUser } from "@/auth/auth.types";
-import { sendCareerOtpEmail } from "@/_shared/mailer";
+import { sendCareerOtpEmail, mailerConfigured } from "@/_shared/mailer";
 import { env } from "@/config/env";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
 import type { Database } from "@/db/drizzle/drizzle.client";
@@ -112,12 +112,12 @@ export class CareerAuthService {
       codeHash: hashOtp(code),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
-    if (env.SMTP_PASS) {
+    if (mailerConfigured()) {
       try {
         await sendCareerOtpEmail(normalizedEmail, code, purpose);
       } catch {
-        // Registration/recovery still succeeds when SMTP is down; the local
-        // devCode is only exposed outside production.
+        // Registration/recovery still succeeds when mail delivery fails; the
+        // local devCode is only exposed outside production.
       }
     }
     return code;

@@ -28,6 +28,18 @@ const envSchema = z.object({
     .transform((value) => value === "true" || value === "1"),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  /* Self-hosted email-platform (email-platform repo). When URL + API key are
+     set, all outbound mail goes through POST /v1/emails from EMAIL_FROM
+     instead of SMTP. Empty strings count as unset. */
+  EMAIL_PLATFORM_URL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
+  EMAIL_PLATFORM_API_KEY: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  EMAIL_FROM: z.string().email().default("no-reply@kavisolutions.in"),
   CONTACT_EMAIL: z.string().optional(),
   S3_ENDPOINT: z.string().url().default("http://localhost:2612"),
   S3_REGION: z.string().default("us-east-1"),

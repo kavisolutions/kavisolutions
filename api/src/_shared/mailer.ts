@@ -19,6 +19,80 @@ const getTransporter = (): Transporter => {
 
 const fromAddress = (): string => `"Kavi Solutions" <${env.SMTP_USER ?? "no-reply@kavisolutions.in"}>`;
 
+const emailPlatformConfigured = (): boolean =>
+  Boolean(env.EMAIL_PLATFORM_URL && env.EMAIL_PLATFORM_API_KEY);
+
+/* True when any outbound transport is configured. Callers use this to skip
+   sending on dev machines without credentials, without knowing the provider. */
+export const mailerConfigured = (): boolean =>
+  emailPlatformConfigured() || Boolean(env.SMTP_PASS);
+
+type OutboundAttachment = {
+  filename: string;
+  content: string | Buffer;
+  contentType?: string;
+};
+
+type OutboundMail = {
+  from: string;
+  to: string;
+  replyTo?: string;
+  subject: string;
+  html: string;
+  tag?: string;
+  idempotencyKey?: string;
+  attachments?: OutboundAttachment[];
+};
+
+/* Send through the self-hosted email-platform. The API enqueues and returns
+   { id, status: "queued" }; delivery happens in its worker. The sender address
+   must belong to a verified domain owned by the customer (kavisolutions.in). */
+async function sendViaEmailPlatform(mail: OutboundMail): Promise<void> {
+  const baseUrl = (env.EMAIL_PLATFORM_URL ?? "").replace(/\/+$/, "");
+  /* email-platform expects base64 attachment data with snake_case fields. */
+  const attachments = mail.attachments?.map((file) => ({
+    name: file.filename,
+    data: (typeof file.content === "string" ? Buffer.from(file.content) : file.content).toString(
+      "base64",
+    ),
+    ...(file.contentType ? { content_type: file.contentType } : {}),
+  }));
+  const response = await fetch(`${baseUrl}/v1/emails`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.EMAIL_PLATFORM_API_KEY}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      from: env.EMAIL_FROM,
+      to: [mail.to],
+      ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
+      subject: mail.subject,
+      htmlBody: mail.html,
+      ...(mail.tag ? { tag: mail.tag } : {}),
+      ...(mail.idempotencyKey ? { idempotencyKey: mail.idempotencyKey } : {}),
+      ...(attachments?.length ? { attachments } : {}),
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `email-platform send failed (${response.status}): ${detail.slice(0, 300)}`,
+    );
+  }
+}
+
+async function sendMail(mail: OutboundMail): Promise<void> {
+  if (emailPlatformConfigured()) {
+    await sendViaEmailPlatform(mail);
+    return;
+  }
+  await getTransporter().sendMail({ ...mail });
+}
+
 export type ContactMailInput = {
   name: string;
   email: string;
@@ -29,7 +103,7 @@ export type ContactMailInput = {
 };
 
 export async function sendContactEmail(input: ContactMailInput): Promise<void> {
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Solutions Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -83,7 +157,7 @@ export async function sendProgrammeEnquiryEmail(
   const accent = input.programme === "Kavi Institute" ? "#4f46e5" : "#0d9488";
   const path = input.programme === "Kavi Institute" ? "/institute" : "/csr";
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"${input.programme} Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -122,10 +196,11 @@ export async function sendCareerOtpEmail(
   purpose: "registration" | "reset_password",
 ): Promise<void> {
   const action = purpose === "reset_password" ? "reset your password" : "verify your Kavi Career account";
-  await getTransporter().sendMail({
+  await sendMail({
     from: fromAddress(),
     to,
     subject: "Your Kavi Career verification code",
+    tag: "career-otp",
     html: `
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
         <h2 style="color:#4f46e5;">Verify your Kavi Career account</h2>
@@ -138,7 +213,7 @@ export async function sendCareerOtpEmail(
 }
 
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
-  await getTransporter().sendMail({
+  await sendMail({
     from: fromAddress(),
     to,
     subject: "Reset your Kavi Solutions password",
@@ -182,7 +257,7 @@ export async function sendSurveyorRegisteredEmail(
     ["Record ID", input.id],
   ];
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Survey Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -258,7 +333,7 @@ export async function sendFinancialEnquiryEmail(
 
   const accent = input.kind === "business" ? "#1d4ed8" : "#0d7a6b";
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Financial Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -343,7 +418,7 @@ export async function sendSurveyEnquiryEmail(input: SurveyEnquiryMailInput): Pro
 
   const accent = input.kind === "client" ? "#0d7a6b" : "#6d28d9";
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Survey Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -403,7 +478,7 @@ export async function sendGovernmentEnquiryEmail(
   if (input.portal) rows.push(["Platform / portal", input.portal]);
   if (input.service) rows.push(["Interested in", input.service]);
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Government Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -477,7 +552,7 @@ export async function sendFarmsEnquiryEmail(input: FarmsEnquiryMailInput): Promi
 
   const accent = input.kind === "product" ? "#15803d" : "#a16207";
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Farms Website" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -539,7 +614,7 @@ export async function sendFellowshipApplicationEmail(
     ["Cohort", input.cohort],
   ];
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -585,7 +660,7 @@ export type FellowshipApplicationConfirmationMailInput = {
 export async function sendFellowshipApplicationConfirmationEmail(
   input: FellowshipApplicationConfirmationMailInput,
 ): Promise<void> {
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.email,
     subject: `Kavi Fellowship application received — ${input.reference}`,
@@ -659,7 +734,7 @@ export async function sendFellowshipStageUpdateEmail(
       ? `https://kavisolutions.in/fellowship/offer/${input.candidateToken}`
       : null;
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.email,
     subject: `Kavi Fellowship status update — ${input.reference}`,
@@ -791,7 +866,7 @@ export async function sendFellowshipInterviewCandidateEmail(
           panel: input.interviewers,
         });
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.candidateEmail,
     subject: `${heading} — Kavi Fellowship (${input.reference})`,
@@ -882,7 +957,7 @@ export async function sendFellowshipInterviewerEmail(
     panel: [],
   });
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.email,
     subject: `Interview panel — ${input.candidateName} (${input.reference})`,
@@ -947,7 +1022,7 @@ export async function sendFellowshipReviewInviteEmail(
 ): Promise<void> {
   const reviewUrl = `https://kavisolutions.in/mentor/review/${input.token}`;
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.reviewerEmail,
     subject: `Application review — ${input.candidateName} (${input.reference})`,
@@ -994,7 +1069,7 @@ export async function sendFellowshipOfferReminderEmail(
     ? `https://kavisolutions.in/fellowship/offer/${input.candidateToken}`
     : null;
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.email,
     subject: `Offer response reminder — Kavi Fellowship (${input.reference})`,
@@ -1037,7 +1112,7 @@ export async function sendFellowshipAlumniFollowUpEmail(
         ? "twelve-month"
         : "outcome";
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.email,
     subject: `Kavi Fellowship ${label} update`,
@@ -1074,7 +1149,7 @@ export type FellowshipOfferDecisionMailInput = {
 export async function sendFellowshipOfferDecisionEmail(
   input: FellowshipOfferDecisionMailInput,
 ): Promise<void> {
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.to,
     replyTo: input.email,
@@ -1105,7 +1180,7 @@ export async function sendFellowshipTemplateEmail(
     .map((paragraph) => `<p style="margin:0 0 12px;line-height:1.6;">${escapeHtml(paragraph).replace(/\n/g, "<br />")}</p>`)
     .join("");
 
-  await getTransporter().sendMail({
+  await sendMail({
     from: `"Kavi Fellowship" <${env.SMTP_USER}>`,
     to: input.to,
     subject: input.subject,

@@ -43,6 +43,20 @@ npm run env:pull:production
 `app/.env.production`. Run it on the server, not on a developer machine, unless
 you deliberately want to inspect or test production configuration.
 
+## Outbound mail
+
+`kavi-solutions-be` sends all API mail through the self-hosted `email-platform`
+(`POST https://api.arkasodhara.tech/v1/emails`) when these are set:
+
+| Key | Value |
+| --- | --- |
+| `EMAIL_PLATFORM_URL` | `https://api.arkasodhara.tech` |
+| `EMAIL_PLATFORM_API_KEY` | `ep_...` key created for the Kavi customer in email-platform |
+| `EMAIL_FROM` | `no-reply@kavisolutions.in` (default; domain must be verified in email-platform) |
+
+When URL/key are absent the mailer falls back to the existing SMTP settings.
+Add the keys to both `be-local` and `be-production` in Env Manager.
+
 ## Deploy tokens
 
 Read-only project tokens are stored outside the repository:
