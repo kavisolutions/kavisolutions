@@ -157,3 +157,45 @@ packaged products, pickles, honey, oils and tourism meals need a closer review.
 - [ ] Confirm FSSAI category for the farm kitchen and packaged products.
 - [ ] Collect address, bank and identity documents.
 - [ ] Set up bookkeeping before the first invoice.
+
+## 7. Food registration and current status (task #242)
+
+Updated status from the registration tasks:
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Business registration | **Completed** | Sole-proprietorship / business certificate registration recorded as done. |
+| FSSAI registration | **Completed** | FSSAI food certificate registration recorded as done for the food business. |
+| GST registration | **Pending CA guidance** | Decide timing with the CA using the checklist in section 4. |
+| Proprietorship formalities | **In progress** | Keep PAN, Aadhaar, address proof and bank documents ready. |
+
+Required documents collected for the food registration: PAN card of the
+business owner, Aadhaar / government ID, passport-size photograph, business
+address proof, rent / lease agreement (where applicable), electricity or water
+bill, business registration proof, food business activity details, list of
+food products / menu, and kitchen or manufacturing premises details.
+
+Keep the FSSAI number and certificate copy in the company document folder and
+add the number to packaging, menus and the Kavi Farms page once it is safe to
+publish.
+
+## 8. CA outreach tracker
+
+Two Telugu-speaking CAs were shortlisted for the registration questions:
+
+- **Hemanth** — has handled Ashok's earlier income-tax returns.
+- **Koti** — Sumanth's contact.
+
+Contact numbers are kept with Ashok and are not reproduced in this document.
+Ask both for the same scope so quotes are comparable:
+
+1. Sole-proprietorship registration: process, documents, timeline and all-in
+   cost (professional + government fees).
+2. GST registration: whether to register now, documents, timeline and cost.
+3. Conversion to a Private Limited company later: what changes for GST, bank
+   accounts and existing contracts; cost and timeline.
+4. Any state-specific registrations (Shops & Establishment, professional tax,
+   Udyam) needed now.
+
+Record each quote in a short comparison table (CA, scope, professional fee,
+government fee, timeline, recommendation) before starting any filing.

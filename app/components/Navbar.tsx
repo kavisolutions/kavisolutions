@@ -19,6 +19,8 @@ import {
   BookOpen,
   PenTool,
   Briefcase,
+  GraduationCap,
+  HeartHandshake,
 } from "lucide-react";
 import MobileMenu from "./MobileMenu";
 import NavAuth from "./NavAuth";
@@ -147,6 +149,20 @@ const verticals: VerticalItem[] = [
     page: "gurukulam",
     icon: BookOpen,
     desc: "Long-term learn, build and earn pathway",
+  },
+  {
+    label: "Institute",
+    href: "/institute",
+    page: "institute",
+    icon: GraduationCap,
+    desc: "Education, career guidance and employment support",
+  },
+  {
+    label: "CSR Wing",
+    href: "/csr",
+    page: "csr",
+    icon: HeartHandshake,
+    desc: "NGO partnerships, CSR projects and social impact",
   },
 ];
 

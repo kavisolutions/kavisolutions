@@ -24,6 +24,7 @@ import {
   PenTool,
   Menu,
   X,
+  HeartHandshake,
 } from "lucide-react";
 import NavAuth from "./NavAuth";
 import ThemeToggle from "./ThemeToggle";
@@ -48,6 +49,8 @@ const serviceLinks: ServiceLink[] = [
   { href: "/financial", label: "Financial Services", page: "financial", icon: Layers },
   { href: "/farms", label: "Kavi Farms", page: "farms", icon: Sprout },
   { href: "/gurukulam", label: "Kavi Gurukulam", page: "gurukulam", icon: BookOpen },
+  { href: "/institute", label: "Kavi Institute", page: "institute", icon: GraduationCap },
+  { href: "/csr", label: "CSR Wing", page: "csr", icon: HeartHandshake },
   { href: "/career", label: "Careers", icon: Briefcase },
 ];
 

@@ -55,6 +55,8 @@ These pages are hidden (404) until an administrator publishes them in **Admin �
 - `/farms` — Kavi Farms.
 - `/gurukulam` — Kavi Gurukulam.
 - `/survey` — Survey & Research, served by a **separate service** but gated from the same shared `page_survey_enabled` switch (see §3).
+- `/institute` — Kavi Institute (education, career guidance and employment support).
+- `/csr` — Kavi Solutions CSR wing (NGO partnerships, CSR projects and paid services for NGOs).
 
 Hidden services are also removed from the desktop/mobile navigation and footer service links.
 
@@ -97,6 +99,7 @@ Sections selected with `?section=`:
 | `social` | Social-agent image calendar (import, captions, schedule, publish) |
 | `admins` | Admin email allowlist (grant/revoke admin access) |
 | `settings` | Company details, survey opportunities, **Live pages** switches |
+| `/admin/talent` | Internal talent marketplace: people, initiatives, assignments and explained matching (`/api/talent/*`) |
 
 Legacy `survey`, `surveyors`, and `enquiries` tabs now redirect to `/admin/survey`.
 
@@ -191,7 +194,7 @@ Count: **5 application services** (plus infrastructure dependencies). A "service
 - `/admin`, `/admin/leads`, `/admin/fellowship`, `/admin/programme`, `/admin/survey` — screens in the main web service.
 - `/financial`, `/government`, `/farms`, `/gurukulam`, `/verify` — pages in the main web service.
 - Fellowship, programme operations, certificates, leads, survey content — backend modules inside the main API (and the survey API process).
-- Content engine and talent marketplace — documents only, not built.
+- Content engine — document only, not built. Talent marketplace MVP is now an admin screen at `/admin/talent` (API `/api/talent/*`).
 - Separate domains for farms/financial/government/fellowship — proposals only.
 
 ---

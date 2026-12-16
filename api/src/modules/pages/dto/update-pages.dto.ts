@@ -43,4 +43,12 @@ export class UpdatePagesDto {
   @IsOptional()
   @IsBoolean()
   gurukulam?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  csr?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  institute?: boolean;
 }

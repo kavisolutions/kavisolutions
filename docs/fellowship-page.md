@@ -1,6 +1,8 @@
 # Kavi Fellowship — page and programme handover
 
 Status: **public page plus the admissions-to-alumni admin pipeline are live.**
+Alumni community planning (Kavi Fellowship Alumni Network / KFAN) is tracked in
+[`kfan.md`](kfan.md).
 No page gate is used for the fellowship; it is a published programme page. The
 admin workflow covers applications, mentors, interview panels, token scorecards,
 offers, onboarding, active fellows and alumni outcomes.

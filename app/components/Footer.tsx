@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 
+import { SocialLinks } from "@/components/SocialLinks";
 import { usePageVisibility } from "@/lib/use-page-visibility";
 import type { GatedPage } from "@/lib/public-pages";
 
@@ -13,6 +14,8 @@ const footerServices: { href: string; label: string; page?: GatedPage }[] = [
   { href: "/marketing", label: "Growth & SEO", page: "marketing" },
   { href: "/ai-blockchain", label: "AI & Blockchain", page: "aiBlockchain" },
   { href: "/survey", label: "Survey & Research", page: "survey" },
+  { href: "/institute", label: "Kavi Institute", page: "institute" },
+  { href: "/csr", label: "CSR Wing", page: "csr" },
   { href: "/career", label: "Careers" },
 ];
 
@@ -48,6 +51,7 @@ export default function Footer() {
             <p className="text-xs text-slate-500 dark:text-[#7889A0]">
               Bangalore &amp; beyond · Worldwide remote delivery.
             </p>
+            <SocialLinks className="pt-1" />
           </div>
 
           {/* Nav links columns */}

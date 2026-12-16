@@ -13,6 +13,8 @@ const ALL_HIDDEN = {
   financial: false,
   farms: false,
   gurukulam: false,
+  institute: false,
+  csr: false,
 };
 
 const json = (body: unknown, init: { ok?: boolean; status?: number } = {}) =>

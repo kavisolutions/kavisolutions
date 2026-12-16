@@ -63,6 +63,18 @@ export const PUBLIC_PAGES = [
     href: "/gurukulam",
     blurb: "Long-term learn, build and earn pathway.",
   },
+  {
+    key: "institute",
+    label: "Kavi Institute",
+    href: "/institute",
+    blurb: "Education, career guidance and employment support for students.",
+  },
+  {
+    key: "csr",
+    label: "CSR Wing",
+    href: "/csr",
+    blurb: "NGO partnerships, CSR projects, fellows and paid services for NGOs.",
+  },
 ] as const;
 
 export type GatedPage = (typeof PUBLIC_PAGES)[number]["key"];

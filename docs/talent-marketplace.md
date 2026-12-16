@@ -1,8 +1,14 @@
 # Internal talent marketplace — product specification
 
-Status: **design ready, not built.** This is the internal people-management tool
-described in task #203. It is for Kavi Solutions staff and initiative owners,
-not a public job board.
+Status: **MVP built in the admin app** (`/admin/talent`, API `/api/talent/*`).
+This is the internal people-management tool described in task #203. It is for
+Kavi Solutions staff and initiative owners, not a public job board.
+
+Implemented tables: `talent_people`, `talent_initiatives`,
+`talent_assignments` (migration `0035_talent_marketplace`). The admin screen
+supports people, initiatives, assignments and ranked matching with explained
+scores, remaining capacity and allocation-over-100% warnings. Phase 2 and 3
+items below remain future work.
 
 ## Problem
 

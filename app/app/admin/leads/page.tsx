@@ -11,6 +11,7 @@ import {
   Clock,
   Download,
   GraduationCap,
+  HeartHandshake,
   Inbox,
   Landmark,
   LayoutDashboard,
@@ -102,6 +103,8 @@ const SERVICE_ICONS: Record<LeadService, LucideIcon> = {
   government: Landmark,
   farms: Sprout,
   gurukulam: BookOpen,
+  csr: HeartHandshake,
+  institute: GraduationCap,
   contact: Mail,
 };
 

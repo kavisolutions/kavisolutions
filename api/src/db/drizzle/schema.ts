@@ -419,6 +419,8 @@ export const LEAD_SERVICES = [
   "government",
   "farms",
   "gurukulam",
+  "csr",
+  "institute",
   "contact",
 ] as const;
 export type LeadService = (typeof LEAD_SERVICES)[number];
@@ -1264,6 +1266,498 @@ export const gurukulamInterests = pgTable(
     index("gurukulam_interests_created_idx").on(table.createdAt),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Kavi Career — recruitment operating system (jobs, candidates, assessments,
+// interviews, HR evaluation and offers). Kept in the main API/database so the
+// standalone career frontend can use the same auth and storage stack.
+// ---------------------------------------------------------------------------
+
+export const CAREER_JOB_STATUSES = ["draft", "active", "closed"] as const;
+export type CareerJobStatus = (typeof CAREER_JOB_STATUSES)[number];
+
+export const careerJobs = pgTable(
+  "career_jobs",
+  {
+    id: text("id").primaryKey(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("Software Development"),
+    company: text("company").notNull().default("Kavi Solutions"),
+    location: text("location").notNull().default("Bengaluru"),
+    experience: text("experience").notNull().default(""),
+    salary: text("salary").notNull().default(""),
+    employmentType: text("employment_type").notNull().default("Full-time"),
+    workMode: text("work_mode").notNull().default("Hybrid"),
+    summary: text("summary").notNull().default(""),
+    description: text("description").notNull().default(""),
+    status: text("status").notNull().default("active"),
+    postedAt: timestamp("posted_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("career_jobs_slug_unique").on(table.slug),
+    index("career_jobs_status_posted_idx").on(table.status, table.postedAt),
+    index("career_jobs_category_idx").on(table.category),
+  ],
+);
+
+export const careerCandidateProfiles = pgTable(
+  "career_candidate_profiles",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    fullName: text("full_name").notNull().default(""),
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    location: text("location").notNull().default(""),
+    dateOfBirth: text("date_of_birth").notNull().default(""),
+    gender: text("gender").notNull().default(""),
+    qualification: text("qualification").notNull().default(""),
+    college: text("college").notNull().default(""),
+    university: text("university").notNull().default(""),
+    passingYear: text("passing_year").notNull().default(""),
+    score: text("score").notNull().default(""),
+    skills: text("skills").array().notNull().default([]),
+    experience: text("experience").notNull().default(""),
+    candidateType: text("candidate_type").notNull().default("Experienced"),
+    currentCompany: text("current_company").notNull().default(""),
+    designation: text("designation").notNull().default(""),
+    resumeName: text("resume_name").notNull().default(""),
+    resumeUrl: text("resume_url").notNull().default(""),
+    linkedinUrl: text("linkedin_url").notNull().default(""),
+    githubUrl: text("github_url").notNull().default(""),
+    certifications: text("certifications").notNull().default(""),
+    keyProjects: text("key_projects").notNull().default(""),
+    profileComplete: boolean("profile_complete").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("career_candidate_profiles_user_unique").on(table.userId),
+    uniqueIndex("career_candidate_profiles_email_unique").on(table.email),
+  ],
+);
+
+export const careerApplications = pgTable(
+  "career_applications",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => careerJobs.id, { onDelete: "restrict" }),
+    candidateName: text("candidate_name").notNull(),
+    candidateEmail: text("candidate_email").notNull(),
+    candidatePhone: text("candidate_phone").notNull().default(""),
+    location: text("location").notNull().default(""),
+    experience: text("experience").notNull().default(""),
+    skills: text("skills").array().notNull().default([]),
+    resumeUrl: text("resume_url").notNull().default(""),
+    portfolioUrl: text("portfolio_url").notNull().default(""),
+    message: text("message").notNull().default(""),
+    aiMatch: integer("ai_match").notNull().default(0),
+    stage: text("stage").notNull().default("applied"),
+    currentStage: text("current_stage").notNull().default("Under Review"),
+    status: text("status").notNull().default("Under Review"),
+    assessmentStatus: text("assessment_status").notNull().default("Pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_applications_user_idx").on(table.userId),
+    index("career_applications_job_idx").on(table.jobId),
+    index("career_applications_stage_idx").on(table.stage),
+    index("career_applications_email_idx").on(table.candidateEmail),
+    index("career_applications_created_idx").on(table.createdAt),
+  ],
+);
+
+export const CAREER_OTP_PURPOSES = ["registration", "reset_password"] as const;
+export type CareerOtpPurpose = (typeof CAREER_OTP_PURPOSES)[number];
+
+export const careerOtpCodes = pgTable(
+  "career_otp_codes",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    phone: text("phone").notNull().default(""),
+    purpose: text("purpose").notNull().default("registration"),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_otp_email_purpose_idx").on(table.email, table.purpose),
+    index("career_otp_expires_idx").on(table.expiresAt),
+  ],
+);
+
+export const CAREER_ASSESSMENT_STATUSES = ["draft", "approved", "published", "archived"] as const;
+export const careerAssessments = pgTable(
+  "career_assessments",
+  {
+    id: text("id").primaryKey(),
+    jobId: text("job_id").references(() => careerJobs.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    title: text("title").notNull().default(""),
+    durationMinutes: integer("duration_minutes").notNull().default(45),
+    totalQuestions: integer("total_questions").notNull().default(30),
+    maxMarks: integer("max_marks").notNull().default(100),
+    passingMarks: integer("passing_marks").notNull().default(65),
+    status: text("status").notNull().default("draft"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_assessments_job_idx").on(table.jobId),
+    index("career_assessments_status_idx").on(table.status),
+  ],
+);
+
+export const CAREER_QUESTION_TYPES = ["mcq", "multi", "text", "code"] as const;
+export type CareerQuestionType = (typeof CAREER_QUESTION_TYPES)[number];
+
+export const careerQuestions = pgTable(
+  "career_questions",
+  {
+    id: text("id").primaryKey(),
+    assessmentId: text("assessment_id")
+      .notNull()
+      .references(() => careerAssessments.id, { onDelete: "cascade" }),
+    orderIndex: integer("order_index").notNull().default(0),
+    type: text("type").notNull().default("mcq"),
+    category: text("category").notNull().default("General"),
+    prompt: text("prompt").notNull(),
+    options: jsonb("options").$type<string[]>().notNull().default([]),
+    answerKey: text("answer_key").notNull().default(""),
+    explanation: text("explanation").notNull().default(""),
+    marks: integer("marks").notNull().default(2),
+    status: text("status").notNull().default("approved"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_questions_assessment_order_idx").on(table.assessmentId, table.orderIndex),
+    index("career_questions_status_idx").on(table.status),
+  ],
+);
+
+export const careerExamSlots = pgTable(
+  "career_exam_slots",
+  {
+    id: text("id").primaryKey(),
+    assessmentId: text("assessment_id")
+      .notNull()
+      .references(() => careerAssessments.id, { onDelete: "cascade" }),
+    startAt: timestamp("start_at", { withTimezone: true }).notNull(),
+    endAt: timestamp("end_at", { withTimezone: true }).notNull(),
+    capacity: integer("capacity").notNull().default(30),
+    bookedCount: integer("booked_count").notNull().default(0),
+    status: text("status").notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_exam_slots_assessment_start_idx").on(table.assessmentId, table.startAt),
+    index("career_exam_slots_status_idx").on(table.status),
+  ],
+);
+
+export const careerExamBookings = pgTable(
+  "career_exam_bookings",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => careerApplications.id, { onDelete: "cascade" }),
+    slotId: text("slot_id")
+      .notNull()
+      .references(() => careerExamSlots.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("booked"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_exam_bookings_application_idx").on(table.applicationId),
+    index("career_exam_bookings_slot_idx").on(table.slotId),
+  ],
+);
+
+export const careerExamAttempts = pgTable(
+  "career_exam_attempts",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => careerApplications.id, { onDelete: "cascade" }),
+    assessmentId: text("assessment_id")
+      .notNull()
+      .references(() => careerAssessments.id, { onDelete: "cascade" }),
+    slotId: text("slot_id").references(() => careerExamSlots.id, { onDelete: "set null" }),
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("in_progress"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    lastSavedAt: timestamp("last_saved_at", { withTimezone: true }),
+    lastWarningAt: timestamp("last_warning_at", { withTimezone: true }),
+    answers: jsonb("answers").$type<Record<string, unknown>>().notNull().default({}),
+    markedForReview: jsonb("marked_for_review").$type<number[]>().notNull().default([]),
+    currentQuestion: integer("current_question").notNull().default(1),
+    integrityFlags: integer("integrity_flags").notNull().default(0),
+    tabSwitches: integer("tab_switches").notNull().default(0),
+    objectiveScore: integer("objective_score").notNull().default(0),
+    subjectiveScore: integer("subjective_score").notNull().default(0),
+    score: integer("score").notNull().default(0),
+    maxScore: integer("max_score").notNull().default(100),
+    categoryBreakdown: jsonb("category_breakdown").$type<Array<{ label: string; score: number }>>().notNull().default([]),
+    strengths: jsonb("strengths").$type<string[]>().notNull().default([]),
+    improvements: jsonb("improvements").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("career_exam_attempts_application_unique").on(table.applicationId),
+    index("career_exam_attempts_status_idx").on(table.status),
+    index("career_exam_attempts_assessment_idx").on(table.assessmentId),
+  ],
+);
+
+export const careerInterviews = pgTable(
+  "career_interviews",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => careerApplications.id, { onDelete: "cascade" }),
+    round: text("round").notNull().default("Technical Round 1"),
+    title: text("title").notNull().default(""),
+    interviewerEmail: text("interviewer_email").notNull().default(""),
+    interviewerName: text("interviewer_name").notNull().default(""),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    mode: text("mode").notNull().default("video"),
+    meetingUrl: text("meeting_url").notNull().default(""),
+    status: text("status").notNull().default("scheduled"),
+    panelNotes: text("panel_notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("career_interviews_application_idx").on(table.applicationId),
+    index("career_interviews_interviewer_idx").on(table.interviewerEmail),
+    index("career_interviews_scheduled_idx").on(table.scheduledAt),
+  ],
+);
+
+export const careerScorecards = pgTable(
+  "career_scorecards",
+  {
+    id: text("id").primaryKey(),
+    interviewId: text("interview_id")
+      .notNull()
+      .references(() => careerInterviews.id, { onDelete: "cascade" }),
+    interviewerEmail: text("interviewer_email").notNull().default(""),
+    ratings: jsonb("ratings").$type<Record<string, string>>().notNull().default({}),
+    notes: text("notes").notNull().default(""),
+    recommendation: text("recommendation").notNull().default(""),
+    status: text("status").notNull().default("draft"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("career_scorecards_interview_unique").on(table.interviewId),
+    index("career_scorecards_status_idx").on(table.status),
+  ],
+);
+
+export const careerHrEvaluations = pgTable(
+  "career_hr_evaluations",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => careerApplications.id, { onDelete: "cascade" }),
+    currentCtc: text("current_ctc").notNull().default(""),
+    expectedCtc: text("expected_ctc").notNull().default(""),
+    noticePeriod: text("notice_period").notNull().default(""),
+    cultureAlignment: text("culture_alignment").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("career_hr_evaluations_application_unique").on(table.applicationId)],
+);
+
+export const careerOffers = pgTable(
+  "career_offers",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => careerApplications.id, { onDelete: "cascade" }),
+    candidateName: text("candidate_name").notNull().default(""),
+    jobTitle: text("job_title").notNull().default(""),
+    company: text("company").notNull().default("Kaveri Cloud Systems Pvt. Ltd."),
+    location: text("location").notNull().default("Bengaluru"),
+    refNumber: text("ref_number").notNull().default(""),
+    baseAnnual: integer("base_annual").notNull().default(0),
+    variableAnnual: integer("variable_annual").notNull().default(0),
+    totalAnnual: integer("total_annual").notNull().default(0),
+    joiningDate: text("joining_date").notNull().default(""),
+    respondBy: text("respond_by").notNull().default(""),
+    status: text("status").notNull().default("draft"),
+    createdBy: text("created_by").notNull().default(""),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("career_offers_application_unique").on(table.applicationId),
+    index("career_offers_status_idx").on(table.status),
+  ],
+);
+
+export type CareerJobRow = typeof careerJobs.$inferSelect;
+export type CareerCandidateProfileRow = typeof careerCandidateProfiles.$inferSelect;
+export type CareerApplicationRow = typeof careerApplications.$inferSelect;
+export type CareerAssessmentRow = typeof careerAssessments.$inferSelect;
+export type CareerQuestionRow = typeof careerQuestions.$inferSelect;
+export type CareerExamSlotRow = typeof careerExamSlots.$inferSelect;
+export type CareerExamBookingRow = typeof careerExamBookings.$inferSelect;
+export type CareerExamAttemptRow = typeof careerExamAttempts.$inferSelect;
+export type CareerInterviewRow = typeof careerInterviews.$inferSelect;
+export type CareerScorecardRow = typeof careerScorecards.$inferSelect;
+export type CareerHrEvaluationRow = typeof careerHrEvaluations.$inferSelect;
+export type CareerOfferRow = typeof careerOffers.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Internal talent marketplace (task #203). Admin-only people/initiative pool
+// with engagement models, allocations and explained matching.
+// ---------------------------------------------------------------------------
+
+export const TALENT_ENGAGEMENT_MODELS = [
+  "monthly-retainer",
+  "hourly",
+  "volunteer",
+  "stipend",
+  "mixed",
+  "custom",
+] as const;
+export type TalentEngagementModel = (typeof TALENT_ENGAGEMENT_MODELS)[number];
+
+export const TALENT_PERSON_STATUSES = ["active", "inactive", "on-leave"] as const;
+export type TalentPersonStatus = (typeof TALENT_PERSON_STATUSES)[number];
+
+export const TALENT_INITIATIVE_STATUSES = [
+  "planning",
+  "open",
+  "active",
+  "paused",
+  "completed",
+  "cancelled",
+] as const;
+export type TalentInitiativeStatus = (typeof TALENT_INITIATIVE_STATUSES)[number];
+
+export const TALENT_ASSIGNMENT_STATUSES = [
+  "proposed",
+  "active",
+  "paused",
+  "completed",
+] as const;
+export type TalentAssignmentStatus = (typeof TALENT_ASSIGNMENT_STATUSES)[number];
+
+export const talentPeople = pgTable(
+  "talent_people",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    location: text("location").notNull().default(""),
+    timezone: text("timezone").notNull().default("Asia/Kolkata"),
+    skills: text("skills").array().notNull().default([]),
+    languages: text("languages").array().notNull().default([]),
+    availability: text("availability").notNull().default(""),
+    capacityHoursPerWeek: integer("capacity_hours_per_week").notNull().default(40),
+    status: text("status").notNull().default("active"),
+    engagementModel: text("engagement_model").notNull().default("monthly-retainer"),
+    rateAmount: integer("rate_amount").notNull().default(0),
+    rateCurrency: text("rate_currency").notNull().default("INR"),
+    engagementNotes: text("engagement_notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("talent_people_status_idx").on(table.status),
+    index("talent_people_location_idx").on(table.location),
+  ],
+);
+
+export const talentInitiatives = pgTable(
+  "talent_initiatives",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    ownerName: text("owner_name").notNull().default(""),
+    ownerEmail: text("owner_email").notNull().default(""),
+    status: text("status").notNull().default("open"),
+    requiredSkills: text("required_skills").array().notNull().default([]),
+    location: text("location").notNull().default(""),
+    remoteOk: boolean("remote_ok").notNull().default(true),
+    hoursPerWeek: integer("hours_per_week").notNull().default(0),
+    budgetAmount: integer("budget_amount").notNull().default(0),
+    budgetCurrency: text("budget_currency").notNull().default("INR"),
+    startDate: text("start_date").notNull().default(""),
+    endDate: text("end_date").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("talent_initiatives_status_idx").on(table.status),
+    index("talent_initiatives_created_idx").on(table.createdAt),
+  ],
+);
+
+export const talentAssignments = pgTable(
+  "talent_assignments",
+  {
+    id: text("id").primaryKey(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => talentPeople.id, { onDelete: "cascade" }),
+    initiativeId: text("initiative_id")
+      .notNull()
+      .references(() => talentInitiatives.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default(""),
+    allocationPercent: integer("allocation_percent").notNull().default(20),
+    engagementModel: text("engagement_model").notNull().default("monthly-retainer"),
+    status: text("status").notNull().default("proposed"),
+    startDate: text("start_date").notNull().default(""),
+    endDate: text("end_date").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("talent_assignments_person_idx").on(table.personId),
+    index("talent_assignments_initiative_idx").on(table.initiativeId),
+    index("talent_assignments_status_idx").on(table.status),
+  ],
+);
+
+export type TalentPersonRow = typeof talentPeople.$inferSelect;
+export type TalentInitiativeRow = typeof talentInitiatives.$inferSelect;
+export type TalentAssignmentRow = typeof talentAssignments.$inferSelect;
 
 export type FellowshipCollegeRow = typeof fellowshipColleges.$inferSelect;
 export type FellowshipOutreachSessionRow = typeof fellowshipOutreachSessions.$inferSelect;

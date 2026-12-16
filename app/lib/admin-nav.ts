@@ -14,6 +14,7 @@ import {
   Globe,
   GraduationCap,
   HandCoins,
+  HeartHandshake,
   Headset,
   Image as ImageIcon,
   Inbox,
@@ -53,6 +54,7 @@ export const ADMIN_WORKSPACE_GROUP: AdminNavGroup = {
     { key: "users", label: "Users", icon: UserCog, href: "/admin/users", permission: "access.users.manage" },
     { key: "teams", label: "Teams", icon: Layers3, href: "/admin?section=teams", permission: "workspace.teams" },
     { key: "team", label: "Team members", icon: Users, href: "/admin?section=team", permission: "workspace.team" },
+    { key: "talent", label: "Talent marketplace", icon: Users, href: "/admin/talent", permission: "workspace.team" },
     { key: "roles", label: "Job titles", icon: BriefcaseBusiness, href: "/admin?section=roles", permission: "workspace.role_titles" },
     { key: "social", label: "Social agent", icon: Sparkles, href: "/admin?section=social", permission: "workspace.social" },
     { key: "social-planner", label: "Social planner", icon: CalendarDays, href: "/admin/social-planner", permission: "workspace.social" },
@@ -141,6 +143,8 @@ const LEAD_SERVICE_ICONS: Record<LeadService, typeof BarChart3> = {
   government: Landmark,
   farms: Sprout,
   gurukulam: BookOpen,
+  csr: HeartHandshake,
+  institute: GraduationCap,
   contact: Mail,
 };
 
