@@ -24,6 +24,8 @@ describe("UpdatePagesDto", () => {
         product: false,
         aiBlockchain: true,
         gurukulam: false,
+        csr: false,
+        institute: true,
       }),
     ).resolves.toHaveLength(0);
   });

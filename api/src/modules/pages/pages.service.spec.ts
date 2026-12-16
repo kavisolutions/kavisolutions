@@ -47,6 +47,8 @@ const visibility = (
   financial: false,
   farms: false,
   gurukulam: false,
+  csr: false,
+  institute: false,
   ...overrides,
 });
 

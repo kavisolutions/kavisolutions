@@ -239,6 +239,20 @@
       "when": 1797017100000,
       "tag": "0033_social_planner_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797316243815,
+      "tag": "0034_career",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797388249934,
+      "tag": "0035_talent_marketplace",
+      "breakpoints": true
     }
   ]
 }

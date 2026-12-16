@@ -9,8 +9,10 @@ import { AuthController } from "@/auth/auth.controller";
 import { DrizzleModule } from "@/db/drizzle/drizzle.module";
 import { AccessModule } from "@/modules/access/access.module";
 import { AdminsModule } from "@/modules/admins/admins.module";
+import { CareerModule } from "@/modules/career/career.module";
 import { CertificatesModule } from "@/modules/certificates/certificates.module";
 import { ContactModule } from "@/modules/contact/contact.module";
+import { CsrModule } from "@/modules/csr/csr.module";
 import { FarmsModule } from "@/modules/farms/farms.module";
 import { FellowshipAlumniModule } from "@/modules/fellowship-alumni/fellowship-alumni.module";
 import { FellowshipApplicationsModule } from "@/modules/fellowship-applications/fellowship-applications.module";
@@ -28,6 +30,7 @@ import { FellowshipTemplatesModule } from "@/modules/fellowship-templates/fellow
 import { FinancialModule } from "@/modules/financial/financial.module";
 import { GovernmentModule } from "@/modules/government/government.module";
 import { HealthModule } from "@/modules/health/health.module";
+import { InstituteModule } from "@/modules/institute/institute.module";
 import { LeadsModule } from "@/modules/leads/leads.module";
 import { LocationsModule } from "@/modules/locations/locations.module";
 import { MeModule } from "@/modules/me/me.module";
@@ -39,6 +42,7 @@ import { SocialModule } from "@/modules/social/social.module";
 import { SocialPlannerModule } from "@/modules/social-planner/social-planner.module";
 import { SurveyModule } from "@/modules/survey/survey.module";
 import { SurveyorsModule } from "@/modules/surveyors/surveyors.module";
+import { TalentModule } from "@/modules/talent/talent.module";
 import { TeamModule } from "@/modules/team/team.module";
 import { TeamsModule } from "@/modules/teams/teams.module";
 import { UploadModule } from "@/modules/upload/upload.module";
@@ -79,12 +83,16 @@ import { WhatsAppModule } from "@/modules/whatsapp/whatsapp.module";
     CertificatesModule,
     UploadModule,
     ContactModule,
+    CareerModule,
     LocationsModule,
     LeadsModule,
     SurveyModule,
     SurveyorsModule,
     FinancialModule,
     GovernmentModule,
+    CsrModule,
+    InstituteModule,
+    TalentModule,
     FellowshipApplicationsModule,
     FellowshipPolicyModule,
     FellowshipMentorsModule,

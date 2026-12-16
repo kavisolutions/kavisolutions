@@ -354,7 +354,7 @@ const allServices: StudioService[] = [
     title: "Survey & Research Solutions — Field Research",
     highlight: "field surveys, market research and statistical analysis",
     sub: "End-to-end research execution from questionnaire design to validated field data",
-    desc: "Surveys, market and brand research, political and social research, data analysis and reporting for government, institutional, academic and private-sector clients. The field network is being built district by district, starting from Hyderabad.",
+    desc: "Surveys, market and brand research, political and social research, data analysis and reporting for government, institutional, academic and private-sector clients. The field network is being built district by district across Andhra Pradesh, Telangana and Bengaluru.",
     href: "/survey",
     cta: "Explore Survey & Research",
     topGradient: "from-[#EC4899] via-[#F43F5E] to-[#E11D48]",
@@ -369,9 +369,9 @@ const allServices: StudioService[] = [
       "Surveyor Network",
     ],
     metrics: [
-      { value: "6", label: "Research Verticals" },
+      { value: "8", label: "Research Verticals" },
       { value: "5", label: "Engagement Models" },
-      { value: "Hyd", label: "Field Base" },
+      { value: "AP · TG · KA", label: "Coverage Network" },
       { value: "Audited", label: "Data Quality" },
     ],
     deliverables: [

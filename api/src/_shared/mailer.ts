@@ -53,6 +53,90 @@ export async function sendContactEmail(input: ContactMailInput): Promise<void> {
   });
 }
 
+export type ProgrammeEnquiryMailInput = {
+  programme: "Kavi Institute" | "Kavi CSR Wing";
+  kind?: string;
+  name: string;
+  email: string;
+  phone: string;
+  organisation?: string;
+  subject?: string;
+  message: string;
+  to: string;
+};
+
+/* Shared transport for the public Kavi Institute and CSR wing enquiry forms.
+   Keeps their mail visually distinct from the generic contact form without
+   duplicating SMTP handling. */
+export async function sendProgrammeEnquiryEmail(
+  input: ProgrammeEnquiryMailInput,
+): Promise<void> {
+  const rows: Array<[string, string]> = [
+    ["Name", input.name],
+    ["Email", input.email],
+    ["Phone", input.phone],
+  ];
+  if (input.organisation) rows.push(["Organisation", input.organisation]);
+  if (input.kind) rows.push(["Enquiry type", input.kind]);
+  if (input.subject) rows.push(["Area of interest", input.subject]);
+
+  const accent = input.programme === "Kavi Institute" ? "#4f46e5" : "#0d9488";
+  const path = input.programme === "Kavi Institute" ? "/institute" : "/csr";
+
+  await getTransporter().sendMail({
+    from: `"${input.programme} Website" <${env.SMTP_USER}>`,
+    to: input.to,
+    replyTo: input.email,
+    subject: `[${input.programme}] ${input.kind || "New enquiry"} — ${input.name}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#06060b;color:#e0e0e0;border-radius:12px;">
+        <p style="margin:0 0 4px;color:${accent};font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;">
+          ${escapeHtml(input.programme)} enquiry
+        </p>
+        <h2 style="color:#ffffff;margin:0 0 16px;">New submission from kavisolutions.in${path}</h2>
+        <table style="width:100%;border-collapse:collapse;">
+          ${rows
+            .map(
+              ([label, value]) => `<tr>
+            <td style="padding:8px 0;color:#a1a1b5;font-weight:bold;width:160px;">${escapeHtml(label)}</td>
+            <td style="padding:8px 0;">${escapeHtml(value)}</td>
+          </tr>`,
+            )
+            .join("")}
+        </table>
+        <div style="margin-top:16px;padding:16px;background:#0b0b14;border-radius:8px;border:1px solid rgba(255,255,255,0.1);">
+          <p style="color:#a1a1b5;font-weight:bold;margin:0 0 8px;">Message</p>
+          <p style="margin:0;white-space:pre-wrap;">${escapeHtml(input.message)}</p>
+        </div>
+        <p style="margin-top:16px;color:#6e6e85;font-size:12px;">
+          Sent from the public ${escapeHtml(input.programme)} page. Reply directly to the sender.
+        </p>
+      </div>
+    `,
+  });
+}
+
+export async function sendCareerOtpEmail(
+  to: string,
+  code: string,
+  purpose: "registration" | "reset_password",
+): Promise<void> {
+  const action = purpose === "reset_password" ? "reset your password" : "verify your Kavi Career account";
+  await getTransporter().sendMail({
+    from: fromAddress(),
+    to,
+    subject: "Your Kavi Career verification code",
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+        <h2 style="color:#4f46e5;">Verify your Kavi Career account</h2>
+        <p>Use the one-time code below to ${action}. It is valid for 10 minutes and can be used once.</p>
+        <p style="font-family:monospace;font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;padding:12px 18px;background:#f1f5f9;border-radius:8px;display:inline-block;">${escapeHtml(code)}</p>
+        <p style="color:#64748b;font-size:12px;margin-top:16px;">If you did not request this code, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
 export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   await getTransporter().sendMail({
     from: fromAddress(),

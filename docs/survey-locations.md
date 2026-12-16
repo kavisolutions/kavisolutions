@@ -99,6 +99,14 @@ be read as “surveyors already available in every place”.
 | --- | --- |
 | Bengaluru Urban | Bengaluru, Whitefield, Electronic City, Yelahanka, HSR Layout |
 
+## Public coverage section — implemented
+
+`/survey` now renders a **Coverage** section from `GET /api/locations` with
+the main service cities (Bengaluru, Hyderabad, Chennai, Guntur, Vijayawada and
+Amaravati) and expandable state cards listing every district and its main
+cities/towns. The copy says the surveyor network is being built district by
+district and keeps service cities separate from the current registered base.
+
 ## Data-entry design — implemented
 
 The master hierarchy is:

@@ -8,6 +8,8 @@ export const LEAD_SERVICES = [
   "government",
   "farms",
   "gurukulam",
+  "csr",
+  "institute",
   "contact",
 ] as const;
 export type LeadService = (typeof LEAD_SERVICES)[number];
@@ -22,6 +24,8 @@ export const LEAD_SERVICE_LABELS: Record<LeadService, string> = {
   government: "Government Technology",
   farms: "Kavi Farms",
   gurukulam: "Gurukulam",
+  csr: "CSR Wing",
+  institute: "Kavi Institute",
   contact: "General contact",
 };
 
@@ -32,6 +36,8 @@ export const LEAD_SERVICE_BLURBS: Record<LeadService, string> = {
   government: "Public-sector modernisation enquiries",
   farms: "Farm products and village tourism",
   gurukulam: "Long-term learning and earning pathways",
+  csr: "NGO partnerships, CSR funders and fellows",
+  institute: "Student, parent and institution enquiries",
   contact: "Messages from the main contact form",
 };
 

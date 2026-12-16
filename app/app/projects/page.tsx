@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   ExternalLink,
-  Smartphone,
   Terminal,
   Activity,
   Cpu,
@@ -14,6 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import type { Project } from "@/lib/team";
+import { PORTFOLIO_SERVICES, portfolioServiceLabel, type PortfolioService } from "@/lib/portfolio";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Reveal, RevealItem, RevealStagger, TiltCard } from "@/components/motion";
@@ -24,9 +24,205 @@ type DisplayProject = Project & {
   icon?: string;
 };
 
+const SERVICE_PORTFOLIO_PROJECTS: DisplayProject[] = [
+  {
+    id: "kavi-survey-research-platform",
+    service: "survey",
+    name: "Kavi Survey & Research Solutions",
+    description:
+      "Dedicated field-research vertical with its own frontend and API process: service verticals, project formats, previous survey work, surveyor network registration, coverage locations and a private lead inbox. Includes previous survey work references (IFMR, World Bank, Metro Card, Tata Sky, Smoking study, ITC, Piramal Group).",
+    appLink: "",
+    webLink: "https://kavisolutions.in/survey",
+    liveLinkType: "web",
+    sortOrder: 10,
+    projectTypes: ["Web", "Survey"],
+    skills: ["Next.js", "NestJS", "PostgreSQL", "Field research", "Surveyor registry", "Lead inbox"],
+    metrics: "Live · Research vertical",
+    badge: "Field Research",
+    icon: "activity",
+  },
+  {
+    id: "kavi-career-portal",
+    service: "web",
+    name: "Kavi Career — Recruitment OS",
+    description:
+      "AI-powered recruitment platform with candidate, admin, interviewer and HR portals: job applications, AI question generation, proctored online exams, scorecards, rankings and offer letters.",
+    appLink: "",
+    webLink: "https://kavisolutions.in/career",
+    liveLinkType: "web",
+    sortOrder: 11,
+    projectTypes: ["Web", "AI"],
+    skills: ["Next.js", "NestJS", "PostgreSQL", "Drizzle", "AI generation", "Proctoring"],
+    metrics: "Live · 4 portals",
+    badge: "Recruitment OS",
+    icon: "cpu",
+  },
+  {
+    id: "kavi-financial-services",
+    service: "financial",
+    name: "Kavi Financial Services",
+    description:
+      "Financial services vertical covering individual and business tax filing, planning, accounting, GST and cash-flow support, with a dedicated enquiry flow feeding the unified lead inbox.",
+    appLink: "",
+    webLink: "https://kavisolutions.in/financial",
+    liveLinkType: "web",
+    sortOrder: 12,
+    projectTypes: ["Web", "Advisory"],
+    skills: ["Next.js", "NestJS", "Lead capture", "Email notifications"],
+    metrics: "Live · Service vertical",
+    badge: "Financial Services",
+    icon: "shield-check",
+  },
+  {
+    id: "kavi-government-technology",
+    service: "government",
+    name: "Government Technology Services",
+    description:
+      "Public-platform modernisation practice: citizen journey mapping, portal assessment, security and compliance review, and modern frontend/backend delivery for government and education platforms.",
+    appLink: "",
+    webLink: "https://kavisolutions.in/government",
+    liveLinkType: "web",
+    sortOrder: 13,
+    projectTypes: ["Web", "GovTech"],
+    skills: ["Journey mapping", "Security review", "Next.js", "NestJS", "Accessibility"],
+    metrics: "Live · Service vertical",
+    badge: "GovTech",
+    icon: "lock",
+  },
+  {
+    id: "kavi-farms-platform",
+    service: "farms",
+    name: "Kavi Farms — Produce & Village Tourism",
+    description:
+      "Farm products and village tourism vertical with product and tourism enquiry flows, seller details and lead capture managed from the unified admin inbox.",
+    appLink: "",
+    webLink: "https://kavisolutions.in/farms",
+    liveLinkType: "web",
+    sortOrder: 14,
+    projectTypes: ["Web", "Commerce"],
+    skills: ["Next.js", "NestJS", "Lead capture", "Enquiry workflows"],
+    metrics: "Live · Service vertical",
+    badge: "Farm & Tourism",
+    icon: "map-pin",
+  },
+  {
+    id: "survey-ifmr",
+    service: "survey",
+    name: "IFMR — survey assignment",
+    description:
+      "Previous survey work reference: research-institution survey assignment. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 20,
+    projectTypes: ["Survey"],
+    skills: ["Field surveys", "Data collection"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-world-bank",
+    service: "survey",
+    name: "World Bank — socio-economic survey support",
+    description:
+      "Previous survey work reference: socio-economic survey support. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 21,
+    projectTypes: ["Survey"],
+    skills: ["Household surveys", "Socio-economic research"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-metro-card",
+    service: "survey",
+    name: "Metro Card — commuter study",
+    description:
+      "Previous survey work reference: commuter and public-transport study. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 22,
+    projectTypes: ["Survey"],
+    skills: ["Transit research", "Consumer feedback"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-tata-sky",
+    service: "survey",
+    name: "Tata Sky — consumer & product feedback",
+    description:
+      "Previous survey work reference: consumer and product feedback study. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 23,
+    projectTypes: ["Survey"],
+    skills: ["Consumer research", "Product feedback"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-smoking-study",
+    service: "survey",
+    name: "Smoking study — public health survey",
+    description:
+      "Previous survey work reference: public-health and behaviour survey. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 24,
+    projectTypes: ["Survey"],
+    skills: ["Public health", "Behaviour research"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-itc",
+    service: "survey",
+    name: "ITC — consumer & market research",
+    description:
+      "Previous survey work reference: consumer and market research. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 25,
+    projectTypes: ["Survey"],
+    skills: ["Market research", "Consumer research"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+  {
+    id: "survey-piramal",
+    service: "survey",
+    name: "Piramal Group — healthcare & market research",
+    description:
+      "Previous survey work reference: healthcare and market research. Listed as past work supplied by Kavi Solutions, not a current client endorsement.",
+    appLink: "",
+    webLink: "",
+    liveLinkType: "web",
+    sortOrder: 26,
+    projectTypes: ["Survey"],
+    skills: ["Healthcare research", "Market research"],
+    metrics: "Past survey work",
+    badge: "Survey & Research",
+    icon: "activity",
+  },
+];
+
 const PORTFOLIO_PROJECTS: DisplayProject[] = [
   {
     id: "kavi-tent-on-rent",
+    service: "web",
     name: "Tent on Rent",
     description:
       "Multi-vendor tent and event-equipment rental marketplace with date-based inventory, verified owners, advance payments, order lifecycle and an Expo app on top of a NestJS API.",
@@ -51,6 +247,7 @@ const PORTFOLIO_PROJECTS: DisplayProject[] = [
   },
   {
     id: "kavi-where-am-i",
+    service: "ai-blockchain",
     name: "Where Am I",
     description:
       "AI visual inventory that turns cupboard photos into searchable objects, then shows exactly where each item is stored. Live at whereami.kavisolutions.in.",
@@ -75,6 +272,7 @@ const PORTFOLIO_PROJECTS: DisplayProject[] = [
   },
   {
     id: "kavi-social-agent",
+    service: "marketing",
     name: "Social Agent",
     description:
       "Scheduled social publishing sidecar that imports a year of images, writes captions with a vision model, routes every post through Telegram approval and publishes to LinkedIn, Facebook and Instagram.",
@@ -98,6 +296,7 @@ const PORTFOLIO_PROJECTS: DisplayProject[] = [
   },
   {
     id: "kavi-certificate-system",
+    service: "web",
     name: "Certificate System",
     description:
       "Print-ready certificate design system with five templates, QR verification, batch CSV issuing and an audit registry wired to the public /verify page.",
@@ -120,6 +319,7 @@ const PORTFOLIO_PROJECTS: DisplayProject[] = [
   },
   {
     id: "kavi-solutions-platform",
+    service: "web",
     name: "Kavi Solutions Platform",
     description:
       "This site: a Next.js 16 marketing platform with a NestJS API, Better Auth sign-in, admin-managed team, projects, certificates and surveyors, live page switches and MinIO uploads.",
@@ -165,15 +365,30 @@ function ProjectIcon({ icon }: { icon?: string }) {
 }
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<DisplayProject[]>(PORTFOLIO_PROJECTS);
+  const [projects, setProjects] = useState<DisplayProject[]>([
+    ...PORTFOLIO_PROJECTS,
+    ...SERVICE_PORTFOLIO_PROJECTS,
+  ]);
   const [filter, setFilter] = useState<"all" | "App" | "Web">("all");
+  const [serviceFilter, setServiceFilter] = useState<"all" | PortfolioService>("all");
 
   useEffect(() => {
     fetch("/api/projects")
       .then((res) => res.json())
       .then((data: { projects?: Project[]; error?: string }) => {
         if (!data.error && Array.isArray(data.projects) && data.projects.length > 0) {
-          setProjects(data.projects);
+          const apiProjects = data.projects.map((project) => ({
+            ...project,
+            service: project.service || "web",
+          }));
+          const apiIds = new Set(apiProjects.map((project) => project.id));
+          // Keep admin-managed projects as the source of truth and keep the
+          // built-in service showcase (including survey past work) available.
+          setProjects([
+            ...apiProjects,
+            ...PORTFOLIO_PROJECTS.filter((project) => !apiIds.has(project.id)),
+            ...SERVICE_PORTFOLIO_PROJECTS.filter((project) => !apiIds.has(project.id)),
+          ]);
         }
       })
       .catch(() => {
@@ -181,10 +396,22 @@ export default function ProjectsPage() {
       });
   }, []);
 
-  const visible =
-    filter === "all"
-      ? projects
-      : projects.filter((p) => p.projectTypes?.includes(filter));
+  const availableServices = useMemo(() => {
+    const present = new Set(
+      projects
+        .map((project) => project.service)
+        .filter((service): service is PortfolioService =>
+          Boolean(service) && (PORTFOLIO_SERVICES as readonly string[]).includes(service as string),
+        ),
+    );
+    return PORTFOLIO_SERVICES.filter((service) => present.has(service));
+  }, [projects]);
+
+  const visible = projects.filter((p) => {
+    if (filter !== "all" && !p.projectTypes?.includes(filter)) return false;
+    if (serviceFilter !== "all" && p.service !== serviceFilter) return false;
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-ink font-sans text-[#F7F9FC]">
@@ -203,12 +430,12 @@ export default function ProjectsPage() {
               Our <span className="bg-gradient-to-r from-[#91B4FF] to-[#68FCBF] bg-clip-text text-transparent">Projects</span>
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-base text-[#A5B3C7]">
-              Products we&apos;ve designed, built and shipped — from web platforms to mobile apps and mission-critical enterprise systems.
+              Products, service platforms and field projects we&apos;ve designed, built and shipped — from web and mobile apps to research, advisory and public-service work.
             </p>
           </Reveal>
 
-          {/* Filter Pills */}
-          <div className="mb-10 flex flex-wrap items-center justify-center gap-2">
+          {/* Delivery type Filter Pills */}
+          <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
             {(["all", "Web", "App"] as const).map((key) => (
               <button
                 key={key}
@@ -221,6 +448,35 @@ export default function ProjectsPage() {
                 }`}
               >
                 {key === "all" ? "All Systems" : `${key} Applications`}
+              </button>
+            ))}
+          </div>
+
+          {/* Service Filter Pills */}
+          <div className="mb-10 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setServiceFilter("all")}
+              className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                serviceFilter === "all"
+                  ? "bg-[#175CD3]/20 text-[#91B4FF] border border-[#91B4FF]/40"
+                  : "bg-[#19202E]/60 text-[#7889A0] hover:text-[#F7F9FC] border border-[rgba(148,163,184,0.12)]"
+              }`}
+            >
+              All services
+            </button>
+            {availableServices.map((service) => (
+              <button
+                key={service}
+                type="button"
+                onClick={() => setServiceFilter(service)}
+                className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                  serviceFilter === service
+                    ? "bg-[#175CD3]/20 text-[#91B4FF] border border-[#91B4FF]/40"
+                    : "bg-[#19202E]/60 text-[#7889A0] hover:text-[#F7F9FC] border border-[rgba(148,163,184,0.12)]"
+                }`}
+              >
+                {portfolioServiceLabel(service)}
               </button>
             ))}
           </div>
@@ -244,6 +500,11 @@ export default function ProjectsPage() {
                         {project.metrics && (
                           <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-[11px] font-mono text-emerald-400">
                             {project.metrics}
+                          </span>
+                        )}
+                        {project.service && (
+                          <span className="rounded-full bg-[#175CD3]/15 border border-[#91B4FF]/25 px-3 py-1 text-[11px] font-mono text-[#91B4FF]">
+                            {portfolioServiceLabel(project.service)}
                           </span>
                         )}
                         {project.projectTypes.map((type) => (
@@ -304,6 +565,12 @@ export default function ProjectsPage() {
               </RevealItem>
             ))}
           </RevealStagger>
+
+          {visible.length === 0 && (
+            <p className="rounded-2xl border border-[rgba(148,163,184,0.16)] bg-[rgba(18,29,47,0.65)] p-8 text-center text-sm text-[#A5B3C7]">
+              No projects match those filters yet.
+            </p>
+          )}
 
           {/* CTA Section from Stitch P03 */}
           <Reveal className="mt-20">

@@ -19,6 +19,8 @@ export const PAGE_SETTING_KEYS = {
   financial: "page_financial_enabled",
   farms: "page_farms_enabled",
   gurukulam: "page_gurukulam_enabled",
+  csr: "page_csr_enabled",
+  institute: "page_institute_enabled",
 } as const;
 
 export type PageKey = keyof typeof PAGE_SETTING_KEYS;
@@ -53,6 +55,8 @@ export class PagesService {
         financial: map.get(PAGE_SETTING_KEYS.financial) === "true",
         farms: map.get(PAGE_SETTING_KEYS.farms) === "true",
         gurukulam: map.get(PAGE_SETTING_KEYS.gurukulam) === "true",
+        csr: map.get(PAGE_SETTING_KEYS.csr) === "true",
+        institute: map.get(PAGE_SETTING_KEYS.institute) === "true",
       },
     };
   }
