@@ -57,6 +57,9 @@ you deliberately want to inspect or test production configuration.
 When URL/key are absent the mailer falls back to the existing SMTP settings.
 Add the keys to both `be-local` and `be-production` in Env Manager.
 
+Full secret inventory (Env Manager tokens, GitHub deploy secrets, email-platform
+key, rotation): [`production-credentials.md`](production-credentials.md).
+
 ## Deploy tokens
 
 Read-only project tokens are stored outside the repository:

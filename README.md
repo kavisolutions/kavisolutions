@@ -184,7 +184,9 @@ On the VPS the deploy does:
 Before building, `deploy/deploy.sh` pulls the runtime env from Env Manager
 (`kavi-solutions-be/be-production` and `kavi-solutions/fe-production`) and
 writes `api/.env` + `app/.env.production`. Tokens live outside the repo in
-`~/.config/kavi/`; see [`docs/env-manager.md`](docs/env-manager.md). Set
+`~/.config/kavi/`; see [`docs/env-manager.md`](docs/env-manager.md) and
+[`docs/production-credentials.md`](docs/production-credentials.md) for the full
+production credentials inventory and rotation steps. Set
 `ENV_PULL=0` only for an emergency fallback to the existing files.
 
 `deploy/deploy.sh` deploys the main apps, the survey frontend/API, the career
