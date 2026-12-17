@@ -253,6 +253,13 @@
       "when": 1797388249934,
       "tag": "0035_talent_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797520009837,
+      "tag": "0036_career_admin_access",
+      "breakpoints": true
     }
   ]
 }

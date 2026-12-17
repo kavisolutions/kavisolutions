@@ -132,6 +132,7 @@ export const ADMIN_SERVICES_GROUP: AdminNavGroup = {
     },
     { key: "service-survey", label: "Survey & Research", icon: BarChart3, href: "/admin/survey", permission: "service.survey" },
     { key: "service-fellowship", label: "Fellowship programme", icon: GraduationCap, href: "/admin/fellowship", permission: "service.fellowship" },
+    { key: "service-career", label: "Career & hiring", icon: BriefcaseBusiness, href: "/admin/career", permission: "service.career" },
     { key: "service-gurukulam", label: "Programme operations", icon: Building2, href: "/admin/programme", permission: "workspace.programme" },
   ],
 };

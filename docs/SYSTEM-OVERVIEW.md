@@ -83,7 +83,7 @@ Authentication is **Better Auth** on the backend. The browser calls `/api/*` on 
 
 ## 2. Admin panel
 
-All admin pages are inside the same main web service (`app/app/admin/`). The backend is the real gate: `AuthGuard` + admin-only decorators. The UI only reflects the server decision.
+Admin pages are inside the main web service (`app/app/admin/`). Career & hiring has a native workspace at `/admin/career`, available in the shared Services navigation. The backend is the real gate: `AuthGuard` + admin-only decorators. The UI only reflects the server decision.
 
 ### 2.1 `/admin` — core console
 
@@ -118,6 +118,10 @@ Twelve tabs: overview, colleges, sessions, questions (field FAQs), content, inqu
 ### 2.5 `/admin/survey` — survey content and surveyors
 
 Edits survey page content (brand, hero, services, network, approach, engagement), manages surveyors and their audit history, and reviews survey enquiries. This admin screen lives in the main app but manages data used by the separate Survey service.
+
+### 2.6 Career & hiring
+
+The native `/admin/career` workspace manages jobs, candidates, assessments, live exams, rankings, interviews, offers, and hiring settings through the Career API. The Career frontend remains a separate service for candidate, interviewer, and HR portals. The `service.career` permission controls access to the admin workspace and API.
 
 ---
 

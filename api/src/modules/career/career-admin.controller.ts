@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
 import type { SessionUser } from "@/auth/auth.types";
-import { AdminOnly } from "@/auth/auth.decorators";
+import { AdminOnly, RequirePermission } from "@/auth/auth.decorators";
 import { CurrentUser } from "@/auth/auth.guard";
 import { CareerAssessmentsService } from "@/modules/career/career-assessments.service";
 import { CareerInterviewsService } from "@/modules/career/career-interviews.service";
@@ -31,6 +31,7 @@ import {
 @ApiTags("career-admin")
 @Controller("career/admin")
 @AdminOnly()
+@RequirePermission("service.career")
 @ApiBearerAuth()
 export class CareerAdminController {
   constructor(
