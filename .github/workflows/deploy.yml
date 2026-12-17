@@ -129,6 +129,19 @@ jobs:
             echo "WARN: career repo is not accessible (set CAREER_REPO_TOKEN); skipping career sync"
           fi
 
+          # Shared UI library (@kavi/ui, public repo) is consumed by career as
+          # the sibling directory ../kavi-ui.
+          KAVI_UI_DIR="/var/www/kavi-ui"
+          ensure_sibling_dir "${KAVI_UI_DIR}"
+          if [ -d "${KAVI_UI_DIR}/.git" ]; then
+            git -C "${KAVI_UI_DIR}" fetch --prune --no-tags origin main
+            git -C "${KAVI_UI_DIR}" checkout -f -B main origin/main
+            git -C "${KAVI_UI_DIR}" clean -fd
+          else
+            clear_dir "${KAVI_UI_DIR}"
+            git clone --branch main https://github.com/kavi-solutions/kavi-ui.git "${KAVI_UI_DIR}"
+          fi
+
           rm -rf .next/types .next/dev
 
           bash deploy/deploy.sh --no-pull

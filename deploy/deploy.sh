@@ -22,6 +22,8 @@ CAREER_DIR="${CAREER_DIR:-${APP_DIR}/../kavi-career}"
 # Career is likewise a separate repository (kavi-solutions/career), cloned as
 # /var/www/kavi-career. It has no API process of its own: the browser calls the
 # main kavi-solutions API through nginx (/career-api -> :3200).
+KAVI_UI_DIR="${KAVI_UI_DIR:-${APP_DIR}/../kavi-ui}"
+# Shared component library (@kavi/ui) consumed by career as ../kavi-ui.
 # Fixed ports: PM2 ecosystem configs and deploy/nginx.conf hardcode these too.
 # Do not allow shell overrides here — the build would bake a BACKEND_URL for a
 # port nothing listens on and the health checks would poll the wrong ports.
@@ -255,6 +257,13 @@ pm2 save
 # clone is absent so a missing optional app never blocks the main deploy.
 CAREER_READY=0
 if [ -f "${CAREER_DIR}/package.json" ]; then
+  if [ -f "${KAVI_UI_DIR}/package.json" ]; then
+    echo "==> [kavi-ui] Installing dependencies"
+    (cd "${KAVI_UI_DIR}" && npm ci --no-audit --no-fund || npm install --no-audit --no-fund)
+  else
+    echo "ERROR: shared @kavi/ui library is missing at ${KAVI_UI_DIR}"
+    exit 1
+  fi
   echo "==> [career] Installing dependencies"
   cd "${CAREER_DIR}"
   npm ci || npm install
@@ -264,9 +273,16 @@ if [ -f "${CAREER_DIR}/package.json" ]; then
   npm run build
 
   # `output: "standalone"` does not copy these into the standalone directory.
-  rm -rf .next/standalone/.next/static .next/standalone/public
-  cp -a .next/static .next/standalone/.next/static
-  if [ -d public ]; then cp -a public .next/standalone/public; fi
+  # Monorepo root (parent kavi dir) nests it: .next/standalone/<checkout>/.
+  STANDALONE_SERVER="$(find .next/standalone -maxdepth 2 -name server.js -print -quit)"
+  if [ -z "${STANDALONE_SERVER}" ]; then
+    echo "ERROR: career standalone server.js was not produced"
+    exit 1
+  fi
+  STANDALONE_ROOT="$(dirname "${STANDALONE_SERVER}")"
+  rm -rf "${STANDALONE_ROOT}/.next/static" "${STANDALONE_ROOT}/public"
+  cp -a .next/static "${STANDALONE_ROOT}/.next/static"
+  if [ -d public ]; then cp -a public "${STANDALONE_ROOT}/public"; fi
 
   echo "==> [career] Reloading ${CAREER_APP} on port ${CAREER_PORT}"
   pm2 delete "${CAREER_APP}" >/dev/null 2>&1 || true

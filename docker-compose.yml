@@ -223,7 +223,9 @@ services:
   # It has no API of its own; the browser calls the main API directly (CORS).
   career:
     build:
-      context: ${CAREER_DIR:-../career}
+      # Parent kavi/ dir so the sibling kavi-ui package is in the context.
+      context: ..
+      dockerfile: career/Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: http://localhost:${API_PORT:-2601}
     container_name: kavi-solutions-career

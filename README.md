@@ -124,6 +124,7 @@ Postgres, MinIO and optional social-agent) is documented in
 ```bash
 git clone https://github.com/kavi-solutions/kavi-survey-research ../survey  # survey frontend, sibling repo
 git clone https://github.com/kavi-solutions/career ../career                # career frontend, sibling repo
+git clone https://github.com/kavi-solutions/kavi-ui ../kavi-ui             # shared @kavi/ui components (career dep)
 docker compose up --build                 # web :2600, survey :2603, career :2608, API :2601
 ```
 
@@ -176,7 +177,7 @@ Actions tab (`workflow_dispatch`).
 On the VPS the deploy does:
 
 1. `git fetch` + `git reset --hard origin/main` (GitHub `main` is the source of truth)
-2. syncs the separate survey repo (latest `main`) into `/var/www/kavi-survey` and the career repo into `/var/www/kavi-career`, beside the main checkout
+2. syncs the separate survey repo (latest `main`) into `/var/www/kavi-survey`, the career repo into `/var/www/kavi-career` and the shared UI library into `/var/www/kavi-ui`, beside the main checkout
 3. `npm ci` (falls back to `npm install`) and `npm run build` for API, app, survey and career
 4. `pm2 startOrReload ecosystem.config.js` + `pm2 save`
 5. health checks for `:3200` (main API), `:3201` (survey API), `:3111` (main web), `:3004/survey` (survey frontend) and `:3005/career` (career frontend)

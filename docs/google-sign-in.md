@@ -111,6 +111,29 @@ Both should print `set`. If not, re-pull local env and recreate the API:
 docker compose up -d --force-recreate api
 ```
 
+## Career frontend (`/career`)
+
+The career app uses the same Better Auth Google provider through its own API
+base (`/career-api` in production, `http://localhost:2601` locally):
+
+```text
+/career/login
+  → Continue with Google (@kavi/ui GoogleSignInButton)
+  → POST {API_BASE}/api/auth/sign-in/social
+  → accounts.google.com
+  → GET https://kavisolutions.in/api/auth/callback/google  (same callback URI)
+  → redirect to /career/login?next=...
+  → login page resolves role → /candidate | /interviewer | /hr | /admin/career
+```
+
+No extra Google redirect URI is needed for production — the callback is still
+`https://kavisolutions.in/api/auth/callback/google`. Because career talks to the
+API through nginx `/career-api/` on the same origin, the session cookie is
+first-party. New Google accounts get `role = user`, which career treats as a
+candidate and routes into `/onboarding`. The UI component lives in the shared
+`@kavi/ui` library (`GoogleSignInButton`, `useGoogleSignIn`, `AuthDivider`,
+`AuthShell`), so other Kavi services can drop in the same flow.
+
 ## Production check
 
 ```bash
