@@ -209,16 +209,13 @@ export default function Navbar() {
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-3 group shrink-0" aria-label="Kavi Solutions home">
           <Image
-            src="/brand/departments/development.webp"
-            alt="Kavi Solutions — Development"
-            width={512}
-            height={512}
-            className="h-11 w-11 rounded-full object-contain shadow-glow transition-transform duration-300 group-hover:scale-105 sm:h-12 sm:w-12"
+            src="/brand/kavi-logo-horizontal-on-dark.webp"
+            alt="Kavi Solutions"
+            width={1235}
+            height={533}
+            className="h-10 w-auto sm:h-11"
             priority
           />
-          <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#F7F9FC] whitespace-nowrap">
-            Kavi<span className="text-[#91B4FF]">Solutions</span>
-          </span>
         </Link>
 
         {/* Center Desktop Navigation */}

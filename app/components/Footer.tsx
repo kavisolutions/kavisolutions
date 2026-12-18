@@ -33,15 +33,19 @@ export default function Footer() {
           <div className="md:col-span-5 flex flex-col gap-4">
             <Link href="/" className="flex items-center gap-3" aria-label="Kavi Solutions home">
               <Image
-                src="/brand/departments/development.webp"
-                alt="Kavi Solutions — Development"
-                width={512}
-                height={512}
-                className="h-12 w-12 rounded-full object-contain shadow-glow"
+                src="/brand/kavi-logo-horizontal.webp"
+                alt="Kavi Solutions"
+                width={1235}
+                height={533}
+                className="h-11 w-auto dark:hidden"
               />
-              <span className="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-[#F7F9FC]">
-                Kavi<span className="text-blue-600 dark:text-[#91B4FF]">Solutions</span>
-              </span>
+              <Image
+                src="/brand/kavi-logo-horizontal-on-dark.webp"
+                alt="Kavi Solutions"
+                width={1235}
+                height={533}
+                className="hidden h-11 w-auto dark:block"
+              />
             </Link>
             <p className="text-xs sm:text-[13px] text-slate-600 dark:text-[#7889A0] max-w-sm leading-relaxed">
               Web · Mobile · Product · Marketing · AI · Fellowship
