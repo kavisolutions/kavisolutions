@@ -31,20 +31,22 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-y-12 md:gap-x-8 pb-14 border-b border-slate-200 dark:border-[rgba(255,255,255,0.08)]">
           {/* Brand Info */}
           <div className="md:col-span-5 flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg shadow-glow">
-                <Image
-                  src="/logo.svg"
-                  alt="Kavi Solutions Logo"
-                  width={32}
-                  height={32}
-                  className="h-full w-full object-contain"
-                />
-              </span>
-              <span className="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-[#F7F9FC]">
-                Kavi<span className="text-blue-600 dark:text-[#91B4FF]">Solutions</span>
-              </span>
-            </div>
+            <Link href="/" className="flex items-center gap-3" aria-label="Kavi Solutions home">
+              <Image
+                src="/brand/kavi-logo.webp"
+                alt="Kavi Solutions"
+                width={1351}
+                height={1083}
+                className="h-12 w-auto dark:hidden"
+              />
+              <Image
+                src="/brand/kavi-logo-on-dark.webp"
+                alt="Kavi Solutions"
+                width={1351}
+                height={1083}
+                className="hidden h-12 w-auto dark:block"
+              />
+            </Link>
             <p className="text-xs sm:text-[13px] text-slate-600 dark:text-[#7889A0] max-w-sm leading-relaxed">
               Web · Mobile · Product · Marketing · AI · Fellowship
             </p>

@@ -207,20 +207,15 @@ export default function Navbar() {
     <header className="fixed inset-x-0 top-0 z-50 px-4 sm:px-6 pointer-events-none">
       <div className="mx-auto mt-4 flex max-w-[1152px] h-16 items-center justify-between gap-3 rounded-[12px] bg-[rgba(18,29,47,0.84)] backdrop-blur-[16px] border border-[rgba(148,163,184,0.14)] px-4 sm:px-6 shadow-[0_1px_8px_rgba(0,0,0,0.04)] pointer-events-auto relative">
         {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-3 group shrink-0">
-          <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg shadow-glow transition-transform duration-300 group-hover:scale-105 shrink-0">
-            <Image
-              src="/logo.svg"
-              alt="Kavi Solutions logo"
-              width={32}
-              height={32}
-              className="h-full w-full object-contain"
-              priority
-            />
-          </span>
-          <span className="font-display text-base sm:text-lg font-semibold tracking-tight text-[#F7F9FC] whitespace-nowrap">
-            Kavi<span className="text-[#91B4FF]">Solutions</span>
-          </span>
+        <Link href="/" className="flex items-center gap-3 group shrink-0" aria-label="Kavi Solutions home">
+          <Image
+            src="/brand/kavi-logo-on-dark.webp"
+            alt="Kavi Solutions"
+            width={1351}
+            height={1083}
+            className="h-11 w-auto sm:h-12"
+            priority
+          />
         </Link>
 
         {/* Center Desktop Navigation */}

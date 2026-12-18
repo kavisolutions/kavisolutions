@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-context";
 import { authClient, useAuth } from "@/lib/auth-context";
@@ -2087,8 +2088,8 @@ export default function AdminPage() {
       <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
         <Card className="w-full max-w-md border-border bg-card shadow-xl">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-              <span className="font-bold text-lg">K</span>
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary p-1.5 shadow-md">
+              <Image src="/brand/kavi-mark-on-dark.webp" alt="Kavi Solutions" width={413} height={609} className="h-9 w-auto" />
             </div>
             <CardTitle className="text-2xl font-bold">Admin Portal</CardTitle>
             <CardDescription>Sign in with an authorised administrator account to access this workspace.</CardDescription>

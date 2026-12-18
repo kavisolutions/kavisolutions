@@ -122,19 +122,21 @@ export default function MobileMenu() {
               <div>
                 {/* Header */}
                 <div className="mb-6 flex items-center justify-between">
-                  <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg shadow-glow">
-                      <Image
-                        src="/logo.svg"
-                        alt="Kavi Solutions logo"
-                        width={32}
-                        height={32}
-                        className="h-full w-full object-contain"
-                      />
-                    </span>
-                    <span className="font-display font-semibold tracking-tight text-slate-900 dark:text-[#F7F9FC]">
-                      Kavi<span className="text-blue-600 dark:text-[#91B4FF]">Solutions</span>
-                    </span>
+                  <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2.5" aria-label="Kavi Solutions home">
+                    <Image
+                      src="/brand/kavi-logo.webp"
+                      alt="Kavi Solutions"
+                      width={1351}
+                      height={1083}
+                      className="h-10 w-auto dark:hidden"
+                    />
+                    <Image
+                      src="/brand/kavi-logo-on-dark.webp"
+                      alt="Kavi Solutions"
+                      width={1351}
+                      height={1083}
+                      className="hidden h-10 w-auto dark:block"
+                    />
                   </Link>
                   <div className="flex items-center gap-2">
                     <ThemeToggle />

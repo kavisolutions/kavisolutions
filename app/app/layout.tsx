@@ -21,9 +21,6 @@ export const metadata: Metadata = {
   title: "Kavi Solutions — Ideas become experiences. We engineer the rest.",
   description:
     "Kavi Solutions is a full-stack digital studio crafting high-velocity web systems, native mobile platforms, applied AI products and compounding growth loops.",
-  icons: {
-    icon: "/icon.svg",
-  },
 };
 
 const themeInitScript = `
