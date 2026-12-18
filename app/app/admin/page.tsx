@@ -2088,8 +2088,8 @@ export default function AdminPage() {
       <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
         <Card className="w-full max-w-md border-border bg-card shadow-xl">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary p-1.5 shadow-md">
-              <Image src="/brand/kavi-mark-on-dark.webp" alt="Kavi Solutions" width={413} height={609} className="h-9 w-auto" />
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full shadow-md ring-1 ring-border">
+              <Image src="/brand/departments/admin.webp" alt="Kavi Solutions Admin" width={512} height={512} className="h-full w-full object-cover" />
             </div>
             <CardTitle className="text-2xl font-bold">Admin Portal</CardTitle>
             <CardDescription>Sign in with an authorised administrator account to access this workspace.</CardDescription>
