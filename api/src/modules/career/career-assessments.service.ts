@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte } from "drizzle-orm";
 
 import type { SessionUser } from "@/auth/auth.types";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
@@ -374,10 +374,16 @@ export class CareerAssessmentsService {
       .limit(1);
     if (!assessment) throw new NotFoundException("Assessment not found");
 
+    const now = Date.now();
     const slots = await this.db
       .select()
       .from(careerExamSlots)
-      .where(eq(careerExamSlots.assessmentId, resolvedAssessmentId))
+      .where(
+        and(
+          eq(careerExamSlots.assessmentId, resolvedAssessmentId),
+          gte(careerExamSlots.endAt, new Date(now)),
+        ),
+      )
       .orderBy(asc(careerExamSlots.startAt));
 
     const bookings = applicationId
@@ -386,8 +392,6 @@ export class CareerAssessmentsService {
           .from(careerExamBookings)
           .where(and(eq(careerExamBookings.applicationId, applicationId), eq(careerExamBookings.status, "booked")))
       : [];
-
-    const now = Date.now();
     return {
       assessment: {
         id: assessment.id,

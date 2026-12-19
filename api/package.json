@@ -27,6 +27,7 @@
     "db:seed": "ts-node -r tsconfig-paths/register scripts/seed.ts",
     "db:seed:demo": "ts-node -r tsconfig-paths/register scripts/seed-demo.ts",
     "db:seed:career": "ts-node -r tsconfig-paths/register scripts/seed-career.ts",
+    "db:seed:career:catalog": "ts-node -r tsconfig-paths/register scripts/seed-career-catalog.ts",
     "test:e2e:career": "node scripts/test-career-e2e.mjs",
     "surveyors:purge": "ts-node -r tsconfig-paths/register scripts/purge-surveyors.ts",
     "user:create": "ts-node -r tsconfig-paths/register scripts/create-user.ts"
