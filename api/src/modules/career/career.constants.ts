@@ -36,9 +36,15 @@ export function assertCareerRole(
   if (!user) throw new ForbiddenException("Sign in required");
   if (isAdmin) return;
   const role = (user.role ?? "").trim().toLowerCase();
-  if (!allowed.includes(role as CareerRole)) {
-    throw new ForbiddenException("You do not have access to this portal");
+  if (allowed.includes(role as CareerRole)) return;
+  /* Accounts created through Google / regular sign-up have role "user" or no
+     role; effectiveRole() and the career login redirect already treat them as
+     candidates. Candidate-only routes must match so a Google sign-in can open
+     onboarding and save a profile. Staff roles stay excluded. */
+  if (allowed.includes("candidate") && !["admin", "interviewer", "hr"].includes(role)) {
+    return;
   }
+  throw new ForbiddenException("You do not have access to this portal");
 }
 
 export function effectiveRole(user: SessionUser, isAdmin: boolean): CareerRole {
