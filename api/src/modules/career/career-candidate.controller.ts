@@ -18,6 +18,7 @@ import { CareerInterviewsService } from "@/modules/career/career-interviews.serv
 import { CareerJobsService } from "@/modules/career/career-jobs.service";
 import {
   BookSlotDto,
+  InstantSlotDto,
   RespondOfferDto,
   SaveAttemptDto,
   StartExamDto,
@@ -86,6 +87,18 @@ export class CareerCandidateController {
     @CurrentIsAdmin() isAdmin: boolean,
   ) {
     return this.assessments.bookSlot(this.requireCandidate(user, isAdmin), body);
+  }
+
+  /* Instant exam window: creates a slot that is live now and books it, so the
+     candidate can move straight to the instructions/exam without waiting for
+     a scheduled date. */
+  @Post("slots/instant")
+  bookInstantSlot(
+    @Body() body: InstantSlotDto,
+    @CurrentUser() user: SessionUser | null,
+    @CurrentIsAdmin() isAdmin: boolean,
+  ) {
+    return this.assessments.bookInstantSlot(this.requireCandidate(user, isAdmin), body.applicationId);
   }
 
   @Post("exams/start")

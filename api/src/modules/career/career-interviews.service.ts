@@ -457,7 +457,16 @@ export class CareerInterviewsService {
         };
       });
 
-    return { panels, offers: offerCandidates };
+    const candidates = apps.map((app) => ({
+      id: app.id,
+      applicationId: app.id,
+      name: app.candidateName,
+      jobTitle: jobMap.get(app.jobId)?.title ?? "Role",
+      stage: app.stage,
+      stageLabel: stageLabel(app.stage),
+    }));
+
+    return { panels, offers: offerCandidates, candidates };
   }
 
   async createInterview(dto: CreateInterviewDto) {
@@ -471,10 +480,11 @@ export class CareerInterviewsService {
     const scheduledAt = new Date(dto.scheduledAt);
     if (Number.isNaN(scheduledAt.getTime())) throw new BadRequestException("Invalid interview time");
 
+    const interviewId = uuid();
     const [row] = await this.db
       .insert(careerInterviews)
       .values({
-        id: uuid(),
+        id: interviewId,
         applicationId: app.id,
         round: sanitizeText(dto.round, 120),
         title: sanitizeText(dto.title, 200) || `${sanitizeText(dto.round, 120)} — ${job?.title ?? "Role"}`,
@@ -483,7 +493,9 @@ export class CareerInterviewsService {
         scheduledAt,
         durationMinutes: dto.durationMinutes ?? 60,
         mode: "video",
-        meetingUrl: sanitizeText(dto.meetingUrl, 500) || "https://meet.kavisolutions.in/career",
+        meetingUrl:
+          sanitizeText(dto.meetingUrl, 500) ||
+          `https://meet.jit.si/kavi-career-interview-${interviewId}`,
         status: "scheduled",
       })
       .returning();

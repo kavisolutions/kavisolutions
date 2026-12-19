@@ -163,6 +163,10 @@ export class BookSlotDto {
   @IsString() slotId!: string;
 }
 
+export class InstantSlotDto {
+  @IsString() applicationId!: string;
+}
+
 export class StartExamDto {
   @IsString() applicationId!: string;
 }

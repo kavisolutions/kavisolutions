@@ -141,6 +141,12 @@ export function CareerAdminPanel() {
   const [jobForm, setJobForm] = useState({ title: "", category: "Software Development", location: "", salary: "", status: "active" });
   const [strictTabLock, setStrictTabLock] = useState(true);
   const [autoCalibration, setAutoCalibration] = useState(true);
+  const [interviewForm, setInterviewForm] = useState({
+    applicationId: "",
+    round: "Instant Technical Interview",
+    interviewerName: "Kavi Interview Panel",
+    interviewerEmail: "",
+  });
 
   const load = useCallback(async (selectedTab: CareerTab = tab) => {
     setLoading(true);
@@ -234,6 +240,36 @@ export function CareerAdminPanel() {
     setJobFormOpen(false);
   };
 
+  const scheduleInstantInterview = async () => {
+    const list = data?.candidates ?? [];
+    const applicationId = interviewForm.applicationId || list[0]?.applicationId || list[0]?.id || "";
+    if (!applicationId) {
+      setError("No candidate applications available to interview.");
+      return;
+    }
+    const interviewerEmail = interviewForm.interviewerEmail.trim() || session?.user?.email || "";
+    if (!interviewerEmail) {
+      setError("Interviewer email is required.");
+      return;
+    }
+    const round = interviewForm.round.trim() || "Instant Technical Interview";
+    const saved = await run(
+      "admin/interviews",
+      "POST",
+      {
+        applicationId,
+        round,
+        title: round,
+        interviewerName: interviewForm.interviewerName.trim() || "Kavi Interview Panel",
+        interviewerEmail,
+        scheduledAt: new Date().toISOString(),
+        durationMinutes: 30,
+      },
+      "Instant interview scheduled — the candidate sees the Join Video Room link now.",
+    );
+    if (saved) setInterviewForm((prev) => ({ ...prev, applicationId: "" }));
+  };
+
   const loadAssessment = async (id: string) => {
     setAssessmentId(id);
     setAssessmentDetail(null);
@@ -250,6 +286,7 @@ export function CareerAdminPanel() {
   const liveRows = data?.rows ?? [];
   const rankingRows = data?.rows ?? [];
   const interviewPanels = data?.panels ?? [];
+  const interviewCandidates = data?.candidates ?? [];
   const offers = data?.offers ?? [];
   const filteredJobs = (data?.jobs ?? []).filter((job: AnyRow) => {
     const search = jobQuery.trim().toLowerCase();
@@ -385,7 +422,63 @@ export function CareerAdminPanel() {
           )}
 
           {tab === "interviews" && (
+            <>
+            <Card className="mb-5 rounded-2xl border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]">
+              <CardHeader>
+                <CardTitle className="text-base">Instant interview</CardTitle>
+                <CardDescription>Schedule a 30-minute video interview starting now with a ready Jitsi room.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <Label htmlFor="instant-interview-app">Candidate application</Label>
+                  <Select
+                    id="instant-interview-app"
+                    value={interviewForm.applicationId || interviewCandidates[0]?.applicationId || ""}
+                    onChange={(event) => setInterviewForm((prev) => ({ ...prev, applicationId: event.target.value }))}
+                  >
+                    {interviewCandidates.map((candidate: AnyRow) => (
+                      <option key={candidate.applicationId} value={candidate.applicationId}>
+                        {candidate.name} · {candidate.jobTitle} · {candidate.stageLabel ?? candidate.stage}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="instant-interview-round">Round</Label>
+                  <Input
+                    id="instant-interview-round"
+                    value={interviewForm.round}
+                    onChange={(event) => setInterviewForm((prev) => ({ ...prev, round: event.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="instant-interview-name">Interviewer name</Label>
+                  <Input
+                    id="instant-interview-name"
+                    value={interviewForm.interviewerName}
+                    onChange={(event) => setInterviewForm((prev) => ({ ...prev, interviewerName: event.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="instant-interview-email">Interviewer email</Label>
+                  <Input
+                    id="instant-interview-email"
+                    type="email"
+                    value={interviewForm.interviewerEmail}
+                    placeholder={session?.user?.email ?? "panelist@kavisolutions.in"}
+                    onChange={(event) => setInterviewForm((prev) => ({ ...prev, interviewerEmail: event.target.value }))}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 md:col-span-2">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Candidate gets the Join Video Room link immediately; their application moves to Technical Interview.</p>
+                  <Button type="button" disabled={busy || !interviewCandidates.length} onClick={() => void scheduleInstantInterview()}>
+                    {busy ? "Scheduling…" : "Schedule Instant Interview"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
             <div className="grid gap-5 xl:grid-cols-2"><Card className="rounded-2xl border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]"><CardHeader><CardTitle className="text-base">Interview panels</CardTitle><CardDescription>Scheduled technical and HR interviews.</CardDescription></CardHeader><CardContent className="space-y-3">{interviewPanels.map((panel: AnyRow) => <article key={panel.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{panel.candidateName} · {panel.round}</p><p className="mt-1 text-xs text-slate-500">{panel.interviewerName} · {panel.dateTime}</p></div><StateBadge>{panel.status}</StateBadge></div></article>)}{!interviewPanels.length && <EmptyState>No interviews scheduled.</EmptyState>}</CardContent></Card><Card className="rounded-2xl border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111726]"><CardHeader><CardTitle className="text-base">Offer queue</CardTitle><CardDescription>Release draft offers after approval.</CardDescription></CardHeader><CardContent className="space-y-3">{offers.map((offer: AnyRow) => <article key={offer.applicationId} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold">{offer.name} · {offer.jobTitle}</p><p className="mt-1 text-xs text-slate-500">{offer.ctc} · {offer.location}</p></div><StateBadge>{offer.status}</StateBadge></div>{offer.offerId && !offer.released ? <div className="mt-3 flex justify-end"><Button size="sm" disabled={busy} onClick={() => void run(`admin/offers/${encodeURIComponent(offer.offerId)}/release`, "POST", {}, "Offer released.")}>Approve &amp; release</Button></div> : !offer.offerId ? <div className="mt-3 flex justify-end"><Link className={buttonVariants({ size: "sm", variant: "outline" })} href={`/career/hr/offers?applicationId=${encodeURIComponent(offer.applicationId)}`}>Generate offer</Link></div> : null}</article>)}{!offers.length && <EmptyState>No offers waiting for release.</EmptyState>}</CardContent></Card></div>
+            </>
           )}
 
           {tab === "reports" && (

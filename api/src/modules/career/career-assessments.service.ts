@@ -446,6 +446,34 @@ export class CareerAssessmentsService {
     };
   }
 
+  async bookInstantSlot(user: SessionUser, applicationId: string) {
+    const app = await this.applicationForUser(user, applicationId);
+    const assessment = await this.assessmentForJob(app.jobId);
+    const [existingAttempt] = await this.db
+      .select()
+      .from(careerExamAttempts)
+      .where(eq(careerExamAttempts.applicationId, app.id))
+      .limit(1);
+    if (existingAttempt?.status === "submitted") {
+      throw new ConflictException("This examination has already been submitted");
+    }
+
+    const now = new Date();
+    const duration = Math.max(assessment.durationMinutes ?? 45, 15);
+    const slotId = `instant-${assessment.id}-${now.getTime()}`;
+    await this.db.insert(careerExamSlots).values({
+      id: slotId,
+      assessmentId: assessment.id,
+      startAt: now,
+      endAt: new Date(now.getTime() + (duration + 15) * 60_000),
+      capacity: 30,
+      bookedCount: 0,
+      status: "open",
+    });
+
+    return this.bookSlot(user, { applicationId: app.id, slotId });
+  }
+
   async bookSlot(user: SessionUser, dto: BookSlotDto) {
     const app = await this.applicationForUser(user, dto.applicationId);
     const assessment = await this.assessmentForJob(app.jobId);
