@@ -706,6 +706,20 @@ export class CareerAssessmentsService {
       })
       .where(eq(careerApplications.id, app.id));
 
+    /* Generate (or refresh) this candidate's JD + resume/skills tailored paper
+       as soon as a scheduled or instant slot is booked, so the exam opens
+       immediately with ready questions. A generation failure never cancels the
+       booking; startExam retries lazily. */
+    try {
+      await this.personalizedAssessment(app, assessment);
+    } catch (error) {
+      this.logger.warn(
+        `Personalised assessment generation after booking failed for ${app.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+
     const [booking] = await this.db
       .select()
       .from(careerExamBookings)

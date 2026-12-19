@@ -16,9 +16,7 @@ import {
   careerAssessments,
   careerExamSlots,
   careerJobs,
-  careerQuestions,
 } from "@/db/drizzle/schema";
-import { buildCareerQuestionSet } from "@/modules/career/career-question-bank";
 
 dotenv.config();
 
@@ -157,26 +155,9 @@ function upcomingIstDates(count = 14): string[] {
   return dates;
 }
 
-function questionRows(assessmentId: string, jobTitle: string) {
-  return buildCareerQuestionSet(jobTitle).map((question, index) => ({
-    id: `${assessmentId}-q${String(index + 1).padStart(2, "0")}`,
-    assessmentId,
-    orderIndex: index + 1,
-    type: question.type,
-    category: question.category,
-    prompt: question.prompt,
-    options: question.options,
-    answerKey: question.answerKey,
-    explanation: question.explanation,
-    marks: question.marks,
-    status: "approved",
-  }));
-}
-
 async function main(): Promise<void> {
   let jobsAdded = 0;
   let assessmentsAdded = 0;
-  let questionsAdded = 0;
   let slotsAdded = 0;
 
   for (const job of JOBS) {
@@ -223,16 +204,8 @@ async function main(): Promise<void> {
 
     if (!assessmentId) continue;
 
-    const existingQuestions = await db
-      .select({ id: careerQuestions.id })
-      .from(careerQuestions)
-      .where(eq(careerQuestions.assessmentId, assessmentId))
-      .limit(1);
-    if (!existingQuestions.length) {
-      const rows = questionRows(assessmentId, job.title);
-      await db.insert(careerQuestions).values(rows).onConflictDoNothing();
-      questionsAdded += rows.length;
-    }
+    /* Candidate questions are generated per application after the candidate
+       books a slot (JD + resume/skills), so seed no shared dummy questions. */
 
     const slotRows: Array<typeof careerExamSlots.$inferInsert> = [];
     for (const date of upcomingIstDates()) {
@@ -267,7 +240,6 @@ async function main(): Promise<void> {
   console.log({
     jobsAdded,
     assessmentsAdded,
-    questionsAdded,
     slotsAdded,
     jobsTotal: JOBS.length,
   });
