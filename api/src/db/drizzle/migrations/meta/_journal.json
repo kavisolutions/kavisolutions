@@ -260,6 +260,13 @@
       "when": 1797520009837,
       "tag": "0036_career_admin_access",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797744000000,
+      "tag": "0037_career_resume_text",
+      "breakpoints": true
     }
   ]
 }

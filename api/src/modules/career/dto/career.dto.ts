@@ -92,6 +92,7 @@ export class UpdateCandidateProfileDto {
   @IsOptional() @IsString() @MaxLength(120) designation?: string;
   @IsOptional() @IsString() @MaxLength(200) resumeName?: string;
   @IsOptional() @IsString() @MaxLength(1000) resumeUrl?: string;
+  @IsOptional() @IsString() @MaxLength(12000) resumeText?: string;
   @IsOptional() @IsString() @MaxLength(500) linkedinUrl?: string;
   @IsOptional() @IsString() @MaxLength(500) githubUrl?: string;
   @IsOptional() @IsString() @MaxLength(2000) certifications?: string;

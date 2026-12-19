@@ -245,6 +245,7 @@ export class CareerJobsService {
       ["designation", "designation", 120],
       ["resumeName", "resumeName", 200],
       ["resumeUrl", "resumeUrl", 1000],
+      ["resumeText", "resumeText", 12000],
       ["linkedinUrl", "linkedinUrl", 500],
       ["githubUrl", "githubUrl", 500],
       ["certifications", "certifications", 2000],

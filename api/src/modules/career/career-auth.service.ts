@@ -55,6 +55,7 @@ export type CandidateProfileDto = {
   designation: string;
   resumeName: string;
   resumeUrl: string;
+  resumeText: string;
   linkedinUrl: string;
   githubUrl: string;
   certifications: string;
@@ -84,6 +85,7 @@ export function toCandidateProfile(row: CareerCandidateProfileRow): CandidatePro
     designation: row.designation,
     resumeName: row.resumeName,
     resumeUrl: row.resumeUrl,
+    resumeText: row.resumeText,
     linkedinUrl: row.linkedinUrl,
     githubUrl: row.githubUrl,
     certifications: row.certifications,

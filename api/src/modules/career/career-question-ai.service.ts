@@ -23,6 +23,44 @@ export type CareerQuestionGenerationResult = {
   };
 };
 
+export type CareerQuestionCandidateContext = {
+  name?: string;
+  skills?: string[];
+  experience?: string;
+  qualification?: string;
+  college?: string;
+  currentCompany?: string;
+  designation?: string;
+  keyProjects?: string;
+  certifications?: string;
+  resumeName?: string;
+  resumeText?: string;
+};
+
+export type CareerQuestionGenerationInput = {
+  jobTitle: string;
+  jobCategory?: string;
+  difficulty?: string;
+  jobDescription?: string;
+  jobSummary?: string;
+  jobExperience?: string;
+  jobWorkMode?: string;
+  candidate?: CareerQuestionCandidateContext;
+};
+
+type GenerationPromptInput = {
+  jobTitle: string;
+  jobCategory: string;
+  difficulty: string;
+  batchIndex: number;
+  jobDescription?: string;
+  jobSummary?: string;
+  jobExperience?: string;
+  jobWorkMode?: string;
+  candidate?: CareerQuestionCandidateContext;
+  avoidPrompts?: string[];
+};
+
 const BATCH_SIZE = 15;
 const MCQ_COUNT = 9;
 const MULTI_COUNT = 3;
@@ -412,30 +450,68 @@ Rules:
 - explanation must justify the answer or grading rubric in 1-2 sentences.`;
   }
 
-  private buildPrompt(input: {
-    jobTitle: string;
-    jobCategory: string;
-    difficulty: string;
-    batchIndex: number;
-    avoidPrompts?: string[];
-  }): string {
+  private buildPrompt(input: GenerationPromptInput): string {
     const avoid = input.avoidPrompts?.length
       ? `\nAlready covered prompts (do not duplicate):\n${input.avoidPrompts
           .slice(-12)
           .map((prompt) => `- ${prompt.slice(0, 140)}`)
           .join("\n")}`
       : "";
+    const jobDetails = [
+      input.jobSummary?.trim() ? `Summary: ${input.jobSummary.trim().slice(0, 1200)}` : "",
+      input.jobDescription?.trim() ? `Description: ${input.jobDescription.trim().slice(0, 4500)}` : "",
+      input.jobExperience?.trim() ? `Experience: ${input.jobExperience.trim().slice(0, 120)}` : "",
+      input.jobWorkMode?.trim() ? `Work mode: ${input.jobWorkMode.trim().slice(0, 80)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const candidate = input.candidate;
+    const candidateDetails = candidate
+      ? [
+          candidate.name?.trim() ? `Name: ${candidate.name.trim().slice(0, 120)}` : "",
+          candidate.designation?.trim() || candidate.currentCompany?.trim()
+            ? `Current role: ${[candidate.designation, candidate.currentCompany].filter(Boolean).join(" at ")}`
+            : "",
+          candidate.experience?.trim() ? `Experience: ${candidate.experience.trim().slice(0, 120)}` : "",
+          candidate.qualification?.trim() || candidate.college?.trim()
+            ? `Education: ${[candidate.qualification, candidate.college].filter(Boolean).join(" · ")}`
+            : "",
+          candidate.skills?.length
+            ? `Skills: ${candidate.skills.slice(0, 40).join(", ").slice(0, 1400)}`
+            : "",
+          candidate.keyProjects?.trim()
+            ? `Key projects: ${candidate.keyProjects.trim().slice(0, 1500)}`
+            : "",
+          candidate.certifications?.trim()
+            ? `Certifications: ${candidate.certifications.trim().slice(0, 800)}`
+            : "",
+          candidate.resumeName?.trim() ? `Resume file: ${candidate.resumeName.trim().slice(0, 200)}` : "",
+          candidate.resumeText?.trim()
+            ? `Resume content:\n${candidate.resumeText.trim().slice(0, 4500)}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
+    const personalization = candidate
+      ? `- Personalise the questions to BOTH the job description and this candidate's resume/profile.
+- Ground most questions in the actual responsibilities and technologies in the job description.
+- Probe the depth of the candidate's claimed skills, projects and resume claims; connect scenarios to their experience level.
+- Stay at the requested difficulty; do not ask generic trivia unrelated to this role or candidate.`
+      : `- Ground questions in the actual job description, responsibilities and technologies of this role; avoid generic trivia unrelated to the role.`;
     return `Generate batch ${input.batchIndex} of a 30-question technical assessment.
 Role: ${input.jobTitle}
 Job category: ${input.jobCategory}
 Difficulty: ${input.difficulty}
+${jobDetails ? `\nJob description / requirements:\n${jobDetails}\n` : ""}${candidateDetails ? `\nCandidate profile (resume + skills):\n${candidateDetails}\n` : ""}
 This batch must contain exactly ${BATCH_SIZE} questions with this exact mix:
 - ${MCQ_COUNT} single-choice (type "mcq")
 - ${MULTI_COUNT} multiple-select (type "multi")
 - ${TEXT_COUNT} descriptive (type "text")
 - ${CODE_COUNT} coding (type "code")
 Use 4 options for each mcq and multi question, with 2-3 correct indices for multi.
-Use varied categories such as System Architecture, Distributed Systems & Caching, Algorithms & Coding, SQL & Data Modeling, Security & Compliance, Cloud & DevOps, Testing & Reliability.
+Use varied categories that reflect this role/JD/candidate stack (for example AI/ML & Retrieval, Backend & APIs, Data & SQL, Cloud & DevOps, Testing & Reliability, Security, or other domain areas present in the job description and candidate skills).
+${personalization}
 ${avoid}
 
 Return JSON with exactly this shape:
@@ -659,7 +735,7 @@ For text/code questions use "options": [] and "answerKey": "open".`;
 
   private async generateBatch(
     config: ProviderConfig,
-    input: { jobTitle: string; jobCategory: string; difficulty: string; batchIndex: number; avoidPrompts?: string[] },
+    input: GenerationPromptInput,
   ): Promise<{ questions: CareerGeneratedQuestion[]; attempts: number }> {
     const system = this.systemPrompt();
     const basePrompt = this.buildPrompt(input);
@@ -683,21 +759,31 @@ For text/code questions use "options": [] and "answerKey": "open".`;
     throw lastError ?? new Error("Question generation failed");
   }
 
-  async generate(input: {
-    jobTitle: string;
-    jobCategory?: string;
-    difficulty?: string;
-  }): Promise<CareerQuestionGenerationResult> {
+  async generate(input: CareerQuestionGenerationInput): Promise<CareerQuestionGenerationResult> {
     const config = this.resolveConfig();
+    const fallbackQuestions = () =>
+      buildCareerQuestionSet(input.jobTitle, {
+        skills: input.candidate?.skills,
+        jobSummary: input.jobSummary,
+        jobDescription: input.jobDescription,
+        jobExperience: input.jobExperience,
+      });
     if (config.provider === "template") {
       return {
-        questions: buildCareerQuestionSet(input.jobTitle),
+        questions: fallbackQuestions(),
         generator: { provider: "template", model: "template-bank", fallback: false, attempts: 0 },
       };
     }
 
     const jobCategory = input.jobCategory || "Engineering";
     const difficulty = input.difficulty || "Senior / Principal (L6+)";
+    const promptExtras = {
+      jobDescription: input.jobDescription,
+      jobSummary: input.jobSummary,
+      jobExperience: input.jobExperience,
+      jobWorkMode: input.jobWorkMode,
+      candidate: input.candidate,
+    };
     let attempts = 0;
 
     try {
@@ -706,6 +792,7 @@ For text/code questions use "options": [] and "answerKey": "open".`;
         jobCategory,
         difficulty,
         batchIndex: 1,
+        ...promptExtras,
       });
       attempts += first.attempts;
       const second = await this.generateBatch(config, {
@@ -714,6 +801,7 @@ For text/code questions use "options": [] and "answerKey": "open".`;
         difficulty,
         batchIndex: 2,
         avoidPrompts: first.questions.map((question) => question.prompt),
+        ...promptExtras,
       });
       attempts += second.attempts;
 
@@ -734,7 +822,7 @@ For text/code questions use "options": [] and "answerKey": "open".`;
         `Career AI generation failed with ${config.provider}/${config.model}; using template bank fallback: ${reason}`,
       );
       return {
-        questions: buildCareerQuestionSet(input.jobTitle),
+        questions: fallbackQuestions(),
         generator: {
           provider: "template",
           model: "template-bank",

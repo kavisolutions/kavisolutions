@@ -4,9 +4,10 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, notLike } from "drizzle-orm";
 
 import type { SessionUser } from "@/auth/auth.types";
 import { DATABASE } from "@/db/drizzle/drizzle.module";
@@ -14,6 +15,7 @@ import type { Database } from "@/db/drizzle/drizzle.client";
 import {
   careerApplications,
   careerAssessments,
+  careerCandidateProfiles,
   careerExamAttempts,
   careerExamBookings,
   careerExamSlots,
@@ -79,6 +81,8 @@ const parseMultiKey = (answerKey: string): number[] => {
 
 @Injectable()
 export class CareerAssessmentsService {
+  private readonly logger = new Logger(CareerAssessmentsService.name);
+
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly questionAi: CareerQuestionAiService,
@@ -102,20 +106,143 @@ export class CareerAssessmentsService {
     const [assessment] = await this.db
       .select()
       .from(careerAssessments)
-      .where(eq(careerAssessments.jobId, jobId))
+      .where(
+        and(
+          eq(careerAssessments.jobId, jobId),
+          notLike(careerAssessments.id, "assess-cand-%"),
+        ),
+      )
       .orderBy(desc(careerAssessments.updatedAt))
       .limit(1);
     if (!assessment) throw new NotFoundException("No assessment is configured for this role");
     return assessment;
   }
 
+  /* Build (or reuse) a candidate-specific assessment from the role JD and the
+     candidate's resume/profile. Stored under a deterministic per-application
+     assessment id so scoring/attempts work unchanged; excluded from admin
+     studio lists and the base job assessment lookup. */
+  private async personalizedAssessment(
+    app: CareerApplicationRow,
+    base: CareerAssessmentRow,
+  ): Promise<{ assessment: CareerAssessmentRow; questions: CareerQuestionRow[] }> {
+    const id = `assess-cand-${app.id}`;
+    const [existing] = await this.db
+      .select()
+      .from(careerAssessments)
+      .where(eq(careerAssessments.id, id))
+      .limit(1);
+    if (existing && existing.updatedAt.getTime() >= base.updatedAt.getTime()) {
+      const rows = await this.db
+        .select()
+        .from(careerQuestions)
+        .where(eq(careerQuestions.assessmentId, id))
+        .orderBy(asc(careerQuestions.orderIndex));
+      if (rows.length > 0) return { assessment: existing, questions: rows };
+    }
+
+    const [job] = await this.db
+      .select()
+      .from(careerJobs)
+      .where(eq(careerJobs.id, app.jobId))
+      .limit(1);
+    const [profile] = await this.db
+      .select()
+      .from(careerCandidateProfiles)
+      .where(eq(careerCandidateProfiles.email, app.candidateEmail.trim().toLowerCase()))
+      .limit(1);
+
+    const generation = await this.questionAi.generate({
+      jobTitle: job?.title ?? "Role",
+      jobCategory: job?.category,
+      difficulty: `${base.name} · JD + resume calibrated`,
+      jobDescription: job?.description,
+      jobSummary: job?.summary,
+      jobExperience: job?.experience,
+      jobWorkMode: job?.workMode,
+      candidate: {
+        name: profile?.fullName || app.candidateName,
+        skills: profile?.skills?.length ? profile.skills : app.skills ?? [],
+        experience: profile?.experience || app.experience,
+        qualification: profile?.qualification,
+        college: profile?.college,
+        currentCompany: profile?.currentCompany,
+        designation: profile?.designation,
+        keyProjects: profile?.keyProjects,
+        certifications: profile?.certifications,
+        resumeName: profile?.resumeName,
+        resumeText: profile?.resumeText,
+      },
+    });
+
+    const generated = generation.questions;
+    const now = new Date();
+    const values = {
+      id,
+      jobId: app.jobId,
+      name: `Personalized — ${app.candidateName || job?.title || "Candidate"}`,
+      title: `${job?.title ?? "Role"} — Personalized Technical Assessment`,
+      durationMinutes: base.durationMinutes,
+      totalQuestions: generated.length,
+      maxMarks: base.maxMarks,
+      passingMarks: base.passingMarks,
+      status: "published",
+      updatedAt: now,
+    };
+    const [assessment] = await this.db
+      .insert(careerAssessments)
+      .values(values)
+      .onConflictDoUpdate({
+        target: careerAssessments.id,
+        set: {
+          name: values.name,
+          title: values.title,
+          durationMinutes: values.durationMinutes,
+          totalQuestions: values.totalQuestions,
+          maxMarks: values.maxMarks,
+          passingMarks: values.passingMarks,
+          status: values.status,
+          updatedAt: now,
+        },
+      })
+      .returning();
+
+    await this.db.delete(careerQuestions).where(eq(careerQuestions.assessmentId, id));
+    const inserted = await this.db
+      .insert(careerQuestions)
+      .values(
+        generated.map((question, index) => ({
+          id: `${id}-q${String(index + 1).padStart(2, "0")}`,
+          assessmentId: id,
+          orderIndex: index + 1,
+          type: question.type,
+          category: question.category,
+          prompt: question.prompt,
+          options: question.options,
+          answerKey: question.answerKey,
+          explanation: question.explanation,
+          marks: question.marks,
+          status: question.status,
+        })),
+      )
+      .returning();
+
+    this.logger.log(
+      `Personalized assessment ${id} generated via ${generation.generator.provider}/${generation.generator.model}` +
+        `${generation.generator.fallback ? " (template fallback)" : ""}: ${inserted.length} questions`,
+    );
+    return { assessment, questions: inserted };
+  }
+
   /* ------------------------------ admin studio ---------------------------- */
 
   async listAssessments() {
-    const assessments = await this.db
-      .select()
-      .from(careerAssessments)
-      .orderBy(desc(careerAssessments.updatedAt));
+    const assessments = (
+      await this.db
+        .select()
+        .from(careerAssessments)
+        .orderBy(desc(careerAssessments.updatedAt))
+    ).filter((assessment) => !assessment.id.startsWith("assess-cand-"));
     const jobs = await this.db.select().from(careerJobs);
     const jobMap = new Map(jobs.map((job) => [job.id, job]));
     const questions = await this.db.select().from(careerQuestions);
@@ -169,11 +296,29 @@ export class CareerAssessmentsService {
   }
 
   async generateAssessment(dto: GenerateAssessmentDto) {
-    let job: { id: string; title: string; category: string } | undefined;
+    let job:
+      | {
+          id: string;
+          title: string;
+          category: string;
+          description: string;
+          summary: string;
+          experience: string;
+          workMode: string;
+        }
+      | undefined;
     if (dto.jobId) {
       const [row] = await this.db.select().from(careerJobs).where(eq(careerJobs.id, dto.jobId)).limit(1);
       if (!row) throw new NotFoundException("Job not found");
-      job = { id: row.id, title: row.title, category: row.category };
+      job = {
+        id: row.id,
+        title: row.title,
+        category: row.category,
+        description: row.description,
+        summary: row.summary,
+        experience: row.experience,
+        workMode: row.workMode,
+      };
     } else {
       const [row] = await this.db
         .select()
@@ -182,7 +327,15 @@ export class CareerAssessmentsService {
         .orderBy(desc(careerJobs.postedAt))
         .limit(1);
       if (!row) throw new BadRequestException("Create a job requisition first");
-      job = { id: row.id, title: row.title, category: row.category };
+      job = {
+        id: row.id,
+        title: row.title,
+        category: row.category,
+        description: row.description,
+        summary: row.summary,
+        experience: row.experience,
+        workMode: row.workMode,
+      };
     }
 
     let assessment: CareerAssessmentRow | undefined;
@@ -246,6 +399,10 @@ export class CareerAssessmentsService {
       jobTitle: job.title,
       jobCategory: job.category,
       difficulty: dto.difficulty,
+      jobDescription: job.description,
+      jobSummary: job.summary,
+      jobExperience: job.experience,
+      jobWorkMode: job.workMode,
     });
     const generated = generation.questions;
     const inserted = await this.db
@@ -594,7 +751,7 @@ export class CareerAssessmentsService {
 
   async startExam(user: SessionUser, dto: StartExamDto) {
     const app = await this.applicationForUser(user, dto.applicationId);
-    const assessment = await this.assessmentForJob(app.jobId);
+    const baseAssessment = await this.assessmentForJob(app.jobId);
 
     const [existing] = await this.db
       .select()
@@ -606,11 +763,37 @@ export class CareerAssessmentsService {
       throw new ConflictException("This examination has already been submitted");
     }
 
-    const questions = await this.db
+    const [booking] = await this.db
       .select()
-      .from(careerQuestions)
-      .where(eq(careerQuestions.assessmentId, assessment.id))
-      .orderBy(asc(careerQuestions.orderIndex));
+      .from(careerExamBookings)
+      .where(and(eq(careerExamBookings.applicationId, app.id), eq(careerExamBookings.status, "booked")))
+      .limit(1);
+    if (!booking) throw new BadRequestException("Book an examination slot first");
+
+    let assessment: CareerAssessmentRow;
+    let questions: CareerQuestionRow[];
+
+    if (existing?.status === "in_progress") {
+      const [attemptAssessment] = await this.db
+        .select()
+        .from(careerAssessments)
+        .where(eq(careerAssessments.id, existing.assessmentId))
+        .limit(1);
+      if (!attemptAssessment) throw new NotFoundException("Assessment not found");
+      assessment = attemptAssessment;
+      questions = await this.db
+        .select()
+        .from(careerQuestions)
+        .where(eq(careerQuestions.assessmentId, assessment.id))
+        .orderBy(asc(careerQuestions.orderIndex));
+    } else {
+      /* Personalise the paper from the role JD + this candidate's resume,
+         skills and profile; falls back to the job assessment bank if needed. */
+      const resolved = await this.personalizedAssessment(app, baseAssessment);
+      assessment = resolved.assessment;
+      questions = resolved.questions;
+    }
+
     if (questions.length === 0) throw new BadRequestException("Assessment has no questions yet");
 
     if (existing?.status === "in_progress") {
@@ -627,13 +810,6 @@ export class CareerAssessmentsService {
         },
       };
     }
-
-    const [booking] = await this.db
-      .select()
-      .from(careerExamBookings)
-      .where(and(eq(careerExamBookings.applicationId, app.id), eq(careerExamBookings.status, "booked")))
-      .limit(1);
-    if (!booking) throw new BadRequestException("Book an examination slot first");
 
     const startedAt = new Date();
     let attempt: CareerExamAttemptRow;

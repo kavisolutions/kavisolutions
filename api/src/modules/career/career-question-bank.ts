@@ -162,8 +162,31 @@ const CODE_PROMPTS = [
   "Implement a function that merges overlapping intervals and returns the minimum number of rooms required for all meetings.",
 ];
 
-export function buildCareerQuestionSet(jobTitle: string): CareerGeneratedQuestion[] {
+export type CareerQuestionBankContext = {
+  skills?: string[];
+  jobSummary?: string;
+  jobDescription?: string;
+  jobExperience?: string;
+};
+
+export function buildCareerQuestionSet(
+  jobTitle: string,
+  context: CareerQuestionBankContext = {},
+): CareerGeneratedQuestion[] {
   const questions: CareerGeneratedQuestion[] = [];
+  const skills = (context.skills ?? [])
+    .map((skill) => skill.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+  const textPrompts = [...TEXT_PROMPTS];
+  if (skills.length) {
+    textPrompts[0] = `Describe a production problem you solved using ${skills
+      .slice(0, 3)
+      .join(", ")}, including the trade-offs and how you measured the outcome.`;
+    textPrompts[1] = `How would you apply ${skills
+      .slice(0, 4)
+      .join(", ")} to deliver the core responsibilities of the ${jobTitle} role?`;
+  }
 
   for (let index = 0; index < 18; index += 1) {
     questions.push({
@@ -195,7 +218,7 @@ export function buildCareerQuestionSet(jobTitle: string): CareerGeneratedQuestio
     questions.push({
       type: "text",
       category: "System Architecture",
-      prompt: TEXT_PROMPTS[index],
+      prompt: textPrompts[index],
       options: [],
       answerKey: "open",
       explanation: "Evaluated for correctness, trade-off awareness, and failure-mode handling.",

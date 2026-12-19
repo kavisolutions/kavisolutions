@@ -1326,6 +1326,9 @@ export const careerCandidateProfiles = pgTable(
     designation: text("designation").notNull().default(""),
     resumeName: text("resume_name").notNull().default(""),
     resumeUrl: text("resume_url").notNull().default(""),
+    /* Plain resume content pasted/parsed by the candidate. Used (with skills
+       and profile details) to tailor assessment questions to the resume. */
+    resumeText: text("resume_text").notNull().default(""),
     linkedinUrl: text("linkedin_url").notNull().default(""),
     githubUrl: text("github_url").notNull().default(""),
     certifications: text("certifications").notNull().default(""),
