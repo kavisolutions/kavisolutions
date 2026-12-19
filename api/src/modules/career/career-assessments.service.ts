@@ -132,15 +132,6 @@ export class CareerAssessmentsService {
       .from(careerAssessments)
       .where(eq(careerAssessments.id, id))
       .limit(1);
-    if (existing && existing.updatedAt.getTime() >= base.updatedAt.getTime()) {
-      const rows = await this.db
-        .select()
-        .from(careerQuestions)
-        .where(eq(careerQuestions.assessmentId, id))
-        .orderBy(asc(careerQuestions.orderIndex));
-      if (rows.length > 0) return { assessment: existing, questions: rows };
-    }
-
     const [job] = await this.db
       .select()
       .from(careerJobs)
@@ -151,6 +142,20 @@ export class CareerAssessmentsService {
       .from(careerCandidateProfiles)
       .where(eq(careerCandidateProfiles.email, app.candidateEmail.trim().toLowerCase()))
       .limit(1);
+    const profileFresh =
+      !profile || !existing || profile.updatedAt.getTime() <= existing.updatedAt.getTime();
+    if (
+      existing &&
+      profileFresh &&
+      existing.updatedAt.getTime() >= base.updatedAt.getTime()
+    ) {
+      const rows = await this.db
+        .select()
+        .from(careerQuestions)
+        .where(eq(careerQuestions.assessmentId, id))
+        .orderBy(asc(careerQuestions.orderIndex));
+      if (rows.length > 0) return { assessment: existing, questions: rows };
+    }
 
     const generation = await this.questionAi.generate({
       jobTitle: job?.title ?? "Role",
